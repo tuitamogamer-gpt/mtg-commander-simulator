@@ -23,7 +23,7 @@ The account service stores:
 | One private Solo save | Resume that account's current Solo game. It contains private game information; the optional problem replay also includes that information. |
 | Match IDs, totals, commander statistics, and recent results | Track completed matches without counting a retry twice. The recent-match list is bounded; cumulative totals and deduplication IDs are retained. |
 
-The Redis session entry uses a 30-day expiry refreshed when the session is read; the browser cookie has a 30-day Max-Age. This is not a guarantee of an uninterrupted login. Successful logout invalidates the current session and clears its cookie. If storage is unavailable during logout, the browser cookie is still cleared and the service reports that server-side session invalidation failed. Account responses use no-store caching.
+The stored session entry uses a 30-day expiry refreshed when the session is read; the browser cookie has a 30-day Max-Age. This is not a guarantee of an uninterrupted login. Successful logout invalidates the current session and clears its cookie. If storage is unavailable during logout, the browser cookie is still cleared and the service reports that server-side session invalidation failed. Account responses use no-store caching.
 
 Account data, saved decks, statistics, and the active Solo save do not have an automatic account-wide expiry in this implementation. Deleting a saved deck removes that deck record; replacing or clearing a Solo save affects the active checkpoint. Neither action deletes the account.
 

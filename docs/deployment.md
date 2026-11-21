@@ -12,7 +12,7 @@ deployment report does not establish that a newer revision is live.
 | Solo rules and AI | Player's browser | Optional account checkpoint through `/api/account` |
 | Commander Live rules engine | Host player's browser | Room projections and pending decisions through `/api/ws`; no full Live engine checkpoint |
 | Live room service (`api/ws.js`, `logic.js`) | Node.js HTTP/WebSocket server. In production it runs on a Hostinger VPS (`server/live-server.js`); the page's own `/api/ws` on Vercel is the fallback origin | Redis over its native connection URL, with pub/sub and room locks. In production, a Redis on the same VPS |
-| Accounts (`api/account.js`) | Node.js HTTP handler | Upstash-compatible Redis REST API |
+| Accounts (`api/account.js`) | Node.js HTTP handler. In production it runs on the same Hostinger VPS (`server/account-server.js`), reached through the page's own `/api/account`, which Vercel proxies there | PostgreSQL, or an Upstash-compatible Redis REST API. In production, a PostgreSQL on the same VPS |
 
 ```mermaid
 flowchart LR
@@ -22,8 +22,8 @@ flowchart LR
   Host <-->|"WSS /api/ws"| Rooms["Node room service (VPS)"]
   Guests <-->|"WSS /api/ws"| Rooms
   Rooms <-->|"native Redis + pub/sub"| Redis[("Redis storage")]
-  Solo -->|"optional HTTPS /api/account"| Accounts["Account API"]
-  Accounts <-->|"Redis REST"| Redis
+  Solo -->|"optional HTTPS /api/account, proxied by the page's host"| Accounts["Account service (VPS)"]
+  Accounts <--> Postgres[("PostgreSQL")]
 ```
 
 All browsers can use the optional account API for libraries and favorites. The
@@ -157,11 +157,14 @@ across processes. Moving accounts to PostgreSQL or Supabase would require an
 account/session/storage adapter and data migration; changing an environment URL
 alone cannot perform that migration.
 
-## Commander Live on its own host
+## Commander Live and accounts on their own host
 
-The room service can run as an always-on process on another host while the
-client and the account API stay where they are. Only the socket moves: invite
-links, the page origin and seat identities are unchanged.
+The room service and the account service can each run as an always-on process
+on another host while the client stays where it is. For rooms only the socket
+moves: invite links, the page origin and seat identities are unchanged. For
+accounts nothing moves in the browser: the page still calls its own
+`/api/account`, and the page's host proxies that path to the service, so the
+session cookie stays first-party.
 
 - **Server.** `server/live-server.js` (`npm run live`) listens on `PORT`/`HOST`
   and runs the same `api/ws.js`. It refuses to start without room storage; rooms
@@ -194,10 +197,34 @@ links, the page origin and seat identities are unchanged.
 - **Check.** `npm run live:smoke -- <room server origin> --origin <page origin>`
   exercises health, CORS, two seats in one room, a refused foreign origin and a
   departure, from outside, without touching anything but one throwaway room.
+- **Account service.** `server/account-server.js` (`npm run accounts`) runs the
+  same `api/account.js` handler on PostgreSQL. It applies the schema at start,
+  answers `/healthz` from the database, serves `/api/account` and nothing else,
+  and refuses to start without storage. The database address is `DATABASE_URL`,
+  or it is built from `DATABASE_HOST`/`USER`/`NAME` and a password read from
+  `DATABASE_PASSWORD_FILE`; in the package that password is made on the server
+  at first start and exists in no file, variable or document outside it.
+- **Who may call it.** A page on the service's own host is always accepted. A
+  page on another origin must be listed in `ACCOUNT_ALLOWED_ORIGINS` (the same
+  rule as the room server, `server/origins.js`). The front proxy replaces any
+  forwarded headers a client sends, so a forwarded host is never what makes a
+  request the page's. Behind the page's proxy the login limiter sees the
+  proxy's address, so its key is in effect the action and the email.
+- **Routing.** `vercel.json` rewrites `/api/account` to the service, and
+  `.vercelignore` keeps `api/account.js` out of the Vercel deployment so that no
+  function answers the path first. `api/ws.js` stays deployed as the fallback
+  origin for rooms.
+- **Account check.** `npm run accounts:smoke -- <origin>` signs a synthetic
+  `@example.invalid` account up, in and out and checks the cookie's flags and a
+  refused foreign origin. `scripts/account-admin.mjs` on the server counts
+  accounts and removes only those synthetic ones.
 
-Production runs the second form on a Hostinger VPS. What is deployed there, how
-to update it, how to move it to another hostname and how to go back are in the
-runbook, in Serbian: [hostinger-live.md](hostinger-live.md).
+Production runs the second form on a Hostinger VPS, for rooms and for accounts.
+The account database there started empty on 21 November 2026: the earlier
+storage was unreachable and its accounts were not carried over. What is
+deployed, how to update it, how the database is backed up, how to move to
+another hostname and how to go back are in the runbook, in Serbian:
+[hostinger-live.md](hostinger-live.md).
 
 ## Commander Live behavior
 
@@ -288,10 +315,11 @@ function usage.
 
 ## Operational checks and troubleshooting
 
-Use read-only health requests on the actual canonical origin:
+Use read-only health requests. Rooms are asked at the room server's origin
+(`src/live-config.js`); accounts at the page's own origin:
 
 ```bash
-curl --fail-with-body https://www.mtgpod.xyz/api/ws
+curl --fail-with-body https://srv2181042.hstgr.cloud/api/ws
 curl --fail-with-body 'https://www.mtgpod.xyz/api/account?action=session'
 ```
 
