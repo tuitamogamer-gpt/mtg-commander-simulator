@@ -11,7 +11,7 @@ deployment report does not establish that a newer revision is live.
 | Browser client (`index.html`, `src/`, `assets/`) | Static hosting; vanilla JavaScript | Guest preferences, imported deck library, and custom AI skills in browser storage |
 | Solo rules and AI | Player's browser | Optional account checkpoint through `/api/account` |
 | Commander Live rules engine | Host player's browser | Room projections and pending decisions through `/api/ws`; no full Live engine checkpoint |
-| Live room service (`api/ws.js`, `logic.js`) | Node.js HTTP/WebSocket server | Redis over its native connection URL, with pub/sub and room locks |
+| Live room service (`api/ws.js`, `logic.js`) | Node.js HTTP/WebSocket server. In production it runs on a Hostinger VPS (`server/live-server.js`); the page's own `/api/ws` on Vercel is the fallback origin | Redis over its native connection URL, with pub/sub and room locks. In production, a Redis on the same VPS |
 | Accounts (`api/account.js`) | Node.js HTTP handler | Upstash-compatible Redis REST API |
 
 ```mermaid
@@ -19,7 +19,7 @@ flowchart LR
   Static["Vercel static client"] --> Solo["Solo browser: rules + local AI"]
   Static --> Host["Live host browser: rules + full game state"]
   Static --> Guests["Live guest browsers: private player views"]
-  Host <-->|"WSS /api/ws"| Rooms["Node room service"]
+  Host <-->|"WSS /api/ws"| Rooms["Node room service (VPS)"]
   Guests <-->|"WSS /api/ws"| Rooms
   Rooms <-->|"native Redis + pub/sub"| Redis[("Redis storage")]
   Solo -->|"optional HTTPS /api/account"| Accounts["Account API"]
@@ -177,19 +177,27 @@ links, the page origin and seat identities are unchanged.
   answer the previous ping is ended and its seat marked away. This applies on
   every host.
 - **Client.** `src/live-config.js` holds the room server's origin; empty means
-  the page's own origin. `npm run build` writes it from `COMMANDER_LIVE_ORIGIN`
-  and fails on anything but one plain HTTPS origin. Setting the variable and
-  redeploying moves room connections; removing it moves them back.
-- **Package.** `deploy/hostinger/` holds a Dockerfile, a Compose file (room
-  server, a private Redis with an append-only file, Caddy for HTTPS), an example
-  environment file and an update script. `.dockerignore` sends only the server
-  modules and the lockfile to the build.
+  the page's own origin. The checked-in file is the setting. `npm run build`
+  overrides it only when `COMMANDER_LIVE_ORIGIN` is given (an empty value keeps
+  rooms on the page's own origin), fails on anything but one plain HTTPS origin,
+  and refuses a file it did not write.
+- **Package.** `deploy/hostinger/` holds two ways to run the same three
+  services (room server, a private Redis with an append-only file, Caddy for
+  HTTPS). `docker-compose.yml` builds the image from a checkout (Dockerfile,
+  `env.example`, `update.sh`); `.dockerignore` sends only the server modules,
+  the lockfile and the outside check to the build. `docker-compose.remote.yml`
+  is for a Docker manager that only pulls images: the room server runs in the
+  stock Node image and `bootstrap.sh` fetches its files from the repository at
+  one full commit SHA (`LIVE_REVISION`), keeps them in a volume, and starts
+  without the network afterwards. `docker-compose.check.yml` runs the outside
+  check once from the server itself.
 - **Check.** `npm run live:smoke -- <room server origin> --origin <page origin>`
   exercises health, CORS, two seats in one room, a refused foreign origin and a
   departure, from outside, without touching anything but one throwaway room.
 
-The step-by-step runbook for a Hostinger VPS, in Serbian, is
-[hostinger-live.md](hostinger-live.md).
+Production runs the second form on a Hostinger VPS. What is deployed there, how
+to update it, how to move it to another hostname and how to go back are in the
+runbook, in Serbian: [hostinger-live.md](hostinger-live.md).
 
 ## Commander Live behavior
 
