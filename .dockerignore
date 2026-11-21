@@ -1,7 +1,7 @@
-# The only image built from this repository is the Commander Live room server
+# The only image built from this repository holds the Commander servers
 # (deploy/hostinger/Dockerfile). It needs the server modules, the lockfile and
-# the outside check, nothing else: no client, no card images, no reports, no
-# local .env files.
+# the scripts run on the server, nothing else: no client, no card images, no
+# reports, no local .env files.
 *
 !package.json
 !package-lock.json
@@ -9,3 +9,7 @@
 !api/ws.js
 !server
 !scripts/live-smoke.mjs
+!api/account.js
+!scripts/migrate-postgres.mjs
+!scripts/account-smoke.mjs
+!scripts/account-admin.mjs

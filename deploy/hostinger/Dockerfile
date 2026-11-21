@@ -1,4 +1,6 @@
-# Commander Live room server (api/ws.js behind server/live-server.js).
+# The Commander servers: the Live room server (api/ws.js behind
+# server/live-server.js, the default command) and the account service
+# (api/account.js behind server/account-server.js).
 # Build from the repository root:
 #   docker build -f deploy/hostinger/Dockerfile -t commander-live .
 FROM node:22-alpine
@@ -11,12 +13,12 @@ COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 
 COPY logic.js ./
-COPY api/ws.js ./api/ws.js
+COPY api/ws.js api/account.js ./api/
 COPY server ./server
-# The outside check (npm run live:smoke), so the host can verify itself.
-COPY scripts/live-smoke.mjs ./scripts/live-smoke.mjs
+# The schema migration, the outside checks and account housekeeping.
+COPY scripts/migrate-postgres.mjs scripts/live-smoke.mjs scripts/account-smoke.mjs scripts/account-admin.mjs ./scripts/
 
-# The room server never writes to its own disk and never needs root.
+# Neither server writes to its own disk or needs root.
 USER node
 ENV PORT=8787 HOST=0.0.0.0
 EXPOSE 8787

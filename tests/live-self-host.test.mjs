@@ -153,7 +153,8 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
   assert.match(dockerfile, /CMD \["node", "server\/live-server\.js"\]/);
   assert.match(dockerfile, /npm ci --omit=dev/);
   assert.match(dockerfile, /USER node/);
-  for (const needed of ['api/ws.js', 'server', 'logic.js', 'package.json', 'package-lock.json', 'scripts/live-smoke.mjs']) {
+  for (const needed of ['api/ws.js', 'api/account.js', 'server', 'logic.js', 'package.json', 'package-lock.json',
+    'scripts/live-smoke.mjs', 'scripts/account-smoke.mjs', 'scripts/account-admin.mjs', 'scripts/migrate-postgres.mjs']) {
     assert.match(ignore, new RegExp(`^!${needed.replace('.', '\\.')}`, 'm'), `${needed} reaches the image`);
   }
   assert.match(ignore, /^\*$/m, 'nothing else from the repository is sent to the build');
@@ -181,7 +182,8 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
   assert.match(live, /user: node/);
   assert.match(live, /LIVE_REVISION: \$\{LIVE_REVISION:\?/);
   assert.match(live, /raw\.githubusercontent\.com\/\$\$\{LIVE_REPOSITORY\}\/\$\$\{LIVE_REVISION\}\/deploy\/hostinger\/bootstrap\.sh/);
-  assert.match(live, /exec node server\/live-server\.js/, 'a fetched revision starts without the network');
+  assert.match(live, /exec node "\$\$COMMANDER_ENTRY"/, 'a fetched revision starts without the network');
+  assert.match(live, /COMMANDER_ENTRY: server\/live-server\.js/);
   assert.match(live, /exec sh \/tmp\/bootstrap\.sh/, 'the server stays the process Docker signals');
   assert.match(live, /healthcheck:/);
   assert.doesNotMatch(remote.slice(remote.indexOf('\n  redis:'), remote.indexOf('\n  live:')), /ports:/);
@@ -200,17 +202,18 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
       await visit(new URL(target, `file:///${path}`).pathname.slice(1));
     }
   };
-  await visit('server/live-server.js');
+  for (const entry of ['server/live-server.js', 'server/account-server.js', 'scripts/account-admin.mjs']) await visit(entry);
   assert.ok(graph.has('api/ws.js') && graph.has('logic.js') && graph.has('server/postgres-room-store.js'));
+  assert.ok(graph.has('api/account.js') && graph.has('server/origins.js') && graph.has('scripts/migrate-postgres.mjs'));
   const fetched = /^files="([^"]+)"$/m.exec(bootstrap)[1].split(' ');
-  for (const file of [...graph, 'package.json', 'package-lock.json', 'scripts/live-smoke.mjs']) {
+  const beside = ['package.json', 'package-lock.json', 'server/migrations/001-commander.sql', 'scripts/live-smoke.mjs', 'scripts/account-smoke.mjs'];
+  for (const file of [...graph, ...beside]) {
     assert.ok(fetched.includes(file), `bootstrap.sh fetches ${file}`);
     assert.ok(new RegExp(`COPY (?:[^\\n]* )?(?:${file.replace(/[.]/g, '\\.')}|${file.split('/')[0]}) `).test(dockerfile), `the Dockerfile copies ${file}`);
   }
-  assert.equal(fetched.length, graph.size + 3, 'and nothing else');
+  assert.equal(fetched.length, graph.size + beside.length, 'and nothing else');
   assert.match(bootstrap, /npm ci --omit=dev/);
-  assert.match(bootstrap, /^exec node server\/live-server\.js$/m);
-  assert.match(dockerfile, /COPY scripts\/live-smoke\.mjs \.\/scripts\/live-smoke\.mjs/);
+  assert.match(bootstrap, /^exec node "\$\{COMMANDER_ENTRY:-server\/live-server\.js\}"$/m);
   assert.match(check, /name: commander-live_live-app/, 'the check reads the files the server fetched');
   assert.match(check, /external: true/);
   assert.match(check, /- scripts\/live-smoke\.mjs/);

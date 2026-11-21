@@ -1,11 +1,13 @@
-# A one-off check from the server itself, through its public name and
-# certificate: two players in a throwaway room, as scripts/live-smoke.mjs does
-# from anywhere else. It reads the files the running room server fetched
-# (docker-compose.remote.yml), runs once and stops; the verdict is in its log
-# (PASS/FAIL lines, then a summary).
+# One-off checks from the server itself, through its public name and
+# certificate. `check` plays two players in a throwaway room, as
+# scripts/live-smoke.mjs does from anywhere else. `accounts-check` registers a
+# synthetic account, signs it in and out (scripts/account-smoke.mjs), then
+# removes it from the database again. Both read the files the running servers
+# fetched (docker-compose.remote.yml), run once and stop; the verdict is in
+# their logs (PASS/FAIL lines, then a summary).
 #
-#   LIVE_REVISION      the revision the room server is running
-#   LIVE_DOMAIN        the room server's hostname
+#   LIVE_REVISION      the revision the servers are running
+#   LIVE_DOMAIN        the servers' hostname
 #   LIVE_PAGE_ORIGIN   one of the game page origins
 name: commander-live-check
 
@@ -30,7 +32,47 @@ services:
       - live-app:/home/node:ro
     restart: "no"
 
+  accounts-check:
+    image: node:22-alpine
+    user: node
+    working_dir: /home/node/app/${LIVE_REVISION}
+    # The synthetic account is removed whether or not the checks passed; the
+    # exit code is the checks'.
+    command:
+      - sh
+      - -c
+      - >-
+        node scripts/account-smoke.mjs "https://$$CHECK_DOMAIN" --origin "$$CHECK_PAGE_ORIGIN"; verdict=$$?;
+        node scripts/account-admin.mjs purge-synthetic; exit $$verdict
+    environment:
+      CHECK_DOMAIN: ${LIVE_DOMAIN}
+      CHECK_PAGE_ORIGIN: ${LIVE_PAGE_ORIGIN}
+      DATABASE_HOST: postgres
+      DATABASE_USER: commander
+      DATABASE_NAME: commander
+      DATABASE_PASSWORD_FILE: /run/commander/postgres-password
+    extra_hosts:
+      - "${LIVE_DOMAIN}:host-gateway"
+    volumes:
+      - accounts-app:/home/node:ro
+      - postgres-secret:/run/commander:ro
+    networks:
+      - servers
+    restart: "no"
+
+# The running project's volumes and network (docker-compose.remote.yml).
 volumes:
   live-app:
     external: true
     name: commander-live_live-app
+  accounts-app:
+    external: true
+    name: commander-live_accounts-app
+  postgres-secret:
+    external: true
+    name: commander-live_postgres-secret
+
+networks:
+  servers:
+    external: true
+    name: commander-live_default

@@ -5,6 +5,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import Redis from 'ioredis';
 import { PostgresRoomStore } from '../server/postgres-room-store.js';
 import { databaseUrl, directDatabaseUrl } from '../server/postgres.js';
+import { parseOrigins, originAllowed } from '../server/origins.js';
 import { setup, validateAction, applyAction, viewFor } from '../logic.js';
 
 const ROOM_TTL_SECONDS = 24 * 60 * 60;
@@ -35,28 +36,9 @@ function cleanPlayerCount(value) {
 }
 
 // A room server on its own host (LIVE_ALLOWED_ORIGINS) is reached from the
-// game's page on another origin. The list holds exact origins, never patterns:
-// a typo must stop the server instead of quietly opening or closing the door.
-export function parseAllowedOrigins(value) {
-  return String(value || '').split(',').map(item => item.trim()).filter(Boolean).map(item => {
-    let url;
-    try { url = new URL(item); } catch { throw new Error(`LIVE_ALLOWED_ORIGINS has an invalid origin: ${item}`); }
-    if (!['https:', 'http:'].includes(url.protocol) || !/^[a-z0-9.-]+$/.test(url.hostname)
-      || url.origin !== item.replace(/\/$/, '').toLowerCase()) {
-      throw new Error(`LIVE_ALLOWED_ORIGINS needs plain origins such as https://www.example.com, not: ${item}`);
-    }
-    return url.origin;
-  });
-}
-
-// A browser on the server's own host is always accepted; any other origin
-// must be listed. A client with no Origin header is not a browser page.
-export function originAllowed(origin, requestHost, allowedOrigins = []) {
-  if (!origin) return true;
-  let url;
-  try { url = new URL(origin); } catch { return false; }
-  return url.host === requestHost || allowedOrigins.includes(url.origin);
-}
+// game's page on another origin; server/origins.js holds the rule.
+export const parseAllowedOrigins = value => parseOrigins(value, 'LIVE_ALLOWED_ORIGINS');
+export { originAllowed };
 
 class MemoryRoomStore {
   constructor() {

@@ -1,8 +1,9 @@
-# Commander Live for a Docker manager that takes one compose file and only
-# pulls images (Hostinger: VPS → Docker manager, or the API's vps_docker_create).
-# The same three services as docker-compose.yml, with two differences: the room
-# server runs in the stock Node image and fetches its own files from the public
-# repository at one revision (bootstrap.sh), and the Caddy rules are inline.
+# The Commander servers for a Docker manager that takes one compose file and
+# only pulls images (Hostinger: VPS → Docker manager, or the API's
+# vps_docker_create). The same services as docker-compose.yml, with two
+# differences: the room server and the account service run in the stock Node
+# image and fetch their own files from the public repository at one revision
+# (bootstrap.sh), and the Caddy rules are inline.
 #
 #   LIVE_REVISION          full commit SHA to run; changing it is the update
 #   LIVE_DOMAIN            the room server's hostname
@@ -49,7 +50,7 @@ services:
       - -c
       - >-
         if [ -f "$$HOME/app/$$LIVE_REVISION/.ready" ]; then
-        cd "$$HOME/app/$$LIVE_REVISION" && exec node server/live-server.js; fi;
+        cd "$$HOME/app/$$LIVE_REVISION" && exec node "$$COMMANDER_ENTRY"; fi;
         wget -q -O /tmp/bootstrap.sh
         "https://raw.githubusercontent.com/$${LIVE_REPOSITORY}/$${LIVE_REVISION}/deploy/hostinger/bootstrap.sh"
         && exec sh /tmp/bootstrap.sh
@@ -57,6 +58,7 @@ services:
       NODE_ENV: production
       LIVE_REVISION: ${LIVE_REVISION:?Set LIVE_REVISION to the commit to run}
       LIVE_REPOSITORY: tuitamogamer-gpt/mtg-commander-simulator
+      COMMANDER_ENTRY: server/live-server.js
       PORT: "8787"
       REDIS_URL: redis://redis:6379
       LIVE_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS:?Set LIVE_ALLOWED_ORIGINS to the game page origins}
@@ -68,6 +70,98 @@ services:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/ws').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+    init: true
+    stop_grace_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
+  # Accounts, saved Solo games and deck libraries: durable data. No published
+  # port. The database password is made on this server at first start and
+  # never leaves it; the account service and the backup read it from a volume.
+  postgres:
+    image: postgres:16-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        [ -s /run/commander/postgres-password ] ||
+        (umask 022 && head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > /run/commander/postgres-password);
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_USER: commander
+      POSTGRES_DB: commander
+      POSTGRES_PASSWORD_FILE: /run/commander/postgres-password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - postgres-secret:/run/commander
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commander -d commander"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  # A dump of the account database every 24 hours, the last 14 kept. It guards
+  # against a bad change to the data; the VPS's own backups guard the disk.
+  backup:
+    image: postgres:16-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        while true; do
+        file="/backups/commander-$$(date -u +%Y%m%d-%H%M%S).sql.gz";
+        PGPASSWORD="$$(cat /run/commander/postgres-password)" pg_dump -h postgres -U commander -d commander -Z 6 -f "$$file.partial"
+        && mv "$$file.partial" "$$file" && echo "Account database dump written: $$file";
+        find /backups -name 'commander-*.sql.gz' -mtime +14 -delete;
+        sleep 86400; done
+    volumes:
+      - postgres-backups:/backups
+      - postgres-secret:/run/commander:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  # The account service: the same start as the room server, another entry.
+  accounts:
+    image: node:22-alpine
+    user: node
+    working_dir: /home/node
+    command:
+      - sh
+      - -c
+      - >-
+        if [ -f "$$HOME/app/$$LIVE_REVISION/.ready" ]; then
+        cd "$$HOME/app/$$LIVE_REVISION" && exec node "$$COMMANDER_ENTRY"; fi;
+        wget -q -O /tmp/bootstrap.sh
+        "https://raw.githubusercontent.com/$${LIVE_REPOSITORY}/$${LIVE_REVISION}/deploy/hostinger/bootstrap.sh"
+        && exec sh /tmp/bootstrap.sh
+    environment:
+      NODE_ENV: production
+      LIVE_REVISION: ${LIVE_REVISION}
+      LIVE_REPOSITORY: tuitamogamer-gpt/mtg-commander-simulator
+      COMMANDER_ENTRY: server/account-server.js
+      PORT: "8788"
+      DATABASE_HOST: postgres
+      DATABASE_USER: commander
+      DATABASE_NAME: commander
+      DATABASE_PASSWORD_FILE: /run/commander/postgres-password
+      ACCOUNT_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS}
+    volumes:
+      - accounts-app:/home/node
+      - postgres-secret:/run/commander:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 30s
       timeout: 5s
       start_period: 120s
@@ -90,6 +184,7 @@ services:
       - caddy-config:/config
     depends_on:
       - live
+      - accounts
     restart: unless-stopped
     logging: *logging
 
@@ -102,8 +197,12 @@ configs:
       	handle @live {
       		reverse_proxy live:8787
       	}
+      	@accounts path /api/account
+      	handle @accounts {
+      		reverse_proxy accounts:8788
+      	}
       	handle {
-      		respond "Commander Live room server" 404
+      		respond "Commander servers" 404
       	}
       	header {
       		X-Content-Type-Options nosniff
@@ -119,5 +218,9 @@ configs:
 volumes:
   redis-data:
   live-app:
+  accounts-app:
+  postgres-data:
+  postgres-secret:
+  postgres-backups:
   caddy-data:
   caddy-config:

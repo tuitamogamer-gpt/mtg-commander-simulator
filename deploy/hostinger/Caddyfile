@@ -1,14 +1,21 @@
-# HTTPS front for Commander Live. LIVE_DOMAIN comes from .env; Caddy obtains
-# and renews the certificate once the name points at this server and ports
-# 80 and 443 reach it. WebSocket upgrades pass through reverse_proxy as they are.
+# HTTPS front for the Commander servers. LIVE_DOMAIN comes from .env; Caddy
+# obtains and renews the certificate once the name points at this server and
+# ports 80 and 443 reach it. WebSocket upgrades pass through reverse_proxy as
+# they are. Forwarded headers sent by a client are replaced, never trusted.
 {$LIVE_DOMAIN} {
 	# The room server has one path: health on GET, rooms on upgrade.
 	@live path /api/ws
 	handle @live {
 		reverse_proxy live:8787
 	}
+	# The account service has one path too; the game's page reaches it
+	# through its own origin's proxy, so the session cookie stays first-party.
+	@accounts path /api/account
+	handle @accounts {
+		reverse_proxy accounts:8788
+	}
 	handle {
-		respond "Commander Live room server" 404
+		respond "Commander servers" 404
 	}
 	header {
 		X-Content-Type-Options nosniff

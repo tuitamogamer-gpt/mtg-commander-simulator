@@ -1,4 +1,5 @@
-# Commander Live on one VPS: the room server, its Redis, and Caddy for HTTPS.
+# The Commander servers on one VPS: the Live room server with its Redis, the
+# account service with its PostgreSQL and a daily dump, and Caddy for HTTPS.
 # Settings come from the .env file beside this one (copy env.example).
 #
 #   docker compose up -d --build      start or update
@@ -58,6 +59,85 @@ services:
     restart: unless-stopped
     logging: *logging
 
+  # Accounts, saved Solo games and deck libraries: durable data. No published
+  # port. The database password is made on this server at first start and
+  # never leaves it; the account service and the backup read it from a volume.
+  postgres:
+    image: postgres:16-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        [ -s /run/commander/postgres-password ] ||
+        (umask 022 && head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n' > /run/commander/postgres-password);
+        exec docker-entrypoint.sh postgres
+    environment:
+      POSTGRES_USER: commander
+      POSTGRES_DB: commander
+      POSTGRES_PASSWORD_FILE: /run/commander/postgres-password
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - postgres-secret:/run/commander
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U commander -d commander"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    logging: *logging
+
+  # A dump of the account database every 24 hours, the last 14 kept. It guards
+  # against a bad change to the data; the VPS's own backups guard the disk.
+  backup:
+    image: postgres:16-alpine
+    command:
+      - sh
+      - -c
+      - >-
+        while true; do
+        file="/backups/commander-$$(date -u +%Y%m%d-%H%M%S).sql.gz";
+        PGPASSWORD="$$(cat /run/commander/postgres-password)" pg_dump -h postgres -U commander -d commander -Z 6 -f "$$file.partial"
+        && mv "$$file.partial" "$$file" && echo "Account database dump written: $$file";
+        find /backups -name 'commander-*.sql.gz' -mtime +14 -delete;
+        sleep 86400; done
+    volumes:
+      - postgres-backups:/backups
+      - postgres-secret:/run/commander:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+    logging: *logging
+
+  # The account service: the same image as the room server, another command.
+  accounts:
+    build:
+      context: ../..
+      dockerfile: deploy/hostinger/Dockerfile
+    command: ["node", "server/account-server.js"]
+    environment:
+      PORT: "8788"
+      DATABASE_HOST: postgres
+      DATABASE_USER: commander
+      DATABASE_NAME: commander
+      DATABASE_PASSWORD_FILE: /run/commander/postgres-password
+      ACCOUNT_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS}
+    volumes:
+      - postgres-secret:/run/commander:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    init: true
+    stop_grace_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
   # HTTPS for LIVE_DOMAIN with a certificate Caddy obtains and renews itself.
   # Ports 80 and 443 must be free on the VPS and open in its firewall.
   caddy:
@@ -73,10 +153,14 @@ services:
       - caddy-config:/config
     depends_on:
       - live
+      - accounts
     restart: unless-stopped
     logging: *logging
 
 volumes:
   redis-data:
+  postgres-data:
+  postgres-secret:
+  postgres-backups:
   caddy-data:
   caddy-config:

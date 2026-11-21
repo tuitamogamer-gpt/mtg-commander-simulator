@@ -7,6 +7,7 @@ import { MAX_IMPORTED_DECKS, emptyProfile, completedMatchSaveError, normalizedPr
   assertImportedDeckLibraryInvariants } from '../server/account-records.js';
 import { PostgresAccountStore } from '../server/postgres-account-store.js';
 import { databaseUrl } from '../server/postgres.js';
+import { parseOrigins } from '../server/origins.js';
 
 const scrypt = promisify(scryptCallback);
 const SESSION_COOKIE = 'commander_session';
@@ -369,9 +370,13 @@ function sessionCookie(token, request, maxAge = SESSION_TTL_SECONDS) {
   return `${SESSION_COOKIE}=${encodeURIComponent(token || '')}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}${secure ? '; Secure' : ''}`;
 }
 
-function sameOrigin(request) {
+// The page's own host is always accepted. When the service runs on another
+// host behind the page's proxy (ACCOUNT_ALLOWED_ORIGINS), the proxy's forwarded
+// host cannot be trusted from the open internet, so the page origins are listed.
+function sameOrigin(request, allowedOrigins = []) {
   const origin = request.headers.origin;
   if (!origin) return true;
+  if (allowedOrigins.includes(origin)) return true;
   try {
     const host = String(request.headers['x-forwarded-host'] || request.headers.host || '').split(',')[0].trim();
     const forwarded = String(request.headers['x-forwarded-proto'] || '').split(',')[0].trim();
@@ -570,7 +575,10 @@ function clientIp(request) {
   return String(request.headers['x-forwarded-for'] || request.socket?.remoteAddress || 'unknown').split(',')[0].trim().slice(0, 120);
 }
 
-export function createAccountHandler({ store = createAccountStoreFromEnv(), limiter = undefined } = {}) {
+export function createAccountHandler({
+  store = createAccountStoreFromEnv(), limiter = undefined,
+  allowedOrigins = parseOrigins(process.env.ACCOUNT_ALLOWED_ORIGINS, 'ACCOUNT_ALLOWED_ORIGINS'),
+} = {}) {
   const rateLimiter = limiter === undefined && store.redis
     ? new Ratelimit({ redis: store.redis, limiter: Ratelimit.slidingWindow(8, '10 m'), prefix: `${ACCOUNT_PREFIX}:ratelimit` })
     : (limiter === undefined ? store.limiter : limiter);
@@ -579,7 +587,7 @@ export function createAccountHandler({ store = createAccountStoreFromEnv(), limi
     let ownerBoundRequest = false;
     let responseOwnerId = null;
     try {
-      if (!sameOrigin(request)) return send(response, 403, { ok: false, error: 'Request origin is not allowed.' });
+      if (!sameOrigin(request, allowedOrigins)) return send(response, 403, { ok: false, error: 'Request origin is not allowed.' });
       const url = new URL(request.url || '/api/account', `http://${request.headers.host || 'commander.local'}`);
       const body = request.method === 'POST' ? await readBody(request) : {};
       const action = cleanText(body.action || url.searchParams.get('action') || 'session', 40);
