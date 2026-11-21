@@ -1,0 +1,20 @@
+# A one-off check from the server itself, through its public name and
+# certificate: two players in a throwaway room, as scripts/live-smoke.mjs does
+# from anywhere else. It uses the image the room server was built into, runs
+# once and stops; the verdict is in its log (PASS/FAIL lines, then a summary).
+#
+#   LIVE_REVISION      the revision the running server was built from
+#   LIVE_DOMAIN        the room server's hostname
+#   LIVE_PAGE_ORIGIN   one of the game page origins
+name: commander-live-check
+
+services:
+  check:
+    image: commander-live:${LIVE_REVISION:?Set LIVE_REVISION to the running revision}
+    command:
+      - node
+      - scripts/live-smoke.mjs
+      - https://${LIVE_DOMAIN:?Set LIVE_DOMAIN to the room server's hostname}
+      - --origin
+      - ${LIVE_PAGE_ORIGIN:?Set LIVE_PAGE_ORIGIN to a game page origin}
+    restart: "no"

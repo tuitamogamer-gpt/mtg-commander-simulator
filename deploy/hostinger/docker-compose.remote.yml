@@ -1,0 +1,101 @@
+# Commander Live without a checkout on the server: the same three services as
+# docker-compose.yml, but the room server is built straight from the public
+# repository at one revision and the Caddy configuration is inline. This is the
+# file to hand to a Docker manager (Hostinger: VPS → Docker manager, or the
+# API's vps_docker_create) together with these variables:
+#
+#   LIVE_REVISION          full commit SHA to build (the image is tagged with it,
+#                          so a new revision is always built, never reused)
+#   LIVE_DOMAIN            the room server's hostname
+#   LIVE_ALLOWED_ORIGINS   the game page origins, comma separated
+#
+# `docker compose -f docker-compose.remote.yml config` prints it with the
+# variables filled in, for a manager that takes one finished file.
+name: commander-live
+
+services:
+  redis:
+    image: redis:7-alpine
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-512mb}
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  live:
+    image: commander-live:${LIVE_REVISION:?Set LIVE_REVISION to the commit to build}
+    build:
+      context: https://github.com/tuitamogamer-gpt/mtg-commander-simulator.git#${LIVE_REVISION}
+      dockerfile: deploy/hostinger/Dockerfile
+    environment:
+      PORT: "8787"
+      REDIS_URL: redis://redis:6379
+      LIVE_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS:?Set LIVE_ALLOWED_ORIGINS to the game page origins}
+      LIVE_MAX_CONNECTIONS: ${LIVE_MAX_CONNECTIONS:-400}
+    depends_on:
+      redis:
+        condition: service_healthy
+    init: true
+    stop_grace_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - live
+    restart: unless-stopped
+    logging: *logging
+
+# The same rules as the Caddyfile beside this file.
+configs:
+  caddyfile:
+    content: |
+      ${LIVE_DOMAIN:?Set LIVE_DOMAIN to the room server's hostname} {
+      	@live path /api/ws
+      	handle @live {
+      		reverse_proxy live:8787
+      	}
+      	handle {
+      		respond "Commander Live room server" 404
+      	}
+      	header {
+      		X-Content-Type-Options nosniff
+      		Referrer-Policy no-referrer
+      		-Server
+      	}
+      	log {
+      		output stdout
+      		format console
+      	}
+      }
+
+volumes:
+  redis-data:
+  caddy-data:
+  caddy-config:

@@ -153,7 +153,7 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
   assert.match(dockerfile, /CMD \["node", "server\/live-server\.js"\]/);
   assert.match(dockerfile, /npm ci --omit=dev/);
   assert.match(dockerfile, /USER node/);
-  for (const needed of ['api/ws.js', 'server', 'logic.js', 'package.json', 'package-lock.json']) {
+  for (const needed of ['api/ws.js', 'server', 'logic.js', 'package.json', 'package-lock.json', 'scripts/live-smoke.mjs']) {
     assert.match(ignore, new RegExp(`^!${needed.replace('.', '\\.')}`, 'm'), `${needed} reaches the image`);
   }
   assert.match(ignore, /^\*$/m, 'nothing else from the repository is sent to the build');
@@ -169,6 +169,22 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
     assert.match(example, new RegExp(`^${name}=`, 'm'), `${name} is documented in env.example`);
   }
   assert.doesNotMatch(example, /rediss?:\/\/[^\s]*:[^\s@]+@|postgres(?:ql)?:\/\/[^\s]*:[^\s@]+@/, 'no credentials in the example');
+  // Without a checkout on the server the image is built from the repository at
+  // one revision, tagged with it, and checked with the script inside it.
+  const [remote, check] = await Promise.all([
+    read('../deploy/hostinger/docker-compose.remote.yml'), read('../deploy/hostinger/docker-compose.check.yml')]);
+  assert.match(remote, /image: commander-live:\$\{LIVE_REVISION:\?/);
+  assert.match(remote, /context: https:\/\/github\.com\/[\w.-]+\/[\w.-]+\.git#\$\{LIVE_REVISION\}/);
+  assert.match(remote, /dockerfile: deploy\/hostinger\/Dockerfile/);
+  assert.doesNotMatch(remote.slice(remote.indexOf('\n  redis:'), remote.indexOf('\n  live:')), /ports:/);
+  const rules = text => text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
+  const inline = rules(remote.slice(remote.indexOf('    content: |') + 14, remote.indexOf('\nvolumes:')));
+  assert.deepEqual(inline.slice(1), rules(caddy).slice(1), 'the inline Caddy rules are the Caddyfile');
+  assert.match(inline[0], /^\$\{LIVE_DOMAIN:\?[^}]+\} \{$/);
+  assert.match(dockerfile, /COPY scripts\/live-smoke\.mjs \.\/scripts\/live-smoke\.mjs/);
+  assert.match(check, /image: commander-live:\$\{LIVE_REVISION:\?/);
+  assert.match(check, /- scripts\/live-smoke\.mjs/);
+  assert.match(check, /restart: "no"/);
   // The runbook names the settings and commands the package actually uses.
   const runbook = await read('../docs/hostinger-live.md');
   for (const term of ['LIVE_DOMAIN', 'LIVE_ALLOWED_ORIGINS', 'COMMANDER_LIVE_ORIGIN', 'docker compose up -d --build',

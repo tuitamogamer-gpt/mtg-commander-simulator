@@ -13,6 +13,8 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY logic.js ./
 COPY api/ws.js ./api/ws.js
 COPY server ./server
+# The outside check (npm run live:smoke), so the host can verify itself.
+COPY scripts/live-smoke.mjs ./scripts/live-smoke.mjs
 
 # The room server never writes to its own disk and never needs root.
 USER node

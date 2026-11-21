@@ -1,8 +1,9 @@
 // Writes src/live-config.js: where the game's page finds Commander Live.
-// With COMMANDER_LIVE_ORIGIN unset the page uses its own origin (/api/ws), as
-// it always has. Setting it (for example https://live.example.com) moves room
-// connections to a server on another host; removing it moves them back.
-import { writeFile } from 'node:fs/promises';
+// The checked-in file is the setting. A build with COMMANDER_LIVE_ORIGIN set
+// overrides it for that deployment: an origin (https://live.example.com) moves
+// room connections there, and an empty value keeps them on the page's own
+// origin (/api/ws). Without the variable the checked-in file is left as it is.
+import { readFile, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -36,7 +37,17 @@ MTG.liveOrigin = () => /^https:\\/\\/[a-z0-9.-]+(?::\\d+)?$|^http:\\/\\/(?:local
 `;
 }
 
+// The origin a config file holds; a file that is not exactly what this script
+// renders is refused, so a hand edit cannot ship something the page ignores.
+export function liveOriginOfConfig(source) {
+  const match = /^MTG\.LIVE_ORIGIN = ("(?:[^"\\]|\\.)*");$/m.exec(source);
+  const origin = match ? JSON.parse(match[1]) : null;
+  if (origin === null || renderLiveConfig(origin) !== source) throw new Error('src/live-config.js is not in the form this build writes.');
+  return liveOriginFromEnv({ COMMANDER_LIVE_ORIGIN: origin });
+}
+
 export async function writeLiveConfig(destination = join(repository, 'src/live-config.js'), { env = process.env } = {}) {
+  if (env.COMMANDER_LIVE_ORIGIN === undefined) return liveOriginOfConfig(await readFile(destination, 'utf8'));
   const origin = liveOriginFromEnv(env);
   await writeFile(destination, renderLiveConfig(origin));
   return origin;

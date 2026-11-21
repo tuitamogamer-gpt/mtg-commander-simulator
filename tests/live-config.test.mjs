@@ -1,17 +1,39 @@
 // Where the page finds Commander Live (src/live-config.js, written by the build).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import vm from 'node:vm';
-import { liveOriginFromEnv, renderLiveConfig } from '../scripts/build-live-config.mjs';
+import { liveOriginFromEnv, liveOriginOfConfig, renderLiveConfig, writeLiveConfig } from '../scripts/build-live-config.mjs';
 
 const read = path => readFile(new URL(path, import.meta.url), 'utf8');
 const load = source => { const context = vm.createContext({}); vm.runInContext(source, context); return context.MTG; };
 
-test('the tracked config keeps rooms on the page\'s own origin', async () => {
+test('the checked-in config is exactly what the build writes for the origin it names', async () => {
   const tracked = await read('../src/live-config.js');
-  assert.equal(tracked, renderLiveConfig(''), 'the checkout matches what a build without the setting writes');
-  assert.equal(load(tracked).liveOrigin(), '');
+  const origin = liveOriginOfConfig(tracked);
+  assert.equal(tracked, renderLiveConfig(origin));
+  assert.equal(load(tracked).liveOrigin(), origin);
+  assert.match(origin, /^(?:https:\/\/[a-z0-9.-]+)?$/, 'production rooms are on the page itself or on one HTTPS host');
+});
+
+test('a build leaves the checked-in setting alone unless the variable is given', async t => {
+  const directory = await mkdtemp(join(tmpdir(), 'mtg-live-config-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  const file = join(directory, 'live-config.js');
+  await writeFile(file, renderLiveConfig('https://live.game.example'));
+  assert.equal(await writeLiveConfig(file, { env: {} }), 'https://live.game.example');
+  assert.equal(await readFile(file, 'utf8'), renderLiveConfig('https://live.game.example'));
+  // An empty value is a decision too: rooms return to the page's own origin.
+  assert.equal(await writeLiveConfig(file, { env: { COMMANDER_LIVE_ORIGIN: '' } }), '');
+  assert.equal(await readFile(file, 'utf8'), renderLiveConfig(''));
+  assert.equal(await writeLiveConfig(file, { env: { COMMANDER_LIVE_ORIGIN: 'https://other.game.example' } }), 'https://other.game.example');
+  // A hand edit the page would ignore stops the build.
+  await writeFile(file, renderLiveConfig('').replace('MTG.LIVE_ORIGIN = "";', 'MTG.LIVE_ORIGIN = "live.game.example";'));
+  await assert.rejects(writeLiveConfig(file, { env: {} }), /COMMANDER_LIVE_ORIGIN|not in the form/);
+  await writeFile(file, 'MTG.LIVE_ORIGIN = "https://live.game.example";\n');
+  await assert.rejects(writeLiveConfig(file, { env: {} }), /not in the form/);
 });
 
 test('the build accepts one plain HTTPS origin and fails loudly on anything else', () => {
