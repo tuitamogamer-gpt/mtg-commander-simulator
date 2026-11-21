@@ -20,6 +20,12 @@ services:
       - https://${LIVE_DOMAIN:?Set LIVE_DOMAIN to the room server's hostname}
       - --origin
       - ${LIVE_PAGE_ORIGIN:?Set LIVE_PAGE_ORIGIN to a game page origin}
+    # On the server its own public name resolves to a loopback address
+    # (/etc/hosts), which inside a container is the container itself. Point
+    # the name at the host instead, where Caddy publishes ports 80 and 443;
+    # the certificate is still checked against the public name.
+    extra_hosts:
+      - "${LIVE_DOMAIN}:host-gateway"
     volumes:
       - live-app:/home/node:ro
     restart: "no"

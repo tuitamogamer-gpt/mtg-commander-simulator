@@ -215,6 +215,7 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
   assert.match(check, /external: true/);
   assert.match(check, /- scripts\/live-smoke\.mjs/);
   assert.match(check, /restart: "no"/);
+  assert.match(check, /extra_hosts:\n\s+- "\$\{LIVE_DOMAIN\}:host-gateway"/, 'the public name reaches the host, not the container');
   // The runbook names the settings and commands the package actually uses.
   const runbook = await read('../docs/hostinger-live.md');
   for (const term of ['LIVE_DOMAIN', 'LIVE_ALLOWED_ORIGINS', 'COMMANDER_LIVE_ORIGIN', 'docker compose up -d --build',
