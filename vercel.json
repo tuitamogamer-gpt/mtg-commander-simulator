@@ -6,6 +6,9 @@
       "maxDuration": 300
     }
   },
+  "rewrites": [
+    { "source": "/api/account", "destination": "https://srv2181042.hstgr.cloud/api/account" }
+  ],
   "headers": [
     {
       "source": "/(.*)",
