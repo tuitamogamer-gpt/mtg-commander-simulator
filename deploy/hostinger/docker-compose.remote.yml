@@ -1,16 +1,15 @@
-# Commander Live without a checkout on the server: the same three services as
-# docker-compose.yml, but the room server is built straight from the public
-# repository at one revision and the Caddy configuration is inline. This is the
-# file to hand to a Docker manager (Hostinger: VPS → Docker manager, or the
-# API's vps_docker_create) together with these variables:
+# Commander Live for a Docker manager that takes one compose file and only
+# pulls images (Hostinger: VPS → Docker manager, or the API's vps_docker_create).
+# The same three services as docker-compose.yml, with two differences: the room
+# server runs in the stock Node image and fetches its own files from the public
+# repository at one revision (bootstrap.sh), and the Caddy rules are inline.
 #
-#   LIVE_REVISION          full commit SHA to build (the image is tagged with it,
-#                          so a new revision is always built, never reused)
+#   LIVE_REVISION          full commit SHA to run; changing it is the update
 #   LIVE_DOMAIN            the room server's hostname
 #   LIVE_ALLOWED_ORIGINS   the game page origins, comma separated
 #
-# `docker compose -f docker-compose.remote.yml config` prints it with the
-# variables filled in, for a manager that takes one finished file.
+# `docker compose -f docker-compose.remote.yml config` prints the file with the
+# variables filled in, for a manager that has no place for them.
 name: commander-live
 
 services:
@@ -39,18 +38,40 @@ services:
         max-file: "5"
 
   live:
-    image: commander-live:${LIVE_REVISION:?Set LIVE_REVISION to the commit to build}
-    build:
-      context: https://github.com/tuitamogamer-gpt/mtg-commander-simulator.git#${LIVE_REVISION}
-      dockerfile: deploy/hostinger/Dockerfile
+    image: node:22-alpine
+    user: node
+    working_dir: /home/node
+    # A revision already fetched starts straight away; otherwise the bootstrap
+    # of that same revision fetches it. `exec` leaves the server as the process
+    # Docker signals, so a stop is the clean shutdown, not a kill.
+    command:
+      - sh
+      - -c
+      - >-
+        if [ -f "$$HOME/app/$$LIVE_REVISION/.ready" ]; then
+        cd "$$HOME/app/$$LIVE_REVISION" && exec node server/live-server.js; fi;
+        wget -q -O /tmp/bootstrap.sh
+        "https://raw.githubusercontent.com/$${LIVE_REPOSITORY}/$${LIVE_REVISION}/deploy/hostinger/bootstrap.sh"
+        && exec sh /tmp/bootstrap.sh
     environment:
+      NODE_ENV: production
+      LIVE_REVISION: ${LIVE_REVISION:?Set LIVE_REVISION to the commit to run}
+      LIVE_REPOSITORY: tuitamogamer-gpt/mtg-commander-simulator
       PORT: "8787"
       REDIS_URL: redis://redis:6379
       LIVE_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS:?Set LIVE_ALLOWED_ORIGINS to the game page origins}
       LIVE_MAX_CONNECTIONS: ${LIVE_MAX_CONNECTIONS:-400}
+    volumes:
+      - live-app:/home/node
     depends_on:
       redis:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/ws').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
     init: true
     stop_grace_period: 20s
     restart: unless-stopped
@@ -97,5 +118,6 @@ configs:
 
 volumes:
   redis-data:
+  live-app:
   caddy-data:
   caddy-config:

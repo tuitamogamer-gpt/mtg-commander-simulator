@@ -169,20 +169,50 @@ test('the Hostinger package runs the same server, keeps Redis private and names 
     assert.match(example, new RegExp(`^${name}=`, 'm'), `${name} is documented in env.example`);
   }
   assert.doesNotMatch(example, /rediss?:\/\/[^\s]*:[^\s@]+@|postgres(?:ql)?:\/\/[^\s]*:[^\s@]+@/, 'no credentials in the example');
-  // Without a checkout on the server the image is built from the repository at
-  // one revision, tagged with it, and checked with the script inside it.
-  const [remote, check] = await Promise.all([
-    read('../deploy/hostinger/docker-compose.remote.yml'), read('../deploy/hostinger/docker-compose.check.yml')]);
-  assert.match(remote, /image: commander-live:\$\{LIVE_REVISION:\?/);
-  assert.match(remote, /context: https:\/\/github\.com\/[\w.-]+\/[\w.-]+\.git#\$\{LIVE_REVISION\}/);
-  assert.match(remote, /dockerfile: deploy\/hostinger\/Dockerfile/);
+  // A Docker manager that only pulls images: the stock Node image fetches the
+  // server's files at one revision (bootstrap.sh) and is checked with the script
+  // among them.
+  const [remote, check, bootstrap] = await Promise.all([
+    read('../deploy/hostinger/docker-compose.remote.yml'), read('../deploy/hostinger/docker-compose.check.yml'),
+    read('../deploy/hostinger/bootstrap.sh')]);
+  const live = remote.slice(remote.indexOf('\n  live:'), remote.indexOf('\n  caddy:'));
+  assert.match(live, /image: node:22-alpine/);
+  assert.doesNotMatch(remote, /^\s+build:/m, 'nothing is built on the server');
+  assert.match(live, /user: node/);
+  assert.match(live, /LIVE_REVISION: \$\{LIVE_REVISION:\?/);
+  assert.match(live, /raw\.githubusercontent\.com\/\$\$\{LIVE_REPOSITORY\}\/\$\$\{LIVE_REVISION\}\/deploy\/hostinger\/bootstrap\.sh/);
+  assert.match(live, /exec node server\/live-server\.js/, 'a fetched revision starts without the network');
+  assert.match(live, /exec sh \/tmp\/bootstrap\.sh/, 'the server stays the process Docker signals');
+  assert.match(live, /healthcheck:/);
   assert.doesNotMatch(remote.slice(remote.indexOf('\n  redis:'), remote.indexOf('\n  live:')), /ports:/);
   const rules = text => text.split('\n').map(line => line.trim()).filter(line => line && !line.startsWith('#'));
   const inline = rules(remote.slice(remote.indexOf('    content: |') + 14, remote.indexOf('\nvolumes:')));
   assert.deepEqual(inline.slice(1), rules(caddy).slice(1), 'the inline Caddy rules are the Caddyfile');
   assert.match(inline[0], /^\$\{LIVE_DOMAIN:\?[^}]+\} \{$/);
+
+  // Everything the server imports is fetched by the bootstrap and copied by the Dockerfile.
+  const graph = new Set();
+  const visit = async path => {
+    if (graph.has(path)) return;
+    graph.add(path);
+    const source = await read(`../${path}`);
+    for (const [, target] of source.matchAll(/(?:from|import\()\s*'(\.{1,2}\/[^']+)'/g)) {
+      await visit(new URL(target, `file:///${path}`).pathname.slice(1));
+    }
+  };
+  await visit('server/live-server.js');
+  assert.ok(graph.has('api/ws.js') && graph.has('logic.js') && graph.has('server/postgres-room-store.js'));
+  const fetched = /^files="([^"]+)"$/m.exec(bootstrap)[1].split(' ');
+  for (const file of [...graph, 'package.json', 'package-lock.json', 'scripts/live-smoke.mjs']) {
+    assert.ok(fetched.includes(file), `bootstrap.sh fetches ${file}`);
+    assert.ok(new RegExp(`COPY (?:[^\\n]* )?(?:${file.replace(/[.]/g, '\\.')}|${file.split('/')[0]}) `).test(dockerfile), `the Dockerfile copies ${file}`);
+  }
+  assert.equal(fetched.length, graph.size + 3, 'and nothing else');
+  assert.match(bootstrap, /npm ci --omit=dev/);
+  assert.match(bootstrap, /^exec node server\/live-server\.js$/m);
   assert.match(dockerfile, /COPY scripts\/live-smoke\.mjs \.\/scripts\/live-smoke\.mjs/);
-  assert.match(check, /image: commander-live:\$\{LIVE_REVISION:\?/);
+  assert.match(check, /name: commander-live_live-app/, 'the check reads the files the server fetched');
+  assert.match(check, /external: true/);
   assert.match(check, /- scripts\/live-smoke\.mjs/);
   assert.match(check, /restart: "no"/);
   // The runbook names the settings and commands the package actually uses.
