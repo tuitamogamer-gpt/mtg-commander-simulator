@@ -1,0 +1,41 @@
+# A one-off report of the rooms in storage, for a game that seems stuck
+# (scripts/live-rooms.mjs): each room's phase, seats, whose decision the table
+# is waiting for and the public state of the game. No hands, no deck lists, no
+# seat identities. It runs once and stops; the report is in its log.
+#
+#   LIVE_REVISION      the revision the room server is running (its packages are used)
+#   REPORT_REVISION    the revision to take the report script from
+#   REPORT_HOURS       how far back to look (default 6)
+name: commander-live-rooms
+
+services:
+  rooms:
+    image: node:22-alpine
+    user: node
+    working_dir: /home/node/app/${LIVE_REVISION:?Set LIVE_REVISION to the running revision}
+    command:
+      - sh
+      - -c
+      - >-
+        wget -q -O /tmp/live-rooms.mjs
+        "https://raw.githubusercontent.com/tuitamogamer-gpt/mtg-commander-simulator/$${REPORT_REVISION}/scripts/live-rooms.mjs"
+        && node /tmp/live-rooms.mjs "$${REPORT_HOURS}"
+    environment:
+      REDIS_URL: redis://redis:6379
+      REPORT_REVISION: ${REPORT_REVISION:?Set REPORT_REVISION to the commit holding the report script}
+      REPORT_HOURS: ${REPORT_HOURS:-6}
+    volumes:
+      - live-app:/home/node:ro
+    networks:
+      - servers
+    restart: "no"
+
+volumes:
+  live-app:
+    external: true
+    name: commander-live_live-app
+
+networks:
+  servers:
+    external: true
+    name: commander-live_default
