@@ -290,9 +290,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <h1 id="mainmenu-title">Your deck.<br><em>Your legend.</em></h1>
         <p>Choose a ready-to-play deck, bring your own, or invite your friends.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
-          <button type="button" class="mainmenu-primary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>You + 1 to 3 AI opponents</small></span><i class="mainmenu-action-arrow" aria-hidden="true">→</i></button>
+          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Commander Live Beta · 2–4 players</small></span><i class="mainmenu-action-arrow" aria-hidden="true">→</i></button>
+          <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>You + 1 to 3 AI opponents</small></span></button>
           <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
-          <button type="button" class="mainmenu-secondary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play with friends</b><small><em class="mainmenu-beta">Beta</em> 2 to 4 players</small></span></button>
         </div>
         <ul class="mainmenu-trust" aria-label="What you need to play">
           <li><span aria-hidden="true">✓</span>Account optional</li>
@@ -312,9 +312,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       page.querySelectorAll('[data-menu-action]').forEach(button => { button.disabled = false; });
       const guide = page.querySelector('.mainmenu-guide');
       if (guide && !guide.querySelector('.gameicon')) guide.insertAdjacentHTML('afterbegin', U.icon('info'));
-      const solo = page.querySelector('.mainmenu-primary');
+      const solo = page.querySelector('#primary-actions [data-menu-action="solo"]');
       if (solo && !solo.querySelector('.gameicon')) solo.insertAdjacentHTML('afterbegin', U.icon('player'));
-      const live = page.querySelector('.mainmenu-secondary');
+      const live = page.querySelector('#primary-actions [data-menu-action="live"]');
       if (live && !live.querySelector('.gameicon')) live.insertAdjacentHTML('afterbegin', U.icon('deals'));
       const importDeck = page.querySelector('.mainmenu-import-action');
       if (importDeck && !importDeck.querySelector('.gameicon')) importDeck.insertAdjacentHTML('afterbegin', U.icon('cards'));

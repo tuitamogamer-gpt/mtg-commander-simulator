@@ -2,6 +2,7 @@
 // Remote: append --url https://your-game.example (creates one temporary guest room; no account writes).
 // Use --output output/playwright/live-production or GAME_QA_OUTPUT to keep evidence separate.
 import assert from 'node:assert/strict';
+import { chooseLiveDeck, openLiveDeckGallery } from './helpers/live-deck-gallery.mjs';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -91,6 +92,14 @@ try {
   let invite = await createTwoSeatRoom(host);
   if (server) {
     const firstInvite = invite;
+    await chooseLiveDeck(host, 'Elven Council', { seat: 0 });
+    await until(() => latest('host')?.seats[0].deckId === 'Elven Council', 'host deck reaches the room');
+    await host.locator('.onlineseat[data-seat="1"] .online-seat-kind').selectOption('bot');
+    await chooseLiveDeck(host, 'Scions & Spellcraft', { seat: 1 });
+    await until(() => latest('host')?.seats[1].deckId === 'Scions & Spellcraft', 'bot deck reaches the room');
+    assert.equal(latest('host').seats[0].deckId, 'Elven Council');
+    assert.deepEqual(latest('host').seats[1].commanderNames, ["Y'shtola, Night's Blessed"]);
+    check('the host configures its deck and the bot’s commander independently through the Live gallery');
     await host.locator('.online-back').click();
     await host.waitForURL(url => !url.searchParams.has('room'));
     await host.getByRole('button', {name: 'Back to main menu'}).click();
@@ -100,12 +109,26 @@ try {
   }
   assert.equal(new URL(invite).origin, new URL(base).origin);
   await guest.goto(invite, { waitUntil: 'domcontentloaded' });
-  await guest.locator('.online-deck-select').selectOption(guestDeck, {timeout: 120000});
+  await guest.setViewportSize({ width: 390, height: 844 });
+  const guestGallery = await openLiveDeckGallery(guest);
+  const tiles = guestGallery.locator('button.online-deck-option:visible');
+  assert.ok(await tiles.count() > 50, 'the unfiltered catalog is loaded');
+  const esperColors = guestGallery.locator('[data-deck-id="Scions & Spellcraft"] .online-deck-option-colors[role="img"]');
+  assert.equal(await esperColors.locator('img').count(), 3, 'Scions & Spellcraft has three color identity symbols');
+  const tile = tiles.first();
+  const [tileBox, artBox] = await Promise.all([tile.boundingBox(), tile.locator('.online-deck-option-art').boundingBox()]);
+  assert.ok(tileBox.height >= 100 && artBox.height >= 44, `unfiltered phone gallery card and art are readable (${tileBox.height}px, ${artBox.height}px)`);
+  assert.ok(await guestGallery.locator('.online-deck-results').evaluate(grid => grid.scrollHeight > grid.clientHeight), 'the full catalog scrolls inside the dialog');
+  await guest.screenshot({ path: `${out}/02-guest-deck-gallery.png` });
+  await guestGallery.locator('[data-deck-tab="library"]').click();
+  await guestGallery.locator('.online-deck-search').fill(guestDeck);
+  await guestGallery.locator(`[data-deck-id="${guestDeck}"]`).click();
   await until(() => latest('host')?.seats.every(seat => seat.connected && seat.ready), 'both human seats ready');
   assert.equal(latest('host').seats[1].deckRecord.name, guestDeck);
   assert.equal(latest('guest').seats[0].deckRecord, null);
   await host.screenshot({ path: `${out}/01-host-lobby.png`, mask: [host.locator('.online-invite b')] });
   await guest.screenshot({ path: `${out}/02-guest-lobby.png` });
+  await guest.setViewportSize({ width: 1440, height: 1000 });
   check('same-origin WebSocket lobby receives guest imported selection and readies two isolated browsers');
 
   await host.locator('.online-start').click();

@@ -2,6 +2,7 @@
 // Remote: append --url https://your-game.example (creates one temporary guest room; no account writes).
 // Use --output output/playwright/live-production or GAME_QA_OUTPUT to keep evidence separate.
 import assert from 'node:assert/strict';
+import { chooseLiveDeck } from './helpers/live-deck-gallery.mjs';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -84,7 +85,7 @@ try {
   for (const seat of botSeats) {
     await host.getByLabel(`Seat ${seat + 1} type`).selectOption('bot');
     await until(() => latest('host')?.seats[seat]?.kind === 'bot', `bot seat ${seat}`);
-    await host.getByLabel(`Bot ${seat + 1} deck`, { exact: true }).selectOption(botDecks[seat - 1]);
+    await chooseLiveDeck(host, botDecks[seat - 1], { seat });
     await until(() => latest('host')?.seats[seat]?.ready, `bot ${seat} ready`);
   }
   const guests = [];
@@ -101,7 +102,7 @@ try {
     await guest.locator('.mainmenu-deckimport-start').click();
     await guest.locator('.deckspotlight').waitFor();
     await guest.goto(invite, { waitUntil: 'domcontentloaded' });
-    await guest.locator('.online-deck-select').selectOption(deck);
+    await chooseLiveDeck(guest, deck, { library: true });
     await until(() => latest(name)?.you === seat && latest('host')?.seats[seat]?.ready, `human assigned seat ${seat}`);
     guests.push({ name, page: guest, seat });
   }

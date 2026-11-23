@@ -3,6 +3,7 @@
 // PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs [CHROMIUM_PATH=/path/to/chromium]
 // node tests/browser/live-lobby-experience.mjs
 import assert from 'node:assert/strict';
+import { chooseLiveDeck } from './helpers/live-deck-gallery.mjs';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -19,7 +20,7 @@ app.get('/_live-fixture', (_request, response) => response.type('html').send(`<!
 <link rel="stylesheet" href="/src/client-v3.css"><link rel="stylesheet" href="/src/frontend-overhaul.css">
 <link rel="stylesheet" href="/src/setup-experience.css">
 <link rel="stylesheet" href="/src/live-experience.css"></head><body><main id="lobby-root"></main>
-<script src="/src/modules/player-tools.js"></script><script src="/src/modules/multiplayer-ui.js"></script></body></html>`));
+<script src="/src/modules/player-tools.js"></script><script src="/src/modules/deck-explorer.js"></script><script src="/src/modules/multiplayer-ui.js"></script></body></html>`));
 app.use(express.static(root));
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
@@ -35,13 +36,21 @@ async function mount(page, { guest = false, failedJoin = false } = {}) {
       'Primal Power': { commander: 'Etali, Primal Storm' },
       'Elven Council': { commander: 'Dwynen, Gilt-Leaf Daen' },
       'Animated Army': { commander: 'Bello, Bard of the Brambles' },
-      'Armory': { commander: 'Sram, Senior Edificer' },
+      'Ruthless Regiment': { commander: 'Jirina Kudro' },
+      'Saved Elves': { custom: true, commander: 'Dwynen, Gilt-Leaf Daen' },
+      'Another player’s list': { custom: true, commander: 'Etali, Primal Storm' },
     };
+    MTG.deckStrategy = () => '';
+    const saved = { id: 'saved-elves', name: 'Saved Elves', ready: true, commanders: ['Dwynen, Gilt-Leaf Daen'] };
+    MTG.getImportedDeckLibrary = () => ({ entries: [saved] });
+    MTG.importedDeckRecordFor = () => ({ name: saved.name, commanders: saved.commanders });
     const paths = {
       'Etali, Primal Storm': 'etali-primal-storm-0e0d19c74e',
       'Dwynen, Gilt-Leaf Daen': 'dwynen-gilt-leaf-daen-18c7e834be',
       'Bello, Bard of the Brambles': 'bello-bard-of-the-brambles-bf2dde9163',
-      'Sram, Senior Edificer': 'sram-senior-edificer-27c916a7cf',
+      'Jirina Kudro': 'jirina-kudro-219858bc23',
+      'Trynn, Champion of Freedom': 'trynn-champion-of-freedom-4e6bd60bab',
+      'Silvar, Devourer of the Free': 'silvar-devourer-of-the-free-8826651238',
     };
     MTG.cardImageURL = name => `/assets/cards/${paths[name]}.webp`;
     MTG.defaultCommanders = deck => [deck.commander];
@@ -52,7 +61,7 @@ async function mount(page, { guest = false, failedJoin = false } = {}) {
       { seat: 0, kind: 'human', role: 'host', name: 'You', occupied: true, connected: true, ready: true, deckId: 'Primal Power', commanderNames: ['Etali, Primal Storm'] },
       { seat: 1, kind: 'human', role: 'player', name: 'Raven', occupied: guest, connected: guest, ready: false, deckId: null, commanderNames: [] },
       { seat: 2, kind: 'bot', role: 'bot', name: 'Dragon', occupied: false, connected: true, ready: true, deckId: 'Animated Army', commanderNames: ['Bello, Bard of the Brambles'] },
-      { seat: 3, kind: 'bot', role: 'bot', name: 'Wolf', occupied: false, connected: true, ready: true, deckId: 'Armory', commanderNames: ['Sram, Senior Edificer'] },
+      { seat: 3, kind: 'bot', role: 'bot', name: 'Wolf', occupied: false, connected: true, ready: true, deckId: 'Ruthless Regiment', commanderNames: ['Trynn, Champion of Freedom', 'Silvar, Devourer of the Free'] },
     ];
     window.room = failedJoin ? null : { phase: 'lobby', revision: 1, you: guest ? 1 : 0, settings: { playerCount: 4 }, seats };
     const client = window.roomClient = {
@@ -86,7 +95,7 @@ async function mount(page, { guest = false, failedJoin = false } = {}) {
 }
 try {
   const hostContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' });
-  const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: 'reduce' });
+  const guestContext = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
   const page = await hostContext.newPage();
   const guestPage = await guestContext.newPage();
   page.on('pageerror', error => errors.push(error.message));
@@ -135,33 +144,69 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement.selectionEnd - document.activeElement.selectionStart), (await page.locator('.online-invite-manual input').inputValue()).length);
   check('copy invite confirms success and clipboard rejection offers a focused, selected manual link');
 
+  const hostPicker = page.locator('.online-deck-trigger[data-seat="0"]');
+  await hostPicker.press('Enter');
+  const gallery = page.locator('dialog.online-deck-dialog');
+  assert.equal(await gallery.locator('.online-deck-search').evaluate(input => input === document.activeElement), true);
+  const partnerTile = gallery.locator('[data-deck-id="Ruthless Regiment"]');
+  assert.match(await partnerTile.innerText(), /Trynn, Champion of Freedom \+ Silvar, Devourer of the Free/);
+  assert.equal(await partnerTile.locator('.online-deck-option-art img').count(), 2);
+  assert.equal(await gallery.locator('[data-deck-id="Another player’s list"]').count(), 0);
+  assert.equal(await gallery.locator('[data-deck-id="Primal Power"]').getAttribute('aria-pressed'), 'true');
+  assert.equal(await gallery.locator('[data-deck-id="Animated Army"]').isDisabled(), true);
+  await page.screenshot({ path: `${out}/desktop-deck-gallery.png`, mask: [page.locator('.online-invite b')] });
+  const beforeBrowse = await publicState(page);
+  await gallery.locator('.online-deck-search').fill('dWyNeN');
+  assert.equal(await gallery.locator('[data-deck-id="Elven Council"]').isVisible(), true);
+  assert.equal(await gallery.locator('[data-deck-id="Animated Army"]').isVisible(), false);
+  await gallery.locator('.online-deck-search').fill('unmatched gallery query');
+  assert.equal(await gallery.locator('.online-deck-empty').isVisible(), true);
+  await gallery.locator('.online-deck-search').fill('');
+  await gallery.locator('[data-deck-tab="library"]').click();
+  assert.equal(await gallery.locator('button.online-deck-option:visible').count(), 1);
+  assert.equal(await gallery.locator('[data-deck-id="Saved Elves"]').isVisible(), true);
+  await page.evaluate(() => window.publish());
+  assert.equal(await gallery.locator('[data-deck-id="Saved Elves"]').isVisible(), true);
+  await page.keyboard.press('Escape');
+  assert.equal(await gallery.isVisible(), false);
+  assert.equal(await publicState(page), beforeBrowse);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.liveFocus), 'seat-deck-0');
+  check('search and library tabs survive room updates, taken decks are disabled and Escape cancels without changing the seat');
+
   await page.evaluate(() => { window.pauseDispatch = true; });
-  await page.locator('.onlineseat[data-seat="0"] .online-deck-select').focus();
-  await page.locator('.onlineseat[data-seat="0"] .online-deck-select').selectOption('Elven Council');
+  await chooseLiveDeck(page, 'Elven Council', { seat: 0 });
   assert.match(await page.locator('.online-ready-summary').innerText(), /Saving deck selection/);
   assert.equal(await page.locator('.online-lobby').getAttribute('aria-busy'), 'true');
-  assert.equal(await page.locator('.onlineseat[data-seat="0"] .online-deck-select').isDisabled(), true);
+  assert.equal(await hostPicker.isDisabled(), true);
   await page.evaluate(() => { window.pauseDispatch = false; window.releaseDispatch(); });
   await page.waitForFunction(() => !window.lobby.busy);
   assert.equal(await page.evaluate(() => document.activeElement.dataset.liveFocus), 'seat-deck-0');
-  assert.equal(await page.locator('.onlineseat[data-seat="0"] .online-deck-select').inputValue(), 'Elven Council');
+  assert.match(await page.locator('.onlineseat[data-seat="0"] .onlineseatcopy').innerText(), /Elven Council/);
   const dispatched = await page.evaluate(() => window.calls.at(-1));
   assert.equal(dispatched.type, 'configure'); assert.equal(dispatched.ready, true); assert.equal(dispatched.seat, 0);
   check('deck configuration retains original dispatch semantics, announces busy state and restores keyboard focus');
 
   await page.evaluate(() => { window.rejectDispatch = true; });
-  await page.locator('.onlineseat[data-seat="0"] .online-deck-select').selectOption('Primal Power');
-  await page.locator('.online-error[role="alert"]').waitFor();
-  assert.equal(await page.locator('.onlineseat[data-seat="0"] .online-deck-select').inputValue(), 'Elven Council');
-  assert.match(await page.locator('.online-error').innerText(), /Connection interrupted/);
-  check('failed changes remain visible beside the lobby and preserve the confirmed deck');
+  await chooseLiveDeck(page, 'Primal Power', { seat: 0 });
+  await gallery.locator('.online-deck-error').waitFor();
+  assert.match(await page.locator('.onlineseat[data-seat="0"] .onlineseatcopy').innerText(), /Elven Council/);
+  assert.match(await gallery.locator('.online-deck-error').innerText(), /Connection interrupted/);
+  await gallery.locator('.online-deck-close').click();
+  check('a rejected change keeps the confirmed deck and the error visible until the chooser is closed');
 
   await page.evaluate(() => {
-    Object.assign(window.room.seats[1], { occupied: true, connected: true, ready: true, deckId: 'Primal Power', commanderNames: ['Etali, Primal Storm'] });
+    Object.assign(window.room.seats[1], { occupied: true, connected: true, ready: true, deckId: 'Elven Council', commanderNames: ['Dwynen, Gilt-Leaf Daen'] });
     window.publish();
   });
+  for (const seat of [0, 1]) {
+    assert.match(await page.locator(`.onlineseat[data-seat="${seat}"] .onlineseatstatus`).innerText(), /Deck also selected by another seat/);
+  }
+  assert.match(await page.locator('.online-ready-summary').innerText(), /2 of 4 seats ready/);
+  assert.equal(await page.locator('.online-start').isDisabled(), true);
+  await chooseLiveDeck(page, 'Primal Power', { seat: 0 });
   assert.equal(await page.locator('.online-start').isDisabled(), false);
   assert.match(await page.locator('.online-ready-summary').innerText(), /Your pod is ready/);
+  check('duplicate selections mark both seats unready until the host chooses an available deck');
   await page.evaluate(() => { window.pauseDispatch = true; });
   await page.locator('.online-start').click();
   await page.evaluate(() => window.lobby.perform({ type: 'start', seed: 4 }));
@@ -188,8 +233,18 @@ try {
   await mount(guestPage, { guest: true });
   assert.equal(await guestPage.locator('.online-copy').count(), 0);
   assert.equal(await guestPage.locator('.online-start').count(), 0);
-  assert.equal(await guestPage.locator('.online-deck-select').count(), 1);
-  await guestPage.locator('.online-deck-select').selectOption('Elven Council');
+  assert.equal(await guestPage.locator('.online-deck-trigger').count(), 1);
+  await guestPage.locator('.online-deck-trigger').tap();
+  const mobileGallery = guestPage.locator('dialog.online-deck-dialog');
+  assert.equal(await mobileGallery.locator('.online-deck-search').evaluate(input => input === document.activeElement), false);
+  const mobileBox = await mobileGallery.boundingBox();
+  assert.ok(mobileBox && mobileBox.x >= 0 && mobileBox.y >= 0 && mobileBox.x + mobileBox.width <= 390 && mobileBox.y + mobileBox.height <= 844);
+  await guestPage.screenshot({ path: `${out}/mobile-deck-gallery.png` });
+  const mobileSearch = mobileGallery.locator('.online-deck-search');
+  await mobileSearch.tap();
+  assert.equal(await mobileSearch.evaluate(input => input === document.activeElement), true);
+  await mobileSearch.fill('Elven Council');
+  await mobileGallery.locator('[data-deck-id="Elven Council"]').tap();
   assert.match(await guestPage.locator('.onlineseat.mine .onlineseatstatus').innerText(), /Ready to play/);
   check('guest can configure only their own seat and sees their ready status');
 

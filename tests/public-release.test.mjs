@@ -17,7 +17,10 @@ const publicGuide = read('../PUBLIC_RELEASE.md');
 test('public home is the default entry and exposes clear Solo, Live, import, guide, and setup routes', () => {
   assert.match(index, /id="setup" data-app-view="home" aria-busy="true"/);
   assert.match(index, /class="mainmenu mainmenu-boot"/);
-  assert.match(index, /class="mainmenu-primary" data-menu-action="solo"/);
+  for (const home of [index, main]) {
+    assert.match(home, /id="primary-actions"[^>]*>\s*<button[^>]*class="mainmenu-primary" data-menu-action="live"[^>]*>[\s\S]*?<b>Play multiplayer<\/b>/);
+    assert.match(home, /class="mainmenu-secondary" data-menu-action="solo"/);
+  }
   assert.match(index, /class="mainmenu-import-action" data-menu-action="import"/);
   assert.match(index, /assets\/menu\/invisible-woman\.webp/);
   assert.match(index, /width="300" height="418" decoding="async"/);

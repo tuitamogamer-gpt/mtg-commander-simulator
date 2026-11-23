@@ -2,6 +2,7 @@
 // Fixtures are staged only on the host; decisions/payment/combat use visible controls.
 // Run with PLAYWRIGHT_MODULE set, optionally --url https://... --output output/...
 import assert from 'node:assert/strict';
+import { chooseLiveDeck } from './helpers/live-deck-gallery.mjs';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -186,7 +187,7 @@ try {
   for (let seat = 1; seat < 4; seat++) {
     const page = await pageFor(seat);
     await page.goto(invite, { waitUntil: 'domcontentloaded' });
-    await page.locator('.online-deck-select').selectOption(['', 'Elven Council', 'Doom Prevails', 'Turtle Power'][seat]);
+    await chooseLiveDeck(page, ['', 'Elven Council', 'Doom Prevails', 'Turtle Power'][seat]);
   }
   await until(() => host.locator('.online-start').isEnabled(), 'four ready humans');
   await host.screenshot({ path: `${out}/01-four-human-lobby.png`, mask: [host.locator('.online-invite')] });

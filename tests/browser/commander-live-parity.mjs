@@ -1,6 +1,7 @@
 // Real isolated Live clients. Controlled cards are staged only on the authority;
 // all player choices, costs, priority and resolution use actual Arena controls.
 import assert from 'node:assert/strict';
+import { chooseLiveDeck } from './helpers/live-deck-gallery.mjs';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -77,7 +78,7 @@ try {
   await host.locator('[data-live-players="2"]').click();
   await host.locator('.setupnext:visible').click(); await host.locator('.reviewstart').click();
   const invite = await host.locator('.online-invite b').innerText();
-  await guest.goto(invite); await guest.locator('.online-deck-select').selectOption('Elven Council');
+  await guest.goto(invite); await chooseLiveDeck(guest, 'Elven Council');
   await until(() => host.locator('.online-start').isEnabled(), 'both ready'); await host.locator('.online-start').click();
   await until(async () => { await advance(); return await host.evaluate(() => !!window._game?.turnPlayer); }, 'opening hands');
   await host.evaluate(() => { _game.speedFactor = 0; });

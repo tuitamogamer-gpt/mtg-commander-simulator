@@ -16,26 +16,33 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const icon = name => typeof MTG.icon === 'function' ? MTG.icon(name) : '';
   const actionLabel = type => ({ join: 'Joining the table…', configure: 'Saving deck selection…', configureSeat: 'Updating seat…', resizeRoom: 'Updating seats…', configureSettings: 'Saving table settings…', start: 'Starting the game…', resume: 'Resuming the game…' }[type] || 'Updating the table…');
 
-  // Imported decks join the lobby list once they are ready in My Library. The
-  // host has to build every seat's deck locally, so choosing one also sends its
-  // saved list to the room.
-  function importedDeckNames() {
-    const library = MTG.getImportedDeckLibrary ? MTG.getImportedDeckLibrary() : { entries: [] };
-    return library.entries.filter(entry => entry.ready && MTG.DECKS?.[entry.name]?.custom).map(entry => entry.name);
-  }
-
   function deckCatalog() {
-    const imported = new Set(importedDeckNames());
-    return Object.entries(MTG.DECKS || {})
-      .filter(([name, deck]) => !deck.custom || imported.has(name))
-      .map(([name, deck]) => ({
-        id: name, commander: deck.commander, imported: !!deck.custom,
-        meta: MTG.DECK_META && MTG.DECK_META[name] || {},
-      }));
+    const entries = MTG.getImportedDeckLibrary?.().entries || [];
+    const library = new Map(entries.filter(entry => entry.ready).map(entry => [entry.name, entry]));
+    return Object.entries(MTG.DECKS || {}).flatMap(([name, deck]) => {
+      const imported = deck.custom && library.get(name);
+      if (deck.custom && !imported) return [];
+      const commanders = imported ? imported.commanders : MTG.defaultCommanders(deck, MTG.DEFS);
+      const meta = MTG.DECK_META?.[name] || {};
+      const record = MTG.deckExplorerRecord(name, deck, meta, commanders);
+      if (imported && !meta.colors && !deck.colors && MTG.deckColorIdentity) record.colors = MTG.deckColorIdentity(deck, MTG.DEFS);
+      return [{ ...record, libraryId: imported?.id,
+        edition: imported ? 'My Library' : meta.set || '', style: meta.style || '' }];
+    });
   }
 
-  function deckOptions(selected, unavailable = new Set()) {
-    return deckCatalog().map(deck => `<option value="${esc(deck.id)}"${deck.id === selected ? ' selected' : ''}${unavailable.has(deck.id) && deck.id !== selected ? ' disabled' : ''}>${esc(deck.id)} — ${esc(deck.commander)}${deck.imported ? ' (My Library)' : ''}</option>`).join('');
+  function editableSeat(view, seat) {
+    return view?.phase === 'lobby' && seat && (view.you === seat.seat || view.you === 0 && seat.kind === 'bot');
+  }
+
+  function commanderArt(names, gallery = false) {
+    return names.map(name => `<img class="${MTG.CARD_IMAGE_PATHS?.[name] && !MTG.CARD_ART_PATHS?.[name] ? 'full-card-art' : ''}" src="${esc(artURL(name))}" alt="${gallery ? '' : esc(name)}"${gallery ? ' loading="lazy" decoding="async"' : ''} onerror="MTG.imgFail(this)">`).join('');
+  }
+
+  function colorIdentity(colors) {
+    const names = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' };
+    const pips = colors.length ? colors : ['C'];
+    return `<span class="online-deck-option-colors" role="img" aria-label="Color identity: ${pips.map(color => names[color]).join(', ')}">${pips.map(color => `<img src="./assets/mana/${color}.svg" width="16" height="16" alt="">`).join('')}</span>`;
   }
 
   function configureAction(deckId, extra) {
@@ -92,8 +99,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       try {
         const next = await this.client.dispatch(action);
         if (next) this.view = next;
+        return true;
       } catch (error) {
         this.error = error && error.message || String(error);
+        return false;
       } finally {
         this.busy = false;
         this.render();
@@ -102,6 +111,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     leave() {
       if (!this.root) return;
+      this.closeDeckChooser(false);
       this.root = null;
       this.renderHostReconnect(null);
       this.unsubscribe?.();
@@ -111,6 +121,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     renderUnavailable(title, detail) {
+      this.closeDeckChooser(false);
       this.renderHostReconnect(null);
       this.root.innerHTML = `<main class="online-lobby unavailable"><section class="online-waiting-game" role="alert"><small>COMMANDER LIVE</small><h1>${esc(title)}</h1><p>${esc(detail)}</p><button type="button" class="online-back">Back to setup</button></section></main>`;
       this.root.querySelector('.online-back').onclick = () => this.leave();
@@ -122,23 +133,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     }
 
-    seatCard(seat, view) {
+    seatCard(seat, view, conflictingDeck) {
       const mine = view.you === seat.seat;
-      const editable = (mine || view.you === 0 && seat.kind === 'bot') && view.phase === 'lobby';
-      const ready = seat.connected && seat.ready && !!seat.deckId;
+      const editable = editableSeat(view, seat);
+      const ready = seat.connected && seat.ready && !!seat.deckId && !conflictingDeck;
       const status = !seat.connected ? (seat.occupied ? 'Reconnecting' : 'Open seat')
+        : conflictingDeck ? 'Deck also selected by another seat'
         : ready ? 'Ready to play' : 'Choose a deck';
       const card = el('article', `onlineseat ${seat.kind} ${mine ? 'mine' : ''} ${seat.connected ? 'connected' : 'waiting'} ${ready ? 'ready' : ''}`);
       card.dataset.seat = String(seat.seat);
       card.setAttribute('aria-label', `Seat ${seat.seat + 1}: ${seat.name}${mine ? ', you' : ''}. ${status}.`);
       const deck = MTG.DECKS[seat.deckId];
-      const commanders = seat.commanderNames?.length ? seat.commanderNames : deck ? [deck.commander] : [];
+      const commanders = seat.commanderNames?.length ? seat.commanderNames : deck ? MTG.defaultCommanders(deck, MTG.DEFS) : [];
       card.innerHTML = `
         <div class="onlineseattop"><span class="onlineseatnum">SEAT <b>${String(seat.seat + 1).padStart(2, '0')}</b></span><span class="onlineseatidentity">${mine ? 'You' : seat.kind === 'bot' ? 'AI opponent' : seat.seat === 0 ? 'Host' : 'Player'}</span></div>
-        <div class="onlineseatart">${commanders.length ? `<img class="${MTG.CARD_IMAGE_PATHS?.[commanders[0]] && !MTG.CARD_ART_PATHS?.[commanders[0]] ? 'full-card-art' : ''}" src="${esc(artURL(commanders[0]))}" alt="${esc(commanders.join(' and '))}" onerror="MTG.imgFail(this)">` : `<div class="onlineseatempty">${icon('player')}<span>${seat.kind === 'bot' ? 'Choose an AI deck' : mine ? 'Make this seat yours' : 'A seat for your friend'}</span></div>`}</div>
+        <div class="onlineseatart${commanders.length > 1 ? ' partners' : ''}">${commanders.length ? commanderArt(commanders) : `<div class="onlineseatempty">${icon('player')}<span>${seat.kind === 'bot' ? 'Choose an AI deck' : mine ? 'Make this seat yours' : 'A seat for your friend'}</span></div>`}</div>
         <div class="onlineseatcopy"><small>${seat.kind === 'bot' ? 'AI OPPONENT' : seat.seat === 0 ? 'TABLE HOST' : 'HUMAN PLAYER'}</small><b>${esc(seat.name)}</b><span>${seat.deckId ? esc(seat.deckId) : 'No deck selected'}</span>${commanders.length ? `<span class="onlineseatcommander">${esc(commanders.join(' + '))}</span>` : ''}${seat.deckImported ? '<em class="onlineseatimported">From My Library</em>' : ''}</div>
         <div class="onlineseatstatus"><i aria-hidden="true"></i>${esc(status)}</div>`;
-      const unavailable = new Set(view.seats.filter(item => item.seat !== seat.seat).map(item => item.deckId).filter(Boolean));
       const fields = el('div', 'onlineseatfields');
       if (view.you === 0 && seat.seat !== 0 && !seat.occupied && view.phase === 'lobby') {
         const field = el('label', 'online-field', '<span>Who plays here?</span>');
@@ -152,19 +163,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         fields.appendChild(field);
       }
       if (editable) {
-        const field = el('label', 'online-field', `<span>${mine ? 'Your deck' : 'AI deck'}</span>`);
-        const select = el('select', 'online-deck-select');
-        select.setAttribute('aria-label', `${seat.name} deck`);
-        select.dataset.liveFocus = `seat-deck-${seat.seat}`;
-        select.disabled = this.busy;
-        select.innerHTML = `<option value="">Choose a deck…</option>${deckOptions(seat.deckId, unavailable)}`;
-        select.onchange = () => {
-          const deckId = select.value;
-          if (!deckId) return;
-          const commanders = MTG.defaultCommanders(MTG.DECKS[deckId], MTG.DEFS);
-          this.perform(configureAction(deckId, { commanderNames: commanders, name: seat.name, ready: true, seat: seat.seat }));
-        };
-        field.appendChild(select);
+        const field = el('div', 'online-field', `<span>${mine ? 'Your deck' : 'AI deck'}</span>`);
+        const trigger = el('button', 'online-deck-trigger', seat.deckId ? 'Change deck' : 'Choose deck');
+        trigger.type = 'button';
+        trigger.dataset.seat = seat.seat;
+        trigger.dataset.liveFocus = `seat-deck-${seat.seat}`;
+        trigger.setAttribute('aria-haspopup', 'dialog');
+        trigger.setAttribute('aria-label', `${trigger.textContent} for seat ${seat.seat + 1}, ${seat.name}`);
+        trigger.disabled = this.busy;
+        trigger.onclick = event => this.openDeckChooser(seat.seat, event);
+        field.appendChild(trigger);
         fields.appendChild(field);
       }
       if (fields.children.length) card.appendChild(fields);
@@ -172,6 +180,145 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         ? (seat.occupied ? 'Their seat is saved while they reconnect.' : 'Share the invite link to fill this seat.')
         : 'This player is choosing their deck.'));
       return card;
+    }
+
+    openDeckChooser(seatId, event) {
+      const seat = this.view?.seats?.find(item => item.seat === seatId);
+      if (this.busy || this.deckChooser || !editableSeat(this.view, seat)) return;
+      const dialog = el('dialog', 'online-deck-dialog', `
+        <header class="online-deck-dialog-header"><div><small id="online-deck-seat" class="online-deck-seat"></small><h2 id="online-deck-title" class="online-deck-dialog-title">Choose a deck</h2></div><button type="button" class="online-deck-close">Close</button></header>
+        <div class="online-deck-toolbar"><input type="search" class="online-deck-search" aria-label="Search decks, commanders, sets or themes" placeholder="Search decks or commanders" autocomplete="off">
+          <div class="online-deck-tabs" role="group" aria-label="Deck collection"><button type="button" data-deck-tab="all">All decks</button><button type="button" data-deck-tab="library">My Library</button></div></div>
+        <p class="online-deck-saving" role="status" hidden>Saving deck selection…</p>
+        <p class="online-deck-error" role="alert" hidden></p>
+        <div class="online-deck-results" role="group" aria-label="Deck choices"></div>
+        <p class="online-deck-empty" role="status" hidden></p>`);
+      dialog.setAttribute('aria-labelledby', 'online-deck-title');
+      dialog.setAttribute('aria-describedby', 'online-deck-seat');
+      const search = dialog.querySelector('.online-deck-search');
+      const results = dialog.querySelector('.online-deck-results');
+      const tabs = dialog.querySelector('.online-deck-tabs');
+      const chooser = this.deckChooser = { dialog, seatId, search, results, tab: 'all', error: '', rows: [] };
+      const loadCatalog = () => {
+        const options = document.createDocumentFragment();
+        chooser.rows = MTG.browseDecks(deckCatalog()).matches.map(deck => {
+          const button = el('button', 'online-deck-option', `<span class="online-deck-option-art"></span>${colorIdentity(deck.colors)}<span class="online-deck-option-copy"><strong>${esc(deck.name)}</strong><span class="online-deck-option-commanders"></span><small class="online-deck-option-meta">${esc([deck.edition, deck.style].filter(Boolean).join(' · '))}</small><span class="online-deck-option-status"></span></span>`);
+          button.type = 'button';
+          button.dataset.deckId = deck.name;
+          button.onclick = () => this.chooseDeck(deck);
+          options.appendChild(button);
+          return { deck, button, art: button.querySelector('.online-deck-option-art'),
+            leaders: button.querySelector('.online-deck-option-commanders'), status: button.querySelector('.online-deck-option-status'),
+            searchText: deck.searchText };
+        });
+        results.replaceChildren(options);
+        this.refreshDeckChooser();
+      };
+      chooser.libraryChange = loadCatalog;
+      window.addEventListener('mtg:deck-library-change', loadCatalog);
+      search.oninput = () => { this.refreshDeckChooser(); results.scrollTop = 0; };
+      tabs.onclick = event => {
+        const button = event.target.closest('[data-deck-tab]');
+        if (!button) return;
+        chooser.tab = button.dataset.deckTab;
+        this.refreshDeckChooser();
+        results.scrollTop = 0;
+      };
+      dialog.querySelector('.online-deck-close').onclick = () => this.closeDeckChooser();
+      dialog.oncancel = event => { event.preventDefault(); this.closeDeckChooser(); };
+      dialog.addEventListener('keydown', event => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        this.closeDeckChooser();
+      });
+      this.error = '';
+      loadCatalog();
+      document.body.appendChild(dialog);
+      dialog.showModal();
+      // Keep a phone's keyboard closed until the player taps Search.
+      const touch = event?.pointerType === 'touch' || event?.detail !== 0 && window.matchMedia('(pointer: coarse)').matches;
+      if (!touch) search.focus({ preventScroll: true });
+    }
+
+    refreshDeckChooser() {
+      const chooser = this.deckChooser;
+      if (!chooser) return;
+      const { dialog, seatId, rows, search } = chooser;
+      const seat = this.view?.seats?.find(item => item.seat === seatId);
+      if (!editableSeat(this.view, seat)) return this.closeDeckChooser(false);
+      dialog.querySelector('.online-deck-seat').textContent = `Seat ${seatId + 1} · ${seat.name}`;
+      dialog.setAttribute('aria-busy', String(this.busy));
+      dialog.querySelector('.online-deck-saving').hidden = !this.busy;
+      for (const tab of dialog.querySelectorAll('[data-deck-tab]')) {
+        tab.setAttribute('aria-pressed', String(tab.dataset.deckTab === chooser.tab));
+      }
+      const words = MTG.deckSearchText(search.value).split(/\s+/).filter(Boolean);
+      let visible = 0;
+      for (const row of rows) {
+        const { deck, button } = row;
+        const selected = seat.deckId === deck.name;
+        const taken = this.view.seats.filter(other => other.seat !== seatId && other.deckId === deck.name);
+        const assigned = selected ? seat : taken[0];
+        const commanders = assigned?.commanderNames?.length ? assigned.commanderNames : deck.commanders;
+        const names = commanders.join(' + ');
+        if (row.leaders.textContent !== names) {
+          row.art.classList.toggle('partners', commanders.length > 1);
+          row.art.innerHTML = commanderArt(commanders, true);
+          row.leaders.textContent = names;
+          row.searchText = deck.searchText + ' ' + MTG.deckSearchText(names);
+        }
+        button.hidden = chooser.tab === 'library' && !deck.libraryId || !words.every(word => row.searchText.includes(word));
+        if (!button.hidden) visible++;
+        button.setAttribute('aria-pressed', String(selected));
+        button.disabled = this.busy || taken.length > 0;
+        const owners = taken.map(other => `Seat ${other.seat + 1} · ${other.name}`);
+        row.status.textContent = [selected ? 'Selected' : '', ...owners].filter(Boolean).join(' / ');
+        row.status.hidden = !row.status.textContent;
+      }
+      const empty = dialog.querySelector('.online-deck-empty');
+      empty.hidden = visible > 0;
+      empty.textContent = words.length ? 'No decks match your search.' : chooser.tab === 'library' ? 'No playable decks in My Library.' : 'No decks available.';
+      const error = dialog.querySelector('.online-deck-error');
+      error.textContent = chooser.error || this.error;
+      error.hidden = !error.textContent;
+    }
+
+    async chooseDeck(deck) {
+      const chooser = this.deckChooser;
+      if (!chooser || this.busy) return;
+      const seat = this.view?.seats?.find(item => item.seat === chooser.seatId);
+      if (!editableSeat(this.view, seat)) return this.closeDeckChooser(false);
+      if (this.view.seats.some(other => other.seat !== seat.seat && other.deckId === deck.name)) return this.refreshDeckChooser();
+      if (seat.deckId === deck.name && seat.ready) return this.closeDeckChooser();
+      const commanders = seat.deckId === deck.name && seat.commanderNames?.length ? seat.commanderNames : deck.commanders;
+      const action = configureAction(deck.name, { commanderNames: commanders, name: seat.name, ready: true, seat: seat.seat });
+      if (deck.libraryId && action.deckRecord?.id !== deck.libraryId) {
+        chooser.error = 'This deck is no longer available in My Library. Choose another deck.';
+        chooser.libraryChange();
+        return;
+      }
+      chooser.error = '';
+      const saved = await this.perform(action);
+      if (chooser !== this.deckChooser) return;
+      if (saved) this.closeDeckChooser();
+      else {
+        const retry = chooser.rows.find(row => row.deck.name === deck.name)?.button;
+        (retry && !retry.disabled && !retry.hidden ? retry : chooser.dialog.querySelector('.online-deck-close')).focus({ preventScroll: true });
+      }
+    }
+
+    closeDeckChooser(restoreFocus = true) {
+      const chooser = this.deckChooser;
+      if (!chooser) return;
+      this.deckChooser = null;
+      window.removeEventListener('mtg:deck-library-change', chooser.libraryChange);
+      chooser.dialog.close();
+      chooser.dialog.remove();
+      if (restoreFocus) {
+        const trigger = this.root?.querySelector(`.online-deck-trigger[data-seat="${chooser.seatId}"]`);
+        if (trigger?.disabled) this.pendingFocusKey = trigger.dataset.liveFocus;
+        else trigger?.focus({ preventScroll: true });
+      }
     }
 
     async copyInvite(share) {
@@ -208,19 +355,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const humanCount = view.seats.filter(seat => seat.kind === 'human').length;
       const botCount = playerCount - humanCount;
       const openSeats = view.seats.filter(seat => seat.kind === 'human' && !seat.occupied).length;
-      const readySeats = view.seats.filter(seat => seat.connected && seat.ready && seat.deckId);
+      // Two players can pick the same deck before either receives the other's update.
+      const conflictingSeats = view.seats.filter(seat => seat.deckId &&
+        view.seats.some(other => other.seat !== seat.seat && other.deckId === seat.deckId));
+      const readySeats = view.seats.filter(seat => seat.connected && seat.ready && seat.deckId && !conflictingSeats.includes(seat));
       const disconnected = view.seats.filter(seat => !seat.connected);
       const missingDecks = view.seats.filter(seat => seat.connected && (!seat.ready || !seat.deckId));
-      const uniqueDecks = new Set(view.seats.map(seat => seat.deckId).filter(Boolean)).size === playerCount;
-      const ready = readySeats.length === playerCount && uniqueDecks;
+      const ready = readySeats.length === playerCount;
       const paused = view.phase === 'paused';
       const status = paused ? (disconnected.length ? 'Waiting for players to reconnect' : 'Everyone is connected')
         : ready ? 'Your pod is ready' : `${readySeats.length} of ${playerCount} seats ready`;
       const hint = paused ? (disconnected.length ? `${disconnected.map(seat => seat.name).join(', ')} will return to the same seat.` : 'The host can resume when everyone is ready.')
+        : conflictingSeats.length ? `Each seat needs a different deck. Check seats ${conflictingSeats.map(seat => seat.seat + 1).join(', ')}.`
         : openSeats ? `Invite ${openSeats === 1 ? 'a friend' : `${openSeats} friends`}, or fill open seats with AI opponents.`
         : disconnected.length ? `Waiting for ${disconnected.map(seat => seat.name).join(', ')} to reconnect.`
         : missingDecks.length ? `${missingDecks.map(seat => seat.name).join(', ')} ${missingDecks.length === 1 ? 'needs' : 'need'} to choose a deck.`
-        : !uniqueDecks ? 'Choose a different deck for each seat.'
         : view.you === 0 ? 'Start whenever your table is ready.' : 'The host will start the game.';
       shell.dataset.onlineView = 'lobby';
       shell.dataset.playerCount = String(playerCount);
@@ -238,7 +387,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <section class="online-seats" aria-label="Commander seats"></section>
         <label class="cmdcheck combatanimationsetup"><input type="checkbox" data-combat-animation-toggle data-live-focus="combat-animation" aria-label="Combat animation"><span><b>Combat animation</b><small>Show card clashes and damage on your screen. Other players keep their own choice.</small><em>On by default · saved on this device</em></span></label>
         <footer class="online-lobby-actions">
-          <div class="online-ready-summary" role="status" aria-live="polite"><small>${this.busy ? 'UPDATING TABLE' : 'TABLE STATUS'}</small><b>${esc(this.busy ? this.busyLabel : status)}</b><span>${esc(hint)}</span><div class="online-ready-track" aria-hidden="true">${view.seats.map(seat => `<i class="${seat.connected && seat.ready && seat.deckId ? 'ready' : ''}"></i>`).join('')}</div></div>
+          <div class="online-ready-summary" role="status" aria-live="polite"><small>${this.busy ? 'UPDATING TABLE' : 'TABLE STATUS'}</small><b>${esc(this.busy ? this.busyLabel : status)}</b><span>${esc(hint)}</span><div class="online-ready-track" aria-hidden="true">${view.seats.map(seat => `<i class="${readySeats.includes(seat) ? 'ready' : ''}"></i>`).join('')}</div></div>
         </footer>
         <p class="online-host-note">${icon('info')}<span>${view.you === 0 ? 'Keep this host tab open during the game. The table pauses if a player disconnects.' : 'The table pauses if a player disconnects. Reopen your invite link to return to your seat.'}</span></p>`;
       shell.querySelector('.online-back').onclick = () => this.leave();
@@ -252,7 +401,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const copy = shell.querySelector('.online-copy');
       if (copy) copy.onclick = () => this.copyInvite(share);
       const seatsRoot = shell.querySelector('.online-seats');
-      view.seats.forEach(seat => seatsRoot.appendChild(this.seatCard(seat, view)));
+      view.seats.forEach(seat => seatsRoot.appendChild(this.seatCard(seat, view, conflictingSeats.includes(seat))));
       const actions = shell.querySelector('.online-lobby-actions');
       if (view.you === 0) {
         if (view.phase === 'lobby') {
@@ -326,6 +475,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     render() {
       if (!this.root) return;
       const view = this.view;
+      this.refreshDeckChooser();
       if (view?.protocolMismatch) return this.renderUnavailable('Your game versions differ.', 'Everyone needs to reload the game, then join a new room together.');
       if (view?.joinError) return this.renderUnavailable('The live room could not be joined.', view.joinError);
       const hostRecap = view?.you === 0 && !this.started && (view.phase === 'finished' || view.gameView?.gameOver);

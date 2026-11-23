@@ -298,7 +298,7 @@ if (localStaticHost && !liveOrigin) {
 window.render_game_to_text = () => JSON.stringify({
   mode: 'menu',
   deckCount: MTG.landingCounts().decks,
-  actions: ['Play solo', 'My Library', 'Play with friends', 'Guide'],
+  actions: [...page.querySelectorAll('#primary-actions [data-menu-action] b')].map(label => label.textContent.trim()).concat('Guide'),
   onboardingOpen: !!page.querySelector('.mainmenu-onboarding'),
   account: globalThis.MTGAccount?.user ? {
     signedIn: true,
