@@ -715,7 +715,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
       if (!game) return state('idle', 'No game is open.');
       if (game.gameOver) return state('complete', 'The game is over.');
-      if (this.fatalError) return state('paused', 'The game is paused.', 'Open the game menu for recovery.');
+      if (this.fatalError) return state('paused', 'The game has stopped.', 'Download a debug snapshot or return to the main menu.');
       if (game.lastResortPaused) return state('paused', 'Last Resort is paused.', 'Close Last Resort to continue.');
       // A turn-control effect temporarily makes ui.me the subject seat. The
       // registered local human and routed chooser still own the decision.
@@ -1118,7 +1118,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const message = this.renderRecoveryDiagnostics(this.game, error)?.message || 'Unknown view error';
       const waiting = !this.fatalError && !!(this.pending || this.react);
       const copy = this.fatalError
-        ? 'The game could not continue. You can retry the view or download a snapshot for support.'
+        ? 'The game has stopped. Retry the view to see the error, or download a debug snapshot.'
         : waiting ? 'Your decision is still waiting. Retry the view, then make your choice.'
           : 'Retry the view to see the current table.';
       if (this.renderRecoveryOverlay?.isConnected) {
@@ -7365,14 +7365,11 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
     renderFatalRecovery(g) {
       const ov = el('div', 'overlay dark fatalrecoveryov');
       const m = el('div', 'modal fatalrecovery');
-      m.appendChild(el('div', 'mtitle', 'The table stopped safely'));
-      m.appendChild(el('p', 'fatalcopy', `The current action could not continue. Your public state is still available for diagnostics. ${esc(this.fatalError.message)}`));
+      m.appendChild(el('div', 'mtitle', 'The game has stopped'));
+      m.appendChild(el('p', 'fatalcopy', `The current action failed. ${esc(this.fatalError.message)}`));
       const actions = el('div', 'fatalactions');
-      const retry = el('button', 'pbtn primary', 'Retry render');
-      retry.onclick = () => { this.fatalError = null; this.render(); };
-      actions.appendChild(retry);
       if (g) {
-        const debug = el('button', 'pbtn', 'Download debug snapshot');
+        const debug = el('button', 'pbtn primary', 'Download debug snapshot');
         debug.onclick = () => this.downloadDebugSnapshot(g);
         actions.appendChild(debug);
       }

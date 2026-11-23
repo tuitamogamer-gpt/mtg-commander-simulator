@@ -77,7 +77,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       castMeta: !hidden ? data(card.castMeta) : null,
       isToken: publicBody && !!card.isToken, colors: publicBody || !hidden ? [...(card.colors || [])] : [],
       mv: publicBody || !hidden ? card.mv || 0 : 0,
-      damageAmount: creature && publicBody && card.owner?.game?.dmgAmount ? card.owner.game.dmgAmount(card, 'normal') : 0,
+      // Entry events can publish a battlefield card before its combat characteristics exist.
+      damageAmount: creature && current && card.owner?.game?.dmgAmount ? card.owner.game.dmgAmount(card, 'normal') : 0,
       attachedTo: publicBody ? card.attachedTo : null, attachments: publicBody ? [...(card.attachments || [])] : [],
       attacking: publicBody ? attackDestination(card.attacking) : null,
       blocking: publicBody ? card.blocking : null,

@@ -251,6 +251,30 @@ test('fatal engine errors remain fatal when their presentation also fails', () =
   assert.equal(f.ui.renderError, null);
 });
 
+test('a stopped game offers a debug snapshot and main menu while preserving the engine error', async () => {
+  const f = table();
+  f.lib.renderGameState = () => ({mode: 'game', players: []});
+  f.ui.toast = () => {};
+  f.ui.renderArena = () => {
+    f.arena.querySelector('.fatalrecoveryov')?.remove();
+    f.arena.appendChild(f.ui.renderFatalRecovery(f.game));
+  };
+  const error = Error('Native engine action failed');
+  f.ui.handleFatal(error);
+  const buttons = f.arena.querySelectorAll('button');
+  assert.deepEqual(buttons.map(button => button.innerHTML),
+    ['Download debug snapshot', 'Main menu']);
+  assert.match(f.arena.querySelector('.fatalcopy').innerHTML, /Native engine action failed/);
+  buttons[0].click();
+  assert.equal(JSON.parse(await f.downloads[0].text()).checkpoint.turn, f.game.turnNo);
+  assert.equal(f.ui.fatalError, error);
+  assert.ok(f.arena.querySelector('.fatalrecovery'));
+  let exited = false;
+  f.lib.exitToMainMenu = () => {exited = true;};
+  f.arena.querySelectorAll('button').at(-1).click();
+  assert.equal(exited, true);
+});
+
 test('recovery retains the connected field and ordinary redraws do not move keyboard focus', async () => {
   const f = table();
   const overlay = f.document.createElement('div'); overlay.className = 'overlay';

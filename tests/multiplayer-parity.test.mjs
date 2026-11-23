@@ -102,6 +102,28 @@ test('lands and artifacts never acquire creature P/T while actual animated land 
   assert.equal(model.viewer.onlineSeat, 2); assert.equal(model.viewer.idx, guest.idx);
 });
 
+test('Live can publish an entry-counter event while The Borg Queen assimilates Papalymo', async () => {
+  const { game, host, guest, card } = table();
+  const queen = card('The Borg Queen', host);
+  const papalymo = card('Papalymo Totolymo', guest, 'exile');
+  let entryView;
+  game.onEvent = event => {
+    if (event.type === 'effectNotice' && event.kind === 'counter' && event.card === papalymo) {
+      entryView = M.onlineGameViewFor(game, host);
+    }
+  };
+
+  await M.StarTrek.assimilate({ g: game, you: host, src: queen }, papalymo);
+  assert.ok(entryView, 'the host received a snapshot during entry');
+  assert.equal(entryView.battlefield.find(c => c.iid === papalymo.iid).damageAmount, 0);
+  const model = new M.OnlineArenaView();
+  model.update(plain(M.onlineGameViewFor(game, host)), host.onlineSeat);
+  const borg = model.byIid(papalymo.iid);
+  assert.equal(borg.ctrl, model.viewer);
+  assert.equal(borg.counters['+1/+1'], 1);
+  assert.equal(model.dmgAmount(borg), 4);
+});
+
 test('full view round trip retains public zones, mana, commander damage and stable entity identities', () => {
   const { game, host, guest, card } = table();
   const ring = card('Sol Ring'), cmd = card('Dwynen, Gilt-Leaf Daen', guest, 'command');
