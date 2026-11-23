@@ -191,7 +191,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const questionKeys = ['type', 'prompt', 'abilityLabel', 'acts', 'allTargets', 'allocation', 'amount', 'attackTargets', 'attackers',
     'attackingPlayer', 'attackTaxPayments', 'by', 'cancelable', 'candidates', 'card', 'cards', 'casts', 'clashSummary', 'ctrl', 'cost', 'data',
     'effectKind', 'effectText', 'optionalEffect', 'recap', 'eligible', 'forSpell', 'forced', 'free', 'from', 'kind', 'lands', 'max', 'min', 'mulls', 'n',
-    'names', 'opponents', 'options', 'opts', 'player', 'potential', 'reason', 'repeats', 'revealedCards', 'source',
+    'names', 'opponents', 'options', 'opts', 'player', 'potential', 'reason', 'repeats', 'revealedCards', 'searchableChoices', 'source',
     'sources', 'spec', 'src', 'stackObject', 'status', 'sub', 'suggested', 'surveil', 'target', 'targets', 'title', 'triggers', 'values', 'quickTarget',
     'targetStep', 'targetSteps', 'previousTargets', 'dungeonChoice', 'ringChoice', 'mutateChoice',
     'libraryReveal', 'revealStage', 'revealAction', 'libraryOwner'];
@@ -199,14 +199,82 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     'mulligan', 'chooseOption', 'chooseMulti', 'chooseX', 'bottomCards', 'chooseCards', 'chooseTargets', 'chooseManaSources',
     'orderTriggers', 'scry', 'attackers', 'blockers', 'main', 'priority']);
   const inspectedOptionKinds = new Set(['ponder', 'reefLand', 'heraldReveal', 'explore', 'elvenFarsight', 'putLand', 'nyamiTop', 'clashPlace']);
+  // A choose-a-name prompt can contain 35,000 options. The startup build
+  // already carries the same pinned name index as the full catalog.
+  function nameCatalogRevision() {
+    const metadata = U.OracleV22CardNames.metadata;
+    return [metadata.sourceSha256, metadata.aliasSnapshotSha256, metadata.selectableNames].join('/');
+  }
+  U.packOnlineCardNames = function (q) {
+    if (!q.searchableChoices || q.aiHint?.kind !== 'cardName' || q.options.length <= 50 ||
+      !q.options.every(option => typeof option.key === 'string' && option.label === option.key)) return null;
+    const indices = new Map(U.OracleV22CardNames.entries.map(([name], index) => [name, index]));
+    const choices = [];
+    for (const {key} of q.options) {
+      const index = indices.get(key), last = choices.at(-1);
+      if (index === undefined) choices.push(key); // A name specific to the loaded catalog.
+      else if (Array.isArray(last) && last[1] + 1 === index) last[1] = index;
+      else if (typeof last === 'number' && last + 1 === index) choices[choices.length - 1] = [last, index];
+      else choices.push(index);
+    }
+    return {revision: nameCatalogRevision(), choices};
+  };
+  function unpackCardNames(packed, legal) {
+    if (!U.OracleV22CardNames || packed.revision !== nameCatalogRevision()) throw new Error('The card name catalogs differ. Reload the guest with the same game version as the host.');
+    const entries = U.OracleV22CardNames.entries;
+    const invalid = () => new Error('Invalid card name choices. Reconnect to the current game version.');
+    if (legal?.kind !== 'number' || legal.min !== 0 || !Number.isSafeInteger(legal.max) ||
+      legal.max < 0 || !Array.isArray(packed.choices) || packed.choices.length > legal.max + 1) throw invalid();
+    const ranges = [], literals = new Set();
+    let count = 0;
+    for (const choice of packed.choices) {
+      if (typeof choice === 'string') {
+        if (!choice || literals.has(choice)) throw invalid();
+        literals.add(choice);
+        count++;
+      } else {
+        const range = Array.isArray(choice) ? choice : [choice, choice];
+        const [first, last] = range;
+        if (range.length !== 2 || !Number.isInteger(first) || !Number.isInteger(last) ||
+          first < 0 || last < first || last >= entries.length) throw invalid();
+        count += last - first + 1;
+        ranges.push(range);
+      }
+    }
+    if (count !== legal.max + 1 || count > entries.length + literals.size) throw invalid();
+    ranges.sort((a, b) => a[0] - b[0]);
+    if (ranges.some((range, i) => i > 0 && range[0] <= ranges[i - 1][1])) throw invalid();
+    const options = [];
+    const add = label => options.push({key: options.length, label});
+    for (const choice of packed.choices) {
+      if (Array.isArray(choice)) {
+        for (let i = choice[0]; i <= choice[1]; i++) add(entries[i][0]);
+      } else add(typeof choice === 'string' ? choice : entries[choice][0]);
+    }
+    return options;
+  }
+  // Some library effects hold the inspected cards apart from the library
+  // array while the player orders them. Keep those references on the host
+  // for this question only. Cards removed after the prompt are still stale.
+  const heldLibraryChoices = new WeakMap();
+  U.onlineDecisionCard = function (game, descriptor, iid) {
+    const held = heldLibraryChoices.get(descriptor)?.get(iid);
+    if (held) return held.zone === 'library' ? held : null;
+    return game.byIid(iid);
+  };
   U.completeOnlineDecision = function (game, q, player, descriptor) {
     if (!decisionTypes.has(q.type)) throw new Error(`Live play cannot present the required decision: ${q.type}. The game is paused.`);
     const inspect = new Set(['chooseCards', 'scry', 'cardReveal'].includes(q.type) ? [...(q.from || []), ...(q.cards || [])] : []);
+    if (q.type === 'chooseCards' || q.type === 'scry') {
+      const held = [...inspect].filter(card => card.zone === 'library' && !card.owner.library.includes(card));
+      if (held.length) heldLibraryChoices.set(descriptor, new Map(held.map(card => [card.iid, card])));
+    }
     if (q.type === 'chooseOption' && inspectedOptionKinds.has(q.aiHint?.kind)) {
       for (const card of [q.aiHint.card, ...(q.aiHint.top || []), ...(q.revealedCards || [])]) if (card instanceof U.CardInst) inspect.add(card);
     }
     const enc = encoder(game, player, inspect);
     const question = Object.fromEntries(questionKeys.filter(key => q[key] !== undefined).map(key => [key, q[key]]));
+    if (descriptor.cardNames) delete question.options;
     if (q.type === 'orderTriggers') {
       // A death trigger's engine data contains the simultaneous-departure
       // snapshots. Repeating that graph for every trigger made even a
@@ -279,7 +347,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (action?.card) selected.add(action.card.token);
     for (const id of selected) {
       if (id.startsWith('c:')) {
-        const card = game.byIid(Number(id.slice(2)));
+        const card = U.onlineDecisionCard(game, descriptor, Number(id.slice(2)));
         if (!card || descriptor.zoneVersions?.[id] !== undefined && card.zoneVersion !== descriptor.zoneVersions[id])
           throw new Error('A selected card changed zones. Review the current decision.');
       } else if (!game.stack.some(object => token(object) === id)) throw new Error('That Stack object is no longer present.');
@@ -302,7 +370,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return fresh;
     }
     const present = value => value instanceof U.CardInst
-      ? game.byIid(value.iid) === value && (previous.zoneVersions?.[token(value)] ?? value.zoneVersion) === value.zoneVersion
+      ? U.onlineDecisionCard(game, previous, value.iid) === value && (previous.zoneVersions?.[token(value)] ?? value.zoneVersion) === value.zoneVersion
       : value instanceof U.Player ? !value.lost : !previous.legal.tokens?.includes(token(value)) || game.stack.includes(value);
     for (const key of ['from', 'candidates', 'cards', 'potential', 'eligible', 'attackers', 'forced', 'suggested']) if (Array.isArray(q[key])) fresh[key] = q[key].filter(present);
     if (q.type === 'chooseCards' || q.type === 'chooseTargets') {
@@ -452,9 +520,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return card;
     }
     decision(descriptor) {
+      const nameOptions = descriptor.cardNames ? unpackCardNames(descriptor.cardNames, descriptor.legal) : null;
       this.putDecisionCards(descriptor.objects || []);
       const q = this.decode(descriptor.ui);
       if (!q) throw new Error('This room requires the current Arena client. Reload all players before starting a new room.');
+      if (nameOptions) q.options = nameOptions;
       q.onlineDecision = descriptor;
       this.currentQuestion = q;
       return q;
@@ -487,6 +557,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     blockerBounds(card) { return this.currentQuestion?.onlineDecision.bounds?.[`c:${card.iid}`] || { min: 1, max: 1000000 }; }
     blockDeclarationLegal(attackers, assignments) { return !!this.session.preview(assignments).valid; }
     manualManaSelectionSolution(player, cost, spell, cards) { return this.session.preview({ cards }).valid ? { plan: [] } : null; }
+    lethalDamageThreshold(card) { return U.Game.prototype.lethalDamageThreshold.call(this, card); }
     assignBlockerDamage(blocker, attackers, amount) { return U.Game.prototype.assignBlockerDamage.call(this, blocker, attackers, amount); }
     lastResortCardVisibleTo(card) { return card && !card.presentation?.hidden && ['battlefield', 'graveyard', 'exile', 'command'].includes(card.zone); }
     lastResortPlayer(value) { return this.players.find(p => p.onlineSeat === Number(value)); }

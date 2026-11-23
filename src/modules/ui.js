@@ -609,7 +609,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // ---------- prozor za reakciju (auto mod) ----------
     // BEZ odbrojavanja: prozor se otvara samo kad zaista imaš šta odigrati, i
     // čeka tebe. Igra nastavlja tek kad klikneš REAGUJ ili Pusti.
-    openReactWindow(g, q, resolve) {
+    openReactWindow(g, q, resolve, render = true) {
       if (q.type !== 'priority') return false;
       if (this._forceStop) { this._forceStop = false; return false; }   // ručni HOLD → pravi prompt
       if (!['end', 'combat', 'auto', 'smart'].includes(this.prioMode || MTG.DEFAULT_PRIO_MODE)) return false;
@@ -617,7 +617,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (this.react) this.skipReactWindow();
       this.focusDecisionView();
       this.react = { q, resolve };
-      this.render();
+      if (render) this.render();
       return true;
     }
     takeReactWindow() {
@@ -1099,8 +1099,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.renderQueued = false;
       this._queuedRender = null;
       try {
+        this.liveSession?.prepareRender();
         if (this.game) this.bindDecisionWaits(this.game);
         this.renderArena();
+        this.liveSession?.renderControls();
         this.clearRenderRecovery();
         return true;
       } catch (error) {

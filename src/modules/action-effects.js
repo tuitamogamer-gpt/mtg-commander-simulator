@@ -399,11 +399,11 @@ U.UI.prototype.showActionEffect = function(event, {replay = false} = {}) {
 };
 // A new game can replace the UI without another event arriving. Clear old
 // decorations at that render, and also when preferences change mid-effect.
-const render = U.UI.prototype.render;
-U.UI.prototype.render = function(...args) {
+const renderArena = U.UI.prototype.renderArena;
+U.UI.prototype.renderArena = function(...args) {
   if (active && (active.ui !== this || active.game !== this.game || suppressed(this))) clear();
   currentUI = this;
-  const result = render.apply(this, args);
+  const result = renderArena.apply(this, args);
   // A render may replace a charging card; the new one stays faded too.
   if (active) for (const effect of active.effects) for (const iid of effect.charging || [])
     for (const card of chargingCards(iid)) card.classList.add('fx-charging');

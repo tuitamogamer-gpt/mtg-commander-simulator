@@ -77,8 +77,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   const tap = G.tap;
   G.tap = function (c, opts) {if (c?.zone === 'battlefield' && !c.phasedOut && !c.tapped) C.maskReveal(this, c); return tap.call(this, c, opts);};
-  const amount = G.dmgAmount;
-  G.dmgAmount = function (c, step) {const n = amount.call(this, c, step); return n > 0 && C.maskReveal(this, c) ? amount.call(this, c, step) : n;};
   const batch = G.damageBatch;
   G.damageBatch = function (hits, opts) {for (const hit of hits) if (hit.n > 0) {C.maskReveal(this, hit.src); C.maskReveal(this, hit.target);} return batch.call(this, hits, opts);};
   for (const key of ['damageAny', 'damageCreature', 'damagePlayer']) {

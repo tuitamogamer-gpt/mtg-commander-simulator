@@ -265,10 +265,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const select = U.selectCardBack;
   if (typeof select === 'function') U.selectCardBack = id => { const saved = select(id); U.refreshDeckSleeves(); return saved; };
 
-  const render = U.UI?.prototype?.render;
-  if (render) {
-    U.UI.prototype.render = function (...args) {
-      const result = render.apply(this, args);
+  const renderArena = U.UI?.prototype?.renderArena;
+  if (renderArena) {
+    U.UI.prototype.renderArena = function (...args) {
+      const result = renderArena.apply(this, args);
       if (this.game?.players && (this === globalThis._ui || !globalThis._ui)) U.prepareDeckSleeves(this.game);
       return result;
     };

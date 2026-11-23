@@ -45,29 +45,27 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       void U.audio?.unlock();
       this.unsubscribe = client.subscribe(view => this.update(view));
     }
+    renderControls() {
+      const root = document.querySelector('#game');
+      if (!root) return;
+      root.dataset.onlineSeat = String(this.you);
+      root.dataset.onlineState = this.room?.phase || 'connecting';
+      root.dataset.onlineDecision = this.descriptor?.id || '';
+      root.setAttribute('aria-busy', String(!!this.sending));
+      let status = root.querySelector(':scope > .live-arena-status');
+      if (!status) { status = document.createElement('div'); status.className = 'live-arena-status'; status.setAttribute('role', 'status'); root.appendChild(status); }
+      const paused = this.room?.phase === 'paused';
+      status.textContent = this.room?.protocolMismatch ? 'The room uses another game version. Reload all players and create a new room.'
+        : paused ? 'Table paused · waiting for disconnected players and the host to resume.'
+        : this.sending ? 'Sending your action…' : this.error || '';
+      status.hidden = !status.textContent;
+      if (paused || this.sending || this.game.lastResortPaused) root.querySelectorAll('.promptbar button, .actionstage button, .reactbar button, .modal:not(.fatalrecovery) button:not([data-testid="show-combat-battlefield"])').forEach(button => { button.disabled = true; });
+      if (paused || this.sending) root.querySelectorAll('.sheetacts button:not(:last-child)').forEach(button => { button.disabled = true; });
+      if (this.manualSending) root.querySelectorAll('.lastresortgrid button, .lastresorttokens button, .lastresortfoot button').forEach(button => { button.disabled = true; });
+      this.saveSelection();
+    }
     installActions() {
       const ui = this.ui;
-      const render = ui.render.bind(ui);
-      ui.render = () => {
-        render();
-        const root = document.querySelector('#game');
-        if (!root) return;
-        root.dataset.onlineSeat = String(this.you);
-        root.dataset.onlineState = this.room?.phase || 'connecting';
-        root.dataset.onlineDecision = this.descriptor?.id || '';
-        root.setAttribute('aria-busy', String(!!this.sending));
-        let status = root.querySelector(':scope > .live-arena-status');
-        if (!status) { status = document.createElement('div'); status.className = 'live-arena-status'; status.setAttribute('role', 'status'); root.appendChild(status); }
-        const paused = this.room?.phase === 'paused';
-        status.textContent = this.room?.protocolMismatch ? 'The room uses another game version. Reload all players and create a new room.'
-          : paused ? 'Table paused · waiting for disconnected players and the host to resume.'
-          : this.sending ? 'Sending your action…' : this.error || '';
-        status.hidden = !status.textContent;
-        if (paused || this.sending || this.game.lastResortPaused) root.querySelectorAll('.promptbar button, .actionstage button, .reactbar button, .modal button:not([data-testid="show-combat-battlefield"])').forEach(button => { button.disabled = true; });
-        if (paused || this.sending) root.querySelectorAll('.sheetacts button:not(:last-child)').forEach(button => { button.disabled = true; });
-        if (this.manualSending) root.querySelectorAll('.lastresortgrid button, .lastresorttokens button, .lastresortfoot button').forEach(button => { button.disabled = true; });
-        this.saveSelection();
-      };
       for (const key of ['resolvePending', 'resolvePendingEntry', 'skipReactWindow']) {
         const original = ui[key].bind(ui);
         ui[key] = (...args) => {
@@ -113,20 +111,34 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     update(view) {
       if (!view || view.you !== this.you) return;
       this.room = view;
-      if (view.protocolMismatch) { this.error = 'Game versions differ. Reload all players before starting a new room.'; this.ui.render(); return; }
-      if (this.authority) this.updateLocal();
-      else if (view.gameView) this.updateSnapshot(view.gameView);
+      if (view.protocolMismatch) {
+        this.snapshotPending = false;
+        this.nextDecision = undefined;
+        this.error = 'Game versions differ. Reload all players before starting a new room.';
+        this.ui.render();
+        return;
+      }
+      this.snapshotPending = !!(this.authority || view.gameView);
       if (view.lastPreview && view.lastPreview.decisionId === this.descriptor?.id) {
         const entry = [...this.previewCache.values()].find(entry => entry.id === view.lastPreview.id);
         if (entry) Object.assign(entry, view.lastPreview.result, { pending: false });
         if (this.previewInFlight === entry) this.previewInFlight = null;
       }
-      if (!this.authority) {
-        if (view.pendingDecision) this.offer(view.pendingDecision);
-        else if (this.descriptor) this.clearDecision();
-      }
+      if (!this.authority) this.nextDecision = view.pendingDecision || null;
       this.ui.render();
       this.pumpPreview();
+    }
+    refreshSnapshot() {
+      if (this.authority) this.updateLocal();
+      else this.updateSnapshot(this.room.gameView);
+      this.snapshotPending = false;
+    }
+    prepareRender() {
+      if (this.snapshotPending) this.refreshSnapshot();
+      if (this.nextDecision === undefined) return;
+      if (this.nextDecision) this.offer(this.nextDecision, false);
+      else if (this.descriptor) this.clearDecision();
+      this.nextDecision = undefined;
     }
     updateSnapshot(snapshot) {
       if (snapshot.schema !== 'commander-arena/v1') throw new Error('This room requires the current Arena version. Reload all players before starting a new room.');
@@ -178,32 +190,45 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         g._onlineEventSerial = (g._onlineEventSerial || 0) + 1;
         g._onlinePublicEvents = [...(g._onlinePublicEvents || []), { id: g._onlineEventSerial, event: entry }].slice(-24);
       }
-      this.updateLocal(); this.ui.queueRender();
+      // Engine events can fire halfway through a zone change. Deliver effects promptly
+      // when possible, then retry an incomplete snapshot inside the protected render.
+      if (!this.snapshotPending) {
+        this.snapshotPending = true;
+        try { this.refreshSnapshot(); }
+        catch (error) { console.warn('Live snapshot will be retried at render.', error); }
+      }
+      this.ui.queueRender();
     }
     async decide(game, question, player) {
       await this.bridge.waitUntilRunning();
-      this.updateLocal();
+      this.snapshotPending = true;
       this.localRequest = { game, question, player };
       const descriptor = U.onlineDecisionDescriptor(game, question, player, `local:${++this.serial}`);
-      return new Promise((resolve, reject) => { this.localResolve = resolve; this.localReject = reject; this.offer(descriptor); });
+      return new Promise(resolve => {
+        this.localResolve = resolve;
+        this.nextDecision = descriptor;
+        this.ui.render();
+      });
     }
-    offer(descriptor) {
+    offer(descriptor, render = true) {
       if (this.descriptor?.id === descriptor.id) return;
       this.clearDecision();
-      this.descriptor = descriptor;
       this.error = descriptor.error || '';
       const q = this.game.decision(descriptor);
-      this.question = q;
       const saved = this.savedSelection(descriptor);
       const auto = !saved && !this.game.lastResortPaused && this.room.phase === 'running' ? this.ui.autoAnswer(this.game, q) : undefined;
-      if (auto !== undefined) { queueMicrotask(() => this.submit(auto, descriptor)); return; }
-      const resolve = answer => this.submit(answer, descriptor);
-      if (saved || !this.ui.openReactWindow(this.game, q, resolve)) {
-        this.ui.focusDecisionView();
-        this.ui.pendings = [{ q, resolve, sel: [], assigns: new Map(), mode: null }];
-        if (saved) Object.assign(this.ui.pending, this.decodeSelection(saved));
+      this.question = q;
+      if (auto !== undefined) queueMicrotask(() => this.submit(auto, descriptor));
+      else {
+        const resolve = answer => this.submit(answer, descriptor);
+        if (saved || !this.ui.openReactWindow(this.game, q, resolve, false)) {
+          this.ui.focusDecisionView();
+          this.ui.pendings = [{ q, resolve, sel: [], assigns: new Map(), mode: null }];
+          if (saved) Object.assign(this.ui.pending, this.decodeSelection(saved));
+        }
       }
-      this.ui.render();
+      this.descriptor = descriptor;
+      if (render) this.ui.render();
     }
     clearDecision() {
       if (this.descriptor) { try { sessionStorage.removeItem(this.selectionKey); } catch { /* Storage is optional. */ } }
@@ -271,7 +296,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const request = this.localRequest;
           request.question = U.refreshOnlineQuestion(request.game, request.question, request.player, descriptor);
           const refreshed = U.onlineDecisionDescriptor(request.game, request.question, request.player, `local:${++this.serial}`);
-          refreshed.error = error.message; this.offer(refreshed); return;
+          refreshed.error = error.message; this.nextDecision = refreshed; return;
         }
         if (this.lastPending) this.ui.pendings = [this.lastPending];
         else this.ui.pendings = [{ q, resolve: value => this.submit(value, descriptor), sel: [], assigns: new Map(), mode: null }];

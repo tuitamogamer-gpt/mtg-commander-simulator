@@ -590,8 +590,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       descriptor.mulls = q.mulls || 0;
       legal = { kind: 'boolean' };
     } else if (type === 'chooseOption') {
-      descriptor.options = (q.options || []).map(option => ({ token: String(option.key), label: cleanText(option.label, 300) }));
-      legal = { kind: 'token', tokens: descriptor.options.map(option => option.token) };
+      const cardNames = MTG.packOnlineCardNames?.(q);
+      if (cardNames) {
+        descriptor.cardNames = cardNames;
+        legal = { kind: 'number', min: 0, max: q.options.length - 1 };
+      } else {
+        descriptor.options = (q.options || []).map(option => ({ token: String(option.key), label: cleanText(option.label, 300) }));
+        legal = { kind: 'token', tokens: descriptor.options.map(option => option.token) };
+      }
     } else if (type === 'chooseMulti') {
       descriptor.options = (q.options || []).map(option => ({ token: String(option.key), label: cleanText(option.label, 300) }));
       legal = { kind: 'tokens', tokens: descriptor.options.map(option => option.token), min: q.min ?? 1, max: q.max ?? descriptor.options.length, repeats: !!q.repeats };
@@ -651,9 +657,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return MTG.completeOnlineDecision ? MTG.completeOnlineDecision(game, q, player, descriptor) : descriptor;
   }
 
-  function tokenValue(token, game) {
+  function tokenValue(token, game, descriptor) {
     const text = String(token);
-    if (text.startsWith('c:')) return game.byIid(Number(text.slice(2)));
+    if (text.startsWith('c:')) {
+      const iid = Number(text.slice(2));
+      return descriptor && MTG.onlineDecisionCard ? MTG.onlineDecisionCard(game, descriptor, iid) : game.byIid(iid);
+    }
     if (text.startsWith('p:')) return game.players.find(player => player.idx === Number(text.slice(2))) || null;
     if (text.startsWith('s:')) return (MTG.onlineStackToken ? game.stack.find(item => MTG.onlineStackToken(item) === text) : game.stack[Number(text.slice(2))]) || null;
     return null;
@@ -667,13 +676,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     switch (q.type) {
       case 'threatAlert': case 'cardReveal': case 'combatReview': case 'effectReview': case 'manualResolve': case 'diplomacyReview': return null;
       case 'mulligan': return response;
-      case 'chooseOption': return String(response);
+      case 'chooseOption':
+        if (!descriptor.cardNames) return String(response);
+        if (!Number.isInteger(response) || !q.options[response]) throw new Error('Choose a name from the offered list.');
+        return q.options[response].key;
       case 'chooseMulti': return response.map(String);
       case 'chooseX': return response;
-      case 'bottomCards': case 'chooseCards': case 'chooseTargets': return response.map(token => tokenValue(token, game)).filter(Boolean);
+      case 'bottomCards': case 'chooseCards': case 'chooseTargets': return response.map(token => tokenValue(token, game, descriptor)).filter(Boolean);
       case 'chooseManaSources': return response.auto ? { auto: true } : { cards: response.cards.map(token => tokenValue(token, game)).filter(Boolean) };
       case 'orderTriggers': return response.map(token => q.triggers[Number(String(token).slice(2))]).filter(Boolean);
-      case 'scry': return { top: response.top.map(token => tokenValue(token, game)).filter(Boolean), bottom: response.bottom.map(token => tokenValue(token, game)).filter(Boolean) };
+      case 'scry': return { top: response.top.map(token => tokenValue(token, game, descriptor)).filter(Boolean), bottom: response.bottom.map(token => tokenValue(token, game, descriptor)).filter(Boolean) };
       case 'attackers': return response.map(item => ({ card: tokenValue(item.left, game), target: tokenValue(item.right, game) })).filter(item => item.card && item.target);
       case 'blockers': return response.map(item => ({ blocker: tokenValue(item.left, game), attacker: tokenValue(item.right, game) })).filter(item => item.blocker && item.attacker);
       case 'main': case 'priority': {

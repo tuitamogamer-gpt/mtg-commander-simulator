@@ -334,10 +334,10 @@ P.showBoardWipeBeat = function (event) {
   later(state, () => leave(state), Math.max(200, state.timing.settle - 300));
 };
 
-const render = P.render;
-P.render = function (...args) {
+const renderArena = P.renderArena;
+P.renderArena = function (...args) {
   if (active && (active.ui !== this || active.game !== this.game || this.game?.gameOver)) finish();
-  const result = render.apply(this, args);
+  const result = renderArena.apply(this, args);
   if (active?.ui === this && active.staged) place(active);
   return result;
 };

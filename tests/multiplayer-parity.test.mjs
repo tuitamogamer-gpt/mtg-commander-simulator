@@ -124,6 +124,29 @@ test('Live can publish an entry-counter event while The Borg Queen assimilates P
   assert.equal(model.dmgAmount(borg), 4);
 });
 
+test('Live damage previews leave an Illusionary Mask creature face down until combat damage assignment', async () => {
+  const { game, host, guest, card } = table();
+  const creature = card('Rootbreaker Wurm', host, 'hand');
+  await game.putFaceDown(host, creature, 'c13Mask');
+  const guestView = M.onlineGameViewFor(game, guest).battlefield.find(c => c.iid === creature.iid);
+  assert.equal(guestView.name, 'Hidden card');
+  assert.equal(guestView.damageAmount, 2);
+  const hostView = M.onlineGameViewFor(game, host).battlefield.find(c => c.iid === creature.iid);
+  assert.equal(hostView.damageAmount, 2);
+  assert.equal(creature.faceDown, true);
+
+  const attacker = card('Ancient Brontodon', guest);
+  attacker.attacking = host;
+  attacker.blockedBy = [creature];
+  creature.blocking = attacker.iid;
+  game.combat = { attackers: [attacker] };
+  await game.combatDamage(guest, 'normal');
+  assert.equal(attacker.damage, 6);
+  assert.equal(creature.faceDown, false);
+  const revealed = M.onlineGameViewFor(game, guest).players[0].graveyard.find(c => c.iid === creature.iid);
+  assert.equal(revealed.name, 'Rootbreaker Wurm');
+});
+
 test('full view round trip retains public zones, mana, commander damage and stable entity identities', () => {
   const { game, host, guest, card } = table();
   const ring = card('Sol Ring'), cmd = card('Dwynen, Gilt-Leaf Daen', guest, 'command');
@@ -366,6 +389,19 @@ test('mana preview checks the authoritative solver without tapping or spending r
   assert.equal(M.onlineDecisionPreview(game, q, d, { cards: [`c:${forest.iid}`] }).valid, false);
   assert.equal(M.onlineDecisionPreview(game, q, d, { cards: [`c:${ring.iid}`] }).valid, true);
   assert.equal(forest.tapped, false); assert.equal(ring.tapped, false); assert.equal(guest.pool.C, 0);
+});
+
+test('a guest can preview blocker damage from the public board while waiting for the host', () => {
+  const { game, host, guest, card } = table();
+  const attacker = card('Papalymo Totolymo', host);
+  const blocker = card('Solemn Simulacrum', guest);
+  const view = new M.OnlineArenaView();
+  view.update(plain(M.onlineGameViewFor(game, guest)), guest.onlineSeat);
+  const publicBlocker = view.byIid(blocker.iid);
+  const publicAttacker = view.byIid(attacker.iid);
+  const [assignment] = view.assignBlockerDamage(publicBlocker, [publicAttacker], publicBlocker.power);
+  assert.equal(assignment.attacker, publicAttacker);
+  assert.equal(assignment.n, blocker.power);
 });
 
 test('multi-block assignments carry capacity and reject duplicate pairs', () => {

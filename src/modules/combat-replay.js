@@ -340,8 +340,8 @@
   U.UI.prototype.replayLastCombat = function () {
     const state = history(this); if (state.replays.length) start(this, state.replays);
   };
-  const renderUI = U.UI.prototype.render;
-  U.UI.prototype.render = function (...args) {
+  const renderUI = U.UI.prototype.renderArena;
+  U.UI.prototype.renderArena = function (...args) {
     if (active && (active.ui !== this || stale(active))) close(false);
     const result = renderUI.apply(this, args);
     // Arena renders may update accessibility ownership; the replay keeps it.

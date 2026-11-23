@@ -8960,9 +8960,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const playerHits = new Map();
     const dealt = [];  // ko je stvarno rasporedio štetu u ovom koraku (CR 510.5)
     const blockedAttackers = new Map();
+    // Illusionary Mask turns the creature up as it assigns damage. Looking up
+    // potential damage for a table view or an AI decision leaves it face down.
+    const damageToAssign = card => {
+      const amount = this.dmgAmount(card, stepKind);
+      if (amount > 0 && MTG.C13?.maskReveal?.(this, card)) return this.dmgAmount(card, stepKind);
+      return amount;
+    };
     for (const a of cmb.attackers.slice()) {
       if (a.zone !== 'battlefield' || a.attacking === null) continue;
-      const amt = this.dmgAmount(a, stepKind);
+      const amt = damageToAssign(a);
       if (amt > 0) dealt.push(a);
       const blockers = [...new Set(a.blockedBy.filter(b => b.zone === 'battlefield'))];
       for (const blocker of blockers) {if (!blockedAttackers.has(blocker)) blockedAttackers.set(blocker, []); blockedAttackers.get(blocker).push(a);}
@@ -9014,7 +9021,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // CR 510.1d: a creature blocking several attackers assigns its power once,
     // divided among them. All assignments precede all damage and SBAs.
     for (const [blocker, attacking] of blockedAttackers) {
-      const amount = this.dmgAmount(blocker, stepKind);
+      const amount = damageToAssign(blocker);
       if (amount <= 0) continue;
       dealt.push(blocker);
       const bandAssignmentV89 = await MTG.OracleBandingV89?.damageAssignment(this,blocker,attacking,amount);

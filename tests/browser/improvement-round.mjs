@@ -124,11 +124,24 @@ try {
     assert.deepEqual(await page.evaluate(() => ({done: __round.done, error: __round.error,
       choice: _ui.pending.q.aiHint.kind, tappedLands: __round.lands.filter(card => card.tapped).length})),
     {done: false, error: null, choice: 'chooseType', tappedLands: 4});
-    await page.evaluate(() => {__round.blocked = false;});
+    await page.evaluate(() => {
+      __round.blocked = false;
+      __round.question = _ui.pending;
+      __round.prepareSleeves = MTG.prepareDeckSleeves;
+      MTG.prepareDeckSleeves = () => { throw new Error('Injected deck sleeve rendering failure'); };
+    });
+    await page.locator('[data-testid="retry-view"]').click();
+    assert.deepEqual(await page.evaluate(() => ({
+      sameQuestion: _ui.pending === __round.question,
+      error: _ui.renderError?.message,
+      recoverable: _ui.render() === false,
+    })), {sameQuestion: true, error: 'Injected deck sleeve rendering failure', recoverable: true});
+    await page.evaluate(() => { MTG.prepareDeckSleeves = __round.prepareSleeves; });
     await page.locator('[data-testid="retry-view"]').click();
     await page.waitForSelector('input[aria-label="Creature type"]');
     assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Creature type',
       'Retry restores keyboard focus to the still waiting choice');
+    assert.equal(await page.evaluate(() => _ui.render()), true);
     await chooseNinja();
     assert.equal(await page.locator('[data-testid="view-recovery"]').count(), 0);
     checks.push('Retry redraws the same waiting choice and completes one paid cast');

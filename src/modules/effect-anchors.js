@@ -170,9 +170,9 @@ U.UI.prototype.showEffectNotice = function (text, kind, event = {}) {
 };
 
 // Re-place after every arena render: the table may reflow under a retained recap.
-const render = U.UI.prototype.render;
-U.UI.prototype.render = function (...args) {
-  const result = render.apply(this, args);
+const renderArena = U.UI.prototype.renderArena;
+U.UI.prototype.renderArena = function (...args) {
+  const result = renderArena.apply(this, args);
   if (document.querySelector('#game .overlay.resolutionrecapoverlay.recapminor')) {
     this.placeAnchoredRecap();
     requestAnimationFrame(() => this.placeAnchoredRecap());

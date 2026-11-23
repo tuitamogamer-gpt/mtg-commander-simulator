@@ -333,3 +333,67 @@ test('optional local debug download includes the presentation failure with priva
   assert.equal(f.ui.fatalError, engineError);
   assert.equal(f.game.renderError, undefined, 'the diagnostic belongs only to the explicitly downloaded local file');
 });
+
+function liveTable(isHost) {
+  const f = table();
+  const setup = f.document.createElement('section');
+  setup.style = {};
+  f.arena.style = {};
+  f.arena.dataset = {};
+  f.document.body.classList = {add() {}};
+  f.document.querySelector = selector => selector === '#game' ? f.arena : selector === '#setup' ? setup : null;
+  const room = {you: isHost ? 0 : 1, phase: 'running'};
+  const responses = [];
+  const client = {
+    shareUrl: 'local-test', current: () => room, subscribe: () => () => {},
+    async dispatch(action) {responses.push(action);}
+  };
+  const source = fs.readFileSync(new URL('../src/modules/multiplayer-arena.js', import.meta.url), 'utf8');
+  vm.runInNewContext(source, {MTG: f.lib, document: f.document, window: {}, queueMicrotask, console});
+  f.me.onlineSeat = 0;
+  f.rival.onlineSeat = 1;
+  f.rival.isAI = false;
+  const session = f.lib.createOnlineArena({client, ui: f.ui, authority: isHost ? f.game : null,
+    bridge: {waitUntilRunning: async () => {}}});
+  return {...f, session, room, responses};
+}
+
+test('a failed host snapshot can be retried without rejecting an engine event or losing its next decision', async () => {
+  const f = liveTable(true);
+  const snapshot = f.lib.onlineGameViewFor;
+  f.lib.onlineGameViewFor = () => {throw Error('Snapshot unavailable');};
+  f.game.onEvent = event => f.session.publishEvent(event);
+  f.game.lg('Host played a land.');
+  const choice = f.session.decide(f.game, {type: 'chooseOption', options: [{key: 'yes', label: 'Yes'}]}, f.me);
+  await until(() => f.ui.renderError);
+  assert.match(f.ui.renderError.message, /Snapshot unavailable/);
+  assert.equal(retry(f.ui), false);
+  f.lib.onlineGameViewFor = snapshot;
+  assert.equal(retry(f.ui), true);
+  assert.equal(f.ui.game.log.at(-1).msg, 'Host played a land.');
+  assert.equal(f.ui.pending.q.type, 'chooseOption');
+  f.ui.resolvePending('yes');
+  assert.equal(await choice, 'yes');
+  assert.equal(f.game.log.filter(entry => entry.msg === 'Host played a land.').length, 1);
+});
+
+test('a guest retries the most recent room snapshot and submits the current decision once', async () => {
+  const f = liveTable(false);
+  const snapshot = M.onlineGameViewFor(f.game, f.rival);
+  const update = f.session.game.update.bind(f.session.game);
+  f.session.game.update = () => {throw Error('View update unavailable');};
+  const question = {type: 'chooseOption', options: [{key: 'yes', label: 'Yes'}]};
+  const incoming = id => ({...f.room, gameView: snapshot,
+    pendingDecision: M.onlineDecisionDescriptor(f.game, question, f.rival, id)});
+  f.session.update(incoming('first'));
+  assert.match(f.ui.renderError.message, /View update unavailable/);
+  f.session.update(incoming('current'));
+  f.session.game.update = update;
+  assert.equal(retry(f.ui), true);
+  assert.equal(f.ui.pending.q.onlineDecision.id, 'current');
+  f.ui.resolvePending('yes');
+  await until(() => !f.session.sending);
+  assert.equal(f.responses.length, 1);
+  assert.equal(f.responses[0].decisionId, 'current');
+  assert.equal(f.responses[0].response, 'yes');
+});

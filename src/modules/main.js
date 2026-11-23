@@ -2703,27 +2703,31 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         // once. Drawing their effects then started them all together (board
         // wipes, arrivals, hits, banners), enough to run a phone out of memory
         // right after it had crashed. The restored board is the result.
-        const restoring = replayingSave || !!ui.accountReplay;
-        MTG.audio?.handle(e, gameRef, { replay: restoring });
-        ui.showActionEffect?.(e, { replay: restoring });
-        if (e.type === 'combatReplay' && !restoring) ui.showCombatReplay?.(e.replay);
-        if (!restoring) {
-          if (e.type === 'turn' && e.p) ui.showBanner(e.p === ui.me ? 'YOUR TURN' : `Turn ${g.turnNo}: ${e.p.name}`, e.p === ui.me, { player: e.p, turn: g.turnNo });
-          if (e.type === 'spotlight') ui.showSpot(e.text, e.kind);
-          if (e.type === 'effectNotice') ui.showEffectNotice(e.text, e.kind, e);
-          if (e.type === 'gameEffect') ui.showGameEffect(e);
-          if (e.type === 'battlefieldArrival') ui.showBattlefieldArrival(e);
-          if (e.type === 'monarchChanged') ui.showMonarchChange(e);
-        }
-        if (e.type === 'diplomacy' && e.text) {
-          ui.showDiplomacyEvent(e);
-          if (e.proposal && e.proposal.status === 'pending-human' && e.proposal.toId === ui.me?.idx) {
-            ui.sidebarTab = 'diplomacy';
-            ui.utilityDrawerOpen = true;
+        try {
+          const restoring = replayingSave || !!ui.accountReplay;
+          MTG.audio?.handle(e, gameRef, { replay: restoring });
+          ui.showActionEffect?.(e, { replay: restoring });
+          if (e.type === 'combatReplay' && !restoring) ui.showCombatReplay?.(e.replay);
+          if (!restoring) {
+            if (e.type === 'turn' && e.p) ui.showBanner(e.p === ui.me ? 'YOUR TURN' : `Turn ${g.turnNo}: ${e.p.name}`, e.p === ui.me, { player: e.p, turn: g.turnNo });
+            if (e.type === 'spotlight') ui.showSpot(e.text, e.kind);
+            if (e.type === 'effectNotice') ui.showEffectNotice(e.text, e.kind, e);
+            if (e.type === 'gameEffect') ui.showGameEffect(e);
+            if (e.type === 'battlefieldArrival') ui.showBattlefieldArrival(e);
+            if (e.type === 'monarchChanged') ui.showMonarchChange(e);
           }
+          if (e.type === 'diplomacy' && e.text) ui.showDiplomacyEvent(e);
+          const signatureReaction = !restoring && gameRef && MTG.signatureReactionForEvent && MTG.signatureReactionForEvent(gameRef, e);
+          if (signatureReaction) ui.showPersonaReaction(signatureReaction);
+        } catch (error) {
+          // The engine calls this observer mid-action. A failed visual or sound
+          // must still let the action finish and the board show its result.
+          console.error(`Could not present Solo event ${e.type}`, error);
         }
-        const signatureReaction = !restoring && gameRef && MTG.signatureReactionForEvent && MTG.signatureReactionForEvent(gameRef, e);
-        if (signatureReaction) ui.showPersonaReaction(signatureReaction);
+        if (e.type === 'diplomacy' && e.text && e.proposal?.status === 'pending-human' && e.proposal.toId === ui.me?.idx) {
+          ui.sidebarTab = 'diplomacy';
+          ui.utilityDrawerOpen = true;
+        }
         if (e.type === 'gameover') completeAccountMatch();
         ui.queueRender();
         queueOnlineSync();

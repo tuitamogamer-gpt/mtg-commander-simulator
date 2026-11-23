@@ -61,7 +61,8 @@ for(const role of ['human','ai']){
   assert.equal(M.C13.maskAffordable('{G}',{U:9}),false);assert.ok(M.C13.maskAffordable('{1}{G}',{G:1,U:1}));assert.equal(M.StarterCasting.allowed(f.game,f.a,card(f,'Grizzly Bears','hand'),{starterPermission:'c13Mask',faceDownCast:'c13Mask',free:true}),false);
  });
  test(role+': Mask reveals before damage and before assigning combat damage',async()=>{
-  const f=setup(role),c=card(f,'Rootbreaker Wurm','hand');await f.game.putFaceDown(f.a,c,'c13Mask');assert.equal(c.power,2);assert.equal(f.game.dmgAmount(c,'normal'),6);assert.equal(c.faceDown,false);
+  const f=setup(role),c=card(f,'Rootbreaker Wurm','hand');await f.game.putFaceDown(f.a,c,'c13Mask');assert.equal(f.game.dmgAmount(c,'normal'),2);
+  c.attacking=f.b;f.game.combat={attackers:[c]};await f.game.combatDamage(f.a,'normal');assert.equal(c.faceDown,false);assert.equal(f.b.life,34);
   const b=body(f);await f.game.putFaceDown(f.a,b,'c13Mask');await f.game.damageAny(c,b,1);assert.equal(b.faceDown,false);assert.equal(b.damage,1);
  });
  test(role+': Mask accounts for snow and hybrid mana without spending activation taxes as X',()=>{

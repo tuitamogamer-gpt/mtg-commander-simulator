@@ -503,8 +503,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     fitBoardCards(this, host);
   };
-  const originalRender = P.render;
-  P.render = function () {
+  const originalRender = P.renderArena;
+  P.renderArena = function () {
     const root = document.querySelector('#game');
     if (!root || !this.game) return originalRender.call(this);
     currentUI = this;

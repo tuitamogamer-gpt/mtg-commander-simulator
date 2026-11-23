@@ -68,9 +68,9 @@ U.UI.prototype.showEffectNotice = function (...args) {
   return result;
 };
 // The prompt grows and shrinks with each decision.
-const render = U.UI.prototype.render;
-U.UI.prototype.render = function (...args) {
-  const result = render.apply(this, args);
+const renderArena = U.UI.prototype.renderArena;
+U.UI.prototype.renderArena = function (...args) {
+  const result = renderArena.apply(this, args);
   placeFloaters();
   return result;
 };
