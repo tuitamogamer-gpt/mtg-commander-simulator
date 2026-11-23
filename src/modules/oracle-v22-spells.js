@@ -62,7 +62,7 @@
  async function selectGrave(ctx,effect,h){
   const filter=h.genericTargetSpec(effect.filter,[],0),from=ctx.you.graveyard.filter(card=>filter.filter(ctx.g,card,ctx.you,ctx.src)),versions=new Map(from.map(card=>[card,card.zoneVersion])),max=Math.min(effect.max??from.length,from.length),min=Math.min(effect.min||0,max),fits=cards=>!effect.group||groupFilter(effect.group,ctx.g,cards);
   if(!max)return [];
-  const chosen=await ctx.you.controller.decide(ctx.g,{type:'chooseCards',from,min,max,prompt:ctx.src.name+': choose cards to return',aiHint:{kind:'oracleNameSearch',canPayRemaining:fits}});
+  const chosen=await ctx.you.controller.decide(ctx.g,{type:'chooseCards',from,min,max,oracleGroupRuleV22:effect.group,prompt:ctx.src.name+': choose cards to return',aiHint:{kind:'oracleNameSearch',canPayRemaining:fits}});
   if(!Array.isArray(chosen)||new Set(chosen).size!==chosen.length||chosen.length<min||chosen.length>max||chosen.some(card=>!from.includes(card))||!fits(chosen))throw Error('Invalid v22 graveyard return selection');
   return chosen.filter(card=>card.zone==='graveyard'&&card.zoneVersion===versions.get(card));
  }

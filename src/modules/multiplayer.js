@@ -682,7 +682,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         return q.options[response].key;
       case 'chooseMulti': return response.map(String);
       case 'chooseX': return response;
-      case 'bottomCards': case 'chooseCards': case 'chooseTargets': return response.map(token => tokenValue(token, game, descriptor)).filter(Boolean);
+      case 'bottomCards': case 'chooseCards': case 'chooseTargets': {
+        const cards = response.map(token => tokenValue(token, game, descriptor)).filter(Boolean);
+        if (q.type === 'chooseTargets' && q.spec?.oracleGroupFilterV22 &&
+          !q.spec.oracleGroupFilterV22(game, cards, q.src?.ctrl, q.src)) throw new Error('These targets cannot be chosen together.');
+        if (q.type === 'chooseCards' && q.oracleGroupRuleV22 &&
+          !MTG.OracleV22Spells.groupFilter(q.oracleGroupRuleV22, game, cards)) throw new Error('These cards cannot be chosen together.');
+        return cards;
+      }
       case 'chooseManaSources': return response.auto ? { auto: true } : { cards: response.cards.map(token => tokenValue(token, game)).filter(Boolean) };
       case 'orderTriggers': return response.map(token => q.triggers[Number(String(token).slice(2))]).filter(Boolean);
       case 'scry': return { top: response.top.map(token => tokenValue(token, game, descriptor)).filter(Boolean), bottom: response.bottom.map(token => tokenValue(token, game, descriptor)).filter(Boolean) };
@@ -765,6 +772,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     roomClient.subscribe(view => {
       latest = view;
+      if (view?.joinError) {
+        for (const waiter of waiters) waiter.reject(new Error(view.joinError));
+        waiters.clear();
+        return;
+      }
       processManualAction(view);
       processPreview(view);
       for (const waiter of [...waiters]) {
@@ -774,8 +786,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     });
     const waitFor = match => {
+      if (latest?.joinError) return Promise.reject(new Error(latest.joinError));
       if (latest && match(latest)) return Promise.resolve(latest);
-      return new Promise(resolve => waiters.add({ match, resolve }));
+      return new Promise((resolve, reject) => waiters.add({ match, resolve, reject }));
     };
     const bridge = {
       client: roomClient,
@@ -960,7 +973,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const roomOrigin = liveOrigin ? liveOrigin.replace(/^http/, 'ws') : websocketOrigin;
     const socketUrl = isHiggsfield
       ? `${websocketOrigin}${base}/ws/${encodeURIComponent(room)}`
-      : `${roomOrigin}/api/ws?room=${encodeURIComponent(room)}${options.create ? `&create=1&players=${playerCount}` : ''}`;
+      : `${roomOrigin}/api/ws?room=${encodeURIComponent(room)}`;
     const listeners = new Set();
     const queue = [];
     let socket = null;
@@ -1003,7 +1016,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         lastEvent: { type: 'waiting', revision: -1 },
       };
     };
-    const emit = () => listeners.forEach(listener => listener(latest));
+    // A view can fail to draw while the socket is closing. Other seats' state
+    // updates and the pending action's reconnect must still be processed.
+    const notifyListener = listener => {
+      try { listener(latest); }
+      catch (error) { console.error('Live room listener failed:', error); }
+    };
+    const emit = () => listeners.forEach(notifyListener);
     const pump = () => {
       if (stopped || !open || inflight || !queue.length || !kernelState ||
         kernelState.status !== 'playing' || !kernelState.view) return;
@@ -1040,13 +1059,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       current.reject(error instanceof Error ? error : new Error(String(error)));
       pump();
     };
-    const stopWithError = error => {
+    const stopWithError = message => {
+      const error = new Error(message);
+      const room = latest || waitingView({});
+      latest = { ...room, phase: room.phase === 'running' ? 'paused' : room.phase, joinError: message };
       stopped = true;
       if (reconnectTimer) clearTimeout(reconnectTimer);
       if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer = null; }
       rejectInflight(error);
       while (queue.length) queue.shift().reject(error);
       if (socket) socket.close();
+      emit();
     };
     const queueReconnect = () => {
       if (reconnectQueued || !latest || latest.you === null) return;
@@ -1068,11 +1091,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       kernelState = message;
       latest = message.view ? clone(message.view) : waitingView(message);
       if (latest.protocolVersion !== PROTOCOL_VERSION) {
-        stopped = true;
         latest = { ...latest, protocolMismatch: true };
-        emit();
-        rejectInflight(new Error('This room uses a different game version. Reload all players before starting a new room.'));
-        socket.close();
+        stopWithError('This room uses a different game version. Reload all players before starting a new room.');
         return;
       }
       emit();
@@ -1088,7 +1108,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     const connect = () => {
       if (stopped) return;
-      const connection = new WebSocket(socketUrl);
+      // A host rejoining a running game must hear when its room has expired.
+      // Creating a replacement lobby would reset the room revision and strand
+      // the action still waiting for its acknowledgement in the original room.
+      const create = !isHiggsfield && options.create && !latest;
+      const connection = new WebSocket(socketUrl + (create ? `&create=1&players=${playerCount}` : ''));
       let joinTimer = null, joinBusyRetries = 0;
       socket = connection;
       connection.onopen = () => {
@@ -1114,7 +1138,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             if (message.reason === 'busy') {
               inflight.busyRetries = (inflight.busyRetries || 0) + 1;
               if (inflight.busyRetries > maxBusyRetries) {
-                stopWithError(new Error('The live room remained busy after several retries. Reopen the room to reconnect.'));
+                stopWithError('The live room remained busy after several retries. Reopen the room to reconnect.');
                 return;
               }
               nextSendAt = Math.max(nextSendAt, Date.now() + busyRetryDelay(message, inflight.busyRetries));
@@ -1134,7 +1158,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (message.code === 'ROOM_BUSY' && !message.requestId && !kernelState) {
             if (joinTimer) return;
             if (++joinBusyRetries > maxBusyRetries) {
-              stopWithError(new Error('The live room remained busy while reconnecting. Reopen the room to try again.'));
+              stopWithError('The live room remained busy while reconnecting. Reopen the room to try again.');
               return;
             }
             joinTimer = setTimeout(() => {
@@ -1143,6 +1167,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
                 connection.send(JSON.stringify({ type: 'join', playerId }));
               }
             }, busyRetryDelay(message, joinBusyRetries));
+            return;
+          }
+          if (!message.requestId && !kernelState) {
+            stopWithError(message.error || 'The live room rejected the join request.');
             return;
           }
           if (message.requestId && message.requestId !== inflight?.requestId) return;
@@ -1161,19 +1189,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         open = false;
         kernelState = null;
         if (pumpTimer) { clearTimeout(pumpTimer); pumpTimer = null; }
-        if (event.code === 4001) stopped = true;
-        if (latest && ['running', 'paused'].includes(latest.phase)) {
+        const replaced = !stopped && event.code === 4001;
+        const activeRoom = latest && !latest.joinError && ['running', 'paused'].includes(latest.phase);
+        if (activeRoom) {
           latest = { ...latest, phase: 'paused', pause: { reason: 'connection-lost', seat: latest.you },
             seats: latest.seats.map(seat => seat.seat === latest.you ? { ...seat, connected: false } : seat) };
-          emit();
         }
+        if (replaced) {
+          stopped = true;
+          latest = { ...(latest || waitingView({})), joinError: 'This seat is open in another tab. Continue playing there.' };
+        }
+        if (activeRoom || replaced) emit();
         if (!stopped && actionReplay && inflight) {
           inflight.replay = true;
           queue.unshift(inflight);
           inflight = null;
-        } else rejectInflight(new Error('Room connection closed before the action was confirmed.'));
+        } else rejectInflight(new Error(latest?.joinError || 'Room connection closed before the action was confirmed.'));
         if (stopped) {
-          while (queue.length) queue.shift().reject(new Error('This seat reconnected in another connection.'));
+          while (queue.length) queue.shift().reject(new Error(latest?.joinError || 'This live connection was closed.'));
         }
         if (!stopped) reconnectTimer = setTimeout(connect, 1500);
       };
@@ -1196,7 +1229,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       current: () => latest,
       subscribe(listener) {
         listeners.add(listener);
-        if (latest) listener(latest);
+        if (latest) notifyListener(listener);
         return () => listeners.delete(listener);
       },
       dispatch(action) {

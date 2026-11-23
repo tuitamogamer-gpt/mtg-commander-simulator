@@ -88,6 +88,37 @@ test('standalone server room contract is generated from the exact browser versio
   assert.equal(L.viewFor(state, 'guest').settings.seed, null, 'shuffle seed stays on the authority');
 });
 
+test('Live computes off-turn commander costs and keeps the exact cost of each offered cast', () => {
+  const { game, host, guest, card } = table();
+  const commander = card('The Borg Queen', guest, 'command');
+  commander.commander = true; commander.cmdCasts = 2; guest.commanders.push(commander);
+  card('Sphere of Resistance', host);
+  const creature = card('Mulldrifter', guest, 'hand');
+  const sorcery = card('Deep Analysis', guest, 'graveyard');
+  const cost = game.spellCost.bind(game), requested = [];
+  game.spellCost = (player, object, opts) => { requested.push(object); return cost(player, object, opts); };
+
+  game.turnPlayer = host;
+  const model = new M.OnlineArenaView();
+  model.update(plain(M.onlineGameViewFor(game, guest)), guest.onlineSeat);
+  assert.deepEqual(requested, [commander], 'an idle view only needs the cost shown in its command zone');
+  assert.deepEqual(plain(model.spellCost(model.viewer, model.byIid(commander.iid))), plain(cost(guest, commander, {})));
+
+  game.turnPlayer = guest;
+  for (const color of ['U', 'B', 'C']) guest.pool[color] = 20;
+  const casts = game.castableList(guest);
+  assert.ok(casts.some(entry => entry.card === creature && !entry.alt));
+  assert.ok(casts.some(entry => entry.card === creature && entry.alt?.evoke));
+  assert.ok(casts.some(entry => entry.card === sorcery && entry.alt?.flashback));
+  const question = { type: 'main', player: guest, casts, lands: [], acts: [] };
+  const displayed = model.decision(plain(M.onlineDecisionDescriptor(game, question, guest, 'costs')));
+  for (const [index, entry] of casts.entries()) {
+    const shown = displayed.casts[index];
+    const actual = cost(guest, entry.card, { ...entry.alt, from: entry.from });
+    assert.deepEqual(plain(model.spellCost(model.viewer, shown.card, { ...shown.alt, from: shown.from })), plain(actual));
+  }
+});
+
 test('lands and artifacts never acquire creature P/T while actual animated land characteristics round trip', () => {
   const { game, guest, card } = table();
   const forest = card('Forest'), ring = card('Sol Ring');

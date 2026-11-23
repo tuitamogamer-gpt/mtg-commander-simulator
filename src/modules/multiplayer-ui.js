@@ -65,10 +65,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.unsubscribe = client.subscribe(view => {
         this.view = view;
         this.render();
-        if (view && view.phase === 'running' && view.you === 0 && !this.started) {
-          this.started = true;
-          this.onHostStart(view, this.client);
-        }
       });
     }
 
@@ -88,7 +84,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     async perform(action) {
-      if (this.busy) return;
+      if (!this.root || this.busy) return;
       this.busy = true;
       this.busyLabel = actionLabel(action.type);
       this.error = '';
@@ -101,6 +97,28 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       } finally {
         this.busy = false;
         this.render();
+      }
+    }
+
+    leave() {
+      if (!this.root) return;
+      this.root = null;
+      this.renderHostReconnect(null);
+      this.unsubscribe?.();
+      this.arena?.unsubscribe?.();
+      this.client.close?.();
+      this.onBack?.();
+    }
+
+    renderUnavailable(title, detail) {
+      this.renderHostReconnect(null);
+      this.root.innerHTML = `<main class="online-lobby unavailable"><section class="online-waiting-game" role="alert"><small>COMMANDER LIVE</small><h1>${esc(title)}</h1><p>${esc(detail)}</p><button type="button" class="online-back">Back to setup</button></section></main>`;
+      this.root.querySelector('.online-back').onclick = () => this.leave();
+      if (this.started || this.arena) {
+        this.root.style.display = 'block';
+        const game = document.querySelector('#game');
+        if (game) game.style.display = 'none';
+        document.body.classList.remove('game-active');
       }
     }
 
@@ -223,7 +241,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           <div class="online-ready-summary" role="status" aria-live="polite"><small>${this.busy ? 'UPDATING TABLE' : 'TABLE STATUS'}</small><b>${esc(this.busy ? this.busyLabel : status)}</b><span>${esc(hint)}</span><div class="online-ready-track" aria-hidden="true">${view.seats.map(seat => `<i class="${seat.connected && seat.ready && seat.deckId ? 'ready' : ''}"></i>`).join('')}</div></div>
         </footer>
         <p class="online-host-note">${icon('info')}<span>${view.you === 0 ? 'Keep this host tab open during the game. The table pauses if a player disconnects.' : 'The table pauses if a player disconnects. Reopen your invite link to return to your seat.'}</span></p>`;
-      shell.querySelector('.online-back').onclick = () => this.onBack && this.onBack();
+      shell.querySelector('.online-back').onclick = () => this.leave();
       const combatAnimation = shell.querySelector('[data-combat-animation-toggle]');
       combatAnimation.checked = MTG.combatAnimationPreference();
       combatAnimation.closest('.combatanimationsetup').classList.toggle('enabled', combatAnimation.checked);
@@ -306,20 +324,38 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     render() {
-      this.renderHostReconnect(this.view);
       if (!this.root) return;
-      if (this.view?.protocolMismatch) {
-        this.root.innerHTML = '<main class="online-lobby unavailable"><section class="online-waiting-game" role="alert"><small>UPDATE NEEDED</small><h1>Your game versions differ.</h1><p>Everyone needs to reload the game, then join a new room together.</p><button type="button" class="online-back">Back to setup</button></section></main>';
-        this.root.querySelector('.online-back').onclick = () => this.onBack && this.onBack();
-        return;
+      const view = this.view;
+      if (view?.protocolMismatch) return this.renderUnavailable('Your game versions differ.', 'Everyone needs to reload the game, then join a new room together.');
+      if (view?.joinError) return this.renderUnavailable('The live room could not be joined.', view.joinError);
+      const hostRecap = view?.you === 0 && !this.started && (view.phase === 'finished' || view.gameView?.gameOver);
+      if (hostRecap && !view.gameView) return this.renderUnavailable('The game has finished.', 'Return to setup to start a new room.');
+      if (view?.you === 0 && !this.started && !hostRecap) {
+        // The room stores seat views, while the authoritative game lives in
+        // the original host tab. A fresh engine would overwrite the match.
+        if (view.gameView && ['paused', 'running'].includes(view.phase)) {
+          return this.renderUnavailable('This match belongs to the original host tab.', 'Return to that tab to continue. If it was closed or reloaded, start a new room.');
+        }
+        if (view.phase === 'running') {
+          this.started = true;
+          try { this.onHostStart(view, this.client); }
+          catch (error) { this.startError = error?.message || String(error); }
+        }
       }
-      if (this.view && this.view.you !== 0 && this.view.phase !== 'lobby') {
+      if (this.startError) return this.renderUnavailable('The live game could not start.', this.startError);
+      if (!view && this.error) return this.renderUnavailable('The table could not open.', this.error);
+      this.renderHostReconnect(view);
+      if (hostRecap || view && view.you !== 0 && view.phase !== 'lobby') {
         if (this.view.gameView) {
           if (!this.arena) {
             this.root.replaceChildren();
             this.arena = MTG.createOnlineArena({ client: this.client });
           }
-        } else this.root.innerHTML = '<main class="online-lobby"><div class="online-waiting-game" role="status" aria-live="polite"><small>JOINING YOUR GAME</small><h1>Setting the table…</h1><p>Your cards and the current turn will appear here. Keep this tab open.</p></div></main>';
+        } else {
+          const paused = view.phase === 'paused';
+          this.root.innerHTML = `<main class="online-lobby"><div class="online-waiting-game"><small>JOINING YOUR GAME</small><h1>${paused ? 'The table is paused.' : 'Setting the table…'}</h1><p role="status">${paused ? 'The host can resume when everyone reconnects.' : 'Your cards and the current turn will appear here.'}</p><button type="button" class="online-back">Back to setup</button></div></main>`;
+          this.root.querySelector('.online-back').onclick = () => this.leave();
+        }
         return;
       }
       if (this.started && this.view?.you === 0 && window._game) return;
@@ -327,8 +363,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const focusKey = focused?.dataset.liveFocus || (document.activeElement === document.body ? this.pendingFocusKey : null);
       this.root.replaceChildren();
       if (!this.view) {
-        const loading = el('main', `online-lobby ${this.error ? 'unavailable' : 'loading'}`, `<div class="online-waiting-game" role="${this.error ? 'alert' : 'status'}"><small>COMMANDER LIVE</small><h1>${this.error ? 'The table could not open.' : 'Opening your private table…'}</h1><p>${this.error ? esc(this.error) : 'Connecting your seat. Your invite will be ready in a moment.'}</p>${this.error ? '<button type="button" class="online-back">Back to setup</button>' : ''}</div>`);
-        if (this.error) loading.querySelector('.online-back').onclick = () => this.onBack && this.onBack();
+        const loading = el('main', 'online-lobby loading', '<div class="online-waiting-game"><small>COMMANDER LIVE</small><h1>Opening your private table…</h1><p role="status">Connecting your seat. Your invite will be ready in a moment.</p><button type="button" class="online-back">Back to setup</button></div>');
+        loading.querySelector('.online-back').onclick = () => this.leave();
         this.root.appendChild(loading);
         return;
       }

@@ -20,17 +20,30 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const finite = value => value === Infinity ? 1000000 : value === -Infinity ? -1000000 : value;
   // Static presentation metadata only. Card scripts, context closures, private
   // engine references and prototype keys cannot cross this boundary.
-  function data(value, seen = new Set(), depth = 0) {
+  function data(value, seen, depth = 0) {
     if (value === null || ['string', 'boolean'].includes(typeof value)) return value;
     if (typeof value === 'number') return finite(value);
-    if (!value || typeof value !== 'object' || depth > 14 || seen.has(value)) return undefined;
+    if (!value || typeof value !== 'object' || depth > 14 || seen?.has(value)) return undefined;
     if (value instanceof U.Player || value instanceof U.CardInst || value instanceof U.Game) return undefined;
+    seen ||= new Set();
     seen.add(value);
     let result;
-    if (Array.isArray(value) || value instanceof Set) result = [...value].map(v => data(v, seen, depth + 1)).filter(v => v !== undefined);
-    else if (value instanceof Map) result = Object.fromEntries([...value].map(([k, v]) => [String(k), data(v, seen, depth + 1)]));
-    else result = Object.fromEntries(Object.entries(value).filter(([k]) => !['__proto__', 'constructor', 'prototype'].includes(k))
-      .map(([k, v]) => [k, data(v, seen, depth + 1)]).filter(([, v]) => v !== undefined));
+    if (Array.isArray(value) || value instanceof Set) {
+      result = [];
+      for (const item of value) {
+        const copy = data(item, seen, depth + 1);
+        if (copy !== undefined) result.push(copy);
+      }
+    } else if (value instanceof Map) {
+      result = Object.fromEntries([...value].map(([k, v]) => [String(k), data(v, seen, depth + 1)]));
+    } else {
+      result = {};
+      for (const key of Object.keys(value)) {
+        if (key === '__proto__' || key === 'constructor' || key === 'prototype') continue;
+        const copy = data(value[key], seen, depth + 1);
+        if (copy !== undefined) result[key] = copy;
+      }
+    }
     seen.delete(value);
     return result;
   }
@@ -94,7 +107,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (publicBody && !card.faceDown && meta.cursedPlayer instanceof U.Player) result.meta.cursedPlayer = { $ref: token(meta.cursedPlayer) };
       if (meta.playableBy instanceof U.Player) result.meta.playableBy = { $ref: token(meta.playableBy) };
       result.faceUpCosts = data(card.owner?.game?.faceUpCosts?.(card) || []);
-      try { result.castCost = data(card.owner?.game?.spellCost(viewer, card, {})); } catch { /* No cast context. */ }
+      // Legal casts carry their actual cost (including alternative costs) in
+      // the decision. Only the viewer's command zone also shows a cost while
+      // no cast is offered. Spell-cost rules can scan the entire battlefield.
+      if (card.zone === 'command' && card.owner === viewer) {
+        try { result.castCost = data(viewer.game.spellCost(viewer, card, {})); } catch { /* No cast context. */ }
+      }
     }
     return result;
   };
@@ -191,7 +209,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const questionKeys = ['type', 'prompt', 'abilityLabel', 'acts', 'allTargets', 'allocation', 'amount', 'attackTargets', 'attackers',
     'attackingPlayer', 'attackTaxPayments', 'by', 'cancelable', 'candidates', 'card', 'cards', 'casts', 'clashSummary', 'ctrl', 'cost', 'data',
     'effectKind', 'effectText', 'optionalEffect', 'recap', 'eligible', 'forSpell', 'forced', 'free', 'from', 'kind', 'lands', 'max', 'min', 'mulls', 'n',
-    'names', 'opponents', 'options', 'opts', 'player', 'potential', 'reason', 'repeats', 'revealedCards', 'searchableChoices', 'source',
+    'names', 'opponents', 'options', 'opts', 'oracleGroupRuleV22', 'player', 'potential', 'reason', 'repeats', 'revealedCards', 'searchableChoices', 'source',
     'sources', 'spec', 'src', 'stackObject', 'status', 'sub', 'suggested', 'surveil', 'target', 'targets', 'title', 'triggers', 'values', 'quickTarget',
     'targetStep', 'targetSteps', 'previousTargets', 'dungeonChoice', 'ringChoice', 'mutateChoice',
     'libraryReveal', 'revealStage', 'revealAction', 'libraryOwner'];
@@ -525,6 +543,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const q = this.decode(descriptor.ui);
       if (!q) throw new Error('This room requires the current Arena client. Reload all players before starting a new room.');
       if (nameOptions) q.options = nameOptions;
+      if (q.type === 'chooseTargets' && q.spec?.oracleGroupRuleV22) {
+        q.spec.oracleGroupFilterV22 = (game, cards) => U.OracleV22Spells.groupFilter(q.spec.oracleGroupRuleV22, game, cards);
+      }
       q.onlineDecision = descriptor;
       this.currentQuestion = q;
       return q;

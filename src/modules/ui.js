@@ -9,6 +9,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const COLHEX = { W: '#e8e3c8', U: '#4a90d9', B: '#7a5f8a', R: '#d95a4a', G: '#5aa860', C: '#9a9a9a' };
   const MANA_SYM = { W: '☀', U: '💧', B: '💀', R: '🔥', G: '🌳', C: '◇' };
   const MANA_NAMES = { W: 'white', U: 'blue', B: 'black', R: 'red', G: 'green', C: 'colorless' };
+  function groupChoiceHint(rule) {
+    switch (rule.test) {
+      case 'total-mana-value': return `The selected cards must have total mana value ${esc(rule.max)} or less.`;
+      case 'different-names': return 'Choose cards with different names.';
+      case 'different-mana-values': return 'Choose cards with different mana values.';
+      case 'same-controller': return 'Choose cards controlled by the same player.';
+      case 'no-shared-creature-type': return 'Choose creatures that share no creature types.';
+      case 'shared-creature-type': return 'The selected creature cards must share a creature type.';
+    }
+  }
   const decisionWaits = new WeakMap();
   const decisionWaitViews = new WeakMap();
 
@@ -714,7 +724,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         kind, title, detail, playerId: player?.idx ?? null, playerName: player?.name || null, questionType,
       });
       if (!game) return state('idle', 'No game is open.');
-      if (game.gameOver) return state('complete', 'The game is over.');
+      if (game.gameOver && !this.liveSession?.awaitingMatchResult) return state('complete', 'The game is over.');
       if (this.fatalError) return state('paused', 'The game has stopped.', 'Download a debug snapshot or return to the main menu.');
       if (game.lastResortPaused) return state('paused', 'Last Resort is paused.', 'Close Last Resort to continue.');
       // A turn-control effect temporarily makes ui.me the subject seat. The
@@ -723,6 +733,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const chooser = question => game.players?.find(player => player.idx === question.c1516ControlledBy && !player.lost) || viewer;
       if (this.pending) return state('human', 'Waiting for you', this.decisionWaitDescription(this.pending.q), chooser(this.pending.q), this.pending.q.type);
       if (this.react) return state('human', 'Waiting for you', 'Choose whether to respond or Proceed.', chooser(this.react.q), 'priority');
+      if (this.liveSession?.awaitingMatchResult) return state('resolution', 'Waiting for final reviews', 'The result will appear when the host finishes the match.');
       if (this.accountReplay) return state('replay', 'Restoring your saved game', `${this.accountReplay.current} / ${this.accountReplay.total} recorded actions.`);
       const resolving = game.c1516Resolving;
       const source = resolving?.card || resolving?.srcCard || resolving?.ctx?.src;
@@ -1330,7 +1341,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // Game-over overlay se sklanja dok je otvoren log/zona/sheet — inače je
       // prekrivao "View log" i igra je izgledala zamrznuto na kraju partije.
       const gameOverHidden = !!inspection || this.showLog || this.sheet || this.playerSheet || this.zoneBrowse ||
-        g._resolutionRecap || this.pending?.q.effectKind === 'resolutionRecap';
+        g._resolutionRecap || this.pending?.q.effectKind === 'resolutionRecap' || this.liveSession?.awaitingMatchResult;
       if (g.gameOver && !gameOverHidden) root.appendChild(this.renderGameOver(g));
       // An eliminated seat is not a finished match: the remaining players keep
       // going, so the human gets an explicit way out instead of being stuck.
@@ -4778,7 +4789,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           }
           if (q.spec?.sameGraveyard) body.appendChild(el('div', 'targetprompthint targetconstraint',
             'Choose all cards from one graveyard. Clear your selection to switch graveyards.'));
-          if(q.spec?.oracleGroupRuleV22){const rule=q.spec.oracleGroupRuleV22;body.appendChild(el('div','targetprompthint targetconstraint',rule.test==='total-mana-value'?'The selected cards must have total mana value '+rule.max+' or less.':rule.test==='different-names'?'Choose cards with different names.':rule.test==='different-mana-values'?'Choose cards with different mana values.':'The selected creature cards must share a creature type.'));}
+          if (q.spec?.oracleGroupRuleV22) body.appendChild(el('div', 'targetprompthint targetconstraint', groupChoiceHint(q.spec.oracleGroupRuleV22)));
           if (q.previousTargets?.some(target => [target].flat().filter(Boolean).length)) {
             const previous = el('div', 'targetprevious');
             q.previousTargets.forEach((targets, index) => {
@@ -5060,7 +5071,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (recap.highlights?.length) rows('What changed', recap.highlights.slice(0, 3));
           else if (groups.length) rows(groups[0][0], groups[0][1].slice(0, 3));
           const remaining = recap.stack.length + recap.queued.length;
-          if (recap.gameOver) body.appendChild(el('p', 'resolutionrecappending', 'The match has ended. Continue to the result.'));
+          const finalLiveReview = recap.gameOver && this.liveSession?.awaitingMatchResult;
+          if (recap.gameOver) body.appendChild(el('p', 'resolutionrecappending', finalLiveReview
+            ? 'The result will appear once everyone finishes their review.' : 'The match has ended. Continue to the result.'));
           else if (remaining) body.appendChild(el('p', 'resolutionrecappending',
             `${remaining} effect${remaining === 1 ? '' : 's'} still on the way · this result is complete.`));
           const disclosure = el('details', 'resolutionrecapdetails');
@@ -5076,7 +5089,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           next.appendChild(el('p', '', recap.combat
             ? 'Combat damage was dealt together. Lethal damage and other state-based actions have been checked.'
             : 'The top spell or ability finished resolving. Its effects and state-based actions have been applied.'));
-          if (recap.gameOver) next.appendChild(el('p', '', 'The match has ended. Proceed to the match result.'));
+          if (recap.gameOver) next.appendChild(el('p', '', finalLiveReview
+            ? 'Choose Proceed to finish your review.' : 'The match has ended. Proceed to the match result.'));
           else if (recap.stack.length || recap.queued.length) {
             next.appendChild(el('p', '', 'Triggered abilities and other stack objects still need to resolve. After Proceed, players receive priority.'));
             rows('Stack · next to resolve first', recap.stack.map(name => ({text: name})), detailBody);
@@ -5085,7 +5099,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           detailBody.appendChild(next);
           m.appendChild(body);
           const footer = el('footer', 'resolutionrecapfoot');
-          footer.appendChild(el('span', '', 'Caught up? Keep playing.'));
+          if (!finalLiveReview) footer.appendChild(el('span', '', 'Caught up? Keep playing.'));
           footer.appendChild(btn('Proceed ▶', () => this.resolvePendingEntry(pd, null), `${major ? 'primary ' : ''}resolutionrecapproceed`));
           m.appendChild(footer);
           return ov;
@@ -5309,16 +5323,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         m.classList.add('cardselectionmodal');
         m.appendChild(el('div', 'mtitle', esc(q.prompt || 'Choose cards')));
         if (q.ringChoice) m.appendChild(this.ringChoiceGuide(q));
+        if (q.oracleGroupRuleV22) m.appendChild(el('p', 'targetprompthint', groupChoiceHint(q.oracleGroupRuleV22)));
         m.appendChild(this.cardGrid(g, q.from, { min: q.min, max: q.max }));
         const selectedCount = Number.isFinite(q.max) ? `${pd.sel.length} of ${q.max} selected` : `${pd.sel.length} selected`;
         const summary = el('div', 'selectionreview', `<b>${selectedCount}</b><span>${pd.sel.length < q.min ? `Choose ${q.min - pd.sel.length} more.` : pd.sel.length ? pd.sel.map(card => esc(card.name)).join(' · ') : 'You can choose none.'}</span>`);
         summary.setAttribute('role', 'status');
         const row = el('div', 'btnrow decision-footer selectionfooter');
         row.appendChild(summary);
+        const allowed = pd.sel.length >= q.min && pd.sel.length <= q.max &&
+          (!q.oracleGroupRuleV22 || MTG.OracleV22Spells.groupFilter(q.oracleGroupRuleV22, g, pd.sel));
         const confirm = btn(`Confirm ✓ (${pd.sel.length})`, () => {
-          if (pd.sel.length >= q.min && pd.sel.length <= q.max) this.resolvePending(pd.sel.slice());
+          if (allowed) this.resolvePending(pd.sel.slice());
         }, 'primary');
-        confirm.disabled = pd.sel.length < q.min || pd.sel.length > q.max;
+        confirm.disabled = !allowed;
         row.appendChild(confirm);
         if (q.min === 0) row.appendChild(btn('None', () => this.resolvePending([])));
         // Sigurnosni izlaz: ako ponuda NE MOŽE zadovoljiti minimum (manje

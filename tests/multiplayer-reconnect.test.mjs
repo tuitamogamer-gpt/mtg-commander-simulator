@@ -8,7 +8,7 @@ function harness({ replay = true, joined = true } = {}) {
   const sockets = [], storage = new Map(), timers = new Map(), errors = [];
   let now = 0, serial = 0;
   class FakeSocket {
-    constructor() { this.sent = []; sockets.push(this); }
+    constructor(url) { this.url = new URL(url); this.sent = []; sockets.push(this); }
     send(value) { this.sent.push(JSON.parse(value)); }
     receive(value) { this.onmessage?.({ data: JSON.stringify(value) }); }
     open() { this.onopen?.(); }
@@ -118,19 +118,26 @@ test('busy lock refusals back off with the exact action identity and preserve qu
 
 test('busy action retries are bounded and unrelated deferrals cannot affect the inflight action', async () => {
   const h = harness(), socket = h.sockets[0];
+  const bridge = h.MTG.onlineHostBridge(h.client);
+  const decision = bridge.requestDecision({id: 'awaiting-guest', descriptor: {id: 'awaiting-guest', seat: 1}});
+  await flush();
+  socket.receive({type: 'actionAck', requestId: socket.sent.at(-1).requestId});
+  await flush(); h.tick(125);
   const pending = h.client.dispatch({ type: 'sync', views: {} });
   const later = h.client.dispatch({ type: 'decisionAck', decisionId: 'depends-on-sync' });
-  const rejected = Promise.all([pending, later].map(result => assert.rejects(result, /remained busy after several retries/)));
+  const rejected = Promise.all([pending, later, decision].map(result => assert.rejects(result, /remained busy after several retries/)));
   const original = socket.sent.at(-1);
   socket.receive({ type: 'actionDeferred', requestId: 'another-request', reason: 'busy', retryAfterMs: 1000 });
-  h.tick(10000); assert.equal(socket.sent.length, 2);
+  h.tick(10000); assert.equal(socket.sent.length, 3);
   for (let attempt = 0; attempt < 6; attempt++) {
     socket.receive({ type: 'actionDeferred', requestId: original.requestId, reason: 'busy', retryAfterMs: 1000 });
     h.tick(2000); assert.deepEqual(socket.sent.at(-1), original);
   }
-  assert.equal(socket.sent.length, 8, 'one join, one original action, six retries');
+  assert.equal(socket.sent.length, 9, 'one join, one decision, one sync, six retries');
   socket.receive({ type: 'actionDeferred', requestId: original.requestId, reason: 'busy', retryAfterMs: 1000 });
-  await rejected; h.tick(10000); assert.equal(socket.sent.length, 8);
+  await rejected; h.tick(10000); assert.equal(socket.sent.length, 9);
+  assert.match(h.client.current().joinError, /remained busy after several retries/);
+  assert.equal(h.client.current().phase, 'paused');
   assert.equal(h.sockets.length, 1, 'exhaustion stops automatic reconnect');
   await assert.rejects(h.client.dispatch({ type: 'resume' }), /connection is closed/);
   h.client.close();
@@ -192,7 +199,14 @@ test('seat takeover and explicit close reject queued work without sending or rec
     const b = h.client.dispatch({ type: 'manualAck', manualId: 'm1' });
     const results = Promise.allSettled([a, b]);
     if (explicit) h.client.close(); else h.sockets[0].drop(4001);
-    assert.ok((await results).every(result => result.status === 'rejected'));
+    const rejected = await results;
+    assert.ok(rejected.every(result => result.status === 'rejected'));
+    if (!explicit) {
+      assert.match(h.client.current().joinError, /seat is open in another tab/);
+      assert.ok(rejected.every(result => result.reason.message === h.client.current().joinError));
+      assert.equal(h.client.current().phase, 'paused');
+      await assert.rejects(h.MTG.onlineHostBridge(h.client).waitUntilRunning(), /seat is open in another tab/);
+    }
     h.tick(10000); assert.equal(h.sockets.length, 1);
     assert.equal(h.sockets[0].sent.filter(packet => packet.type === 'action').length, 1);
   }
@@ -233,4 +247,87 @@ test('retrying a manual acknowledgement never repeats the applied correction', a
   await flush(); assert.equal(applied, 1); assert.equal(h.errors.length, 1);
   emit({ ...latest }); await flush();
   assert.equal(acknowledgements, 2); assert.equal(applied, 1);
+});
+
+test('a failing room view cannot strand a decision when the socket closes or rejoins', async () => {
+  const h = harness(), old = h.sockets[0];
+  const seen = [];
+  h.client.subscribe(view => { if (view.phase === 'paused') throw new Error('The paused view could not render'); });
+  h.client.subscribe(view => seen.push(view.phase));
+  const pending = h.client.dispatch({ type: 'decisionResponse', decisionId: 'd1', response: true });
+  const original = old.sent.at(-1);
+  old.drop();
+  assert.equal(seen.at(-1), 'paused');
+  h.tick(1500);
+  const next = h.sockets[1]; next.open(); h.state(next, 'paused');
+  assert.deepEqual(next.sent.at(-1), original);
+  next.receive({ type: 'actionAck', requestId: original.requestId });
+  await pending;
+  h.state(next, 'running');
+  assert.equal(seen.at(-1), 'running');
+  assert.equal(h.errors.length, 2);
+  h.client.close();
+});
+
+test('a rejected join surfaces the server reason and releases queued work without sending it', async () => {
+  for (const replacing of [false, true]) {
+    const h = harness({ joined: replacing });
+    let socket = h.sockets[0];
+    const views = [];
+    h.client.subscribe(view => views.push(view));
+    const pending = h.client.dispatch({ type: 'sync', views: {} });
+    if (replacing) {
+      socket.drop(); h.tick(1500); socket = h.sockets[1]; socket.open();
+    }
+    assert.equal(h.sockets[0].url.searchParams.get('create'), '1');
+    if (replacing) assert.equal(socket.url.searchParams.has('create'), false, 'a vanished room must not turn into a fresh lobby');
+    const message = replacing ? 'This private room does not exist or expired.' : 'This 2-player room is full.';
+    socket.receive({ type: 'error', error: message });
+    await assert.rejects(pending, error => error.message === message);
+    assert.equal(views.at(-1).joinError, message);
+    assert.equal(h.client.current().phase, replacing ? 'paused' : 'lobby');
+    assert.equal(h.client.current().you, replacing ? 0 : null);
+    assert.deepEqual(socket.sent.map(packet => packet.type), ['join']);
+    h.tick(10000); assert.equal(h.sockets.at(-1), socket);
+    await assert.rejects(h.client.dispatch({ type: 'resume' }), /closed/);
+    h.client.close();
+  }
+});
+
+test('a terminal rejoin refusal releases a host waiting for a remote decision', async () => {
+  const h = harness(), bridge = h.MTG.onlineHostBridge(h.client);
+  const old = h.sockets[0];
+  const pending = bridge.requestDecision({ id: 'd1', descriptor: { id: 'd1', seat: 1 } });
+  await flush();
+  old.receive({ type: 'actionAck', requestId: old.sent.at(-1).requestId });
+  await flush();
+  old.drop(); h.tick(1500);
+  const next = h.sockets[1]; next.open();
+  const reason = 'This private room does not exist or expired.';
+  next.receive({ type: 'error', error: reason });
+  await assert.rejects(pending, error => error.message === reason);
+  await assert.rejects(bridge.waitUntilRunning(), error => error.message === reason);
+  h.client.close();
+});
+
+test('a version change during rejoin releases pending actions and the host waiting for a response', async () => {
+  const h = harness(), bridge = h.MTG.onlineHostBridge(h.client);
+  const old = h.sockets[0];
+  const decision = bridge.requestDecision({ id: 'd1', descriptor: { id: 'd1', seat: 1 } });
+  await flush();
+  old.receive({ type: 'actionAck', requestId: old.sent.at(-1).requestId });
+  await flush();
+  old.drop();
+  const queued = h.client.dispatch({ type: 'sync', views: {} });
+  h.tick(1500);
+  const next = h.sockets[1];
+  next.open();
+  h.state(next, 'running', { protocolVersion: 'incompatible' });
+  await Promise.all([decision, queued, bridge.waitUntilRunning()].map(promise =>
+    assert.rejects(promise, /different game version/)));
+  assert.equal(h.client.current().protocolMismatch, true);
+  assert.deepEqual(next.sent.map(packet => packet.type), ['join']);
+  h.tick(10000);
+  assert.equal(h.sockets.length, 2);
+  h.client.close();
 });

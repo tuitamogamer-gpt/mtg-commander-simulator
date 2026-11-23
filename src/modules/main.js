@@ -2484,6 +2484,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   async function openOnlineLobby(state, roomCode = null) {
     const root = $('#setup');
+    const setupUrl = location.href;
     root.removeAttribute('role');
     root.style.display = 'block';
     $('#game').style.display = 'none';
@@ -2531,7 +2532,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         onHostStart: (view, roomClient) => MTG.startOnlineHostGame(view, roomClient),
         onBack: () => {
           if (roomCode) location.href = location.pathname;
-          else renderSetup();
+          else {
+            history.replaceState(history.state, '', setupUrl);
+            renderSetup();
+          }
         },
       });
     } catch (error) {
@@ -2592,8 +2596,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let completeAccountMatch = () => {};
     let onlineSyncQueued = false;
     let onlineSyncDirty = false;
+    let onlineRoomFinished = false;
+    let onlinePlayComplete = false;
     const queueOnlineSync = () => {
-      if (!state.onlineBridge || !gameRef) return;
+      if (!state.onlineBridge || !gameRef || onlineRoomFinished) return;
       onlineSyncDirty = true;
       if (onlineSyncQueued) return;
       onlineSyncQueued = true;
@@ -2602,7 +2608,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       setTimeout(async () => {
         onlineSyncDirty = false;
         try {
-          await state.onlineBridge.syncGame(gameRef);
+          // An older in-flight sync may complete after the winning action.
+          // Finish only after the room stores the final board for every seat.
+          if (state.onlineBridge.current()?.phase === 'finished') onlineRoomFinished = true;
+          else {
+            const finalBoard = onlinePlayComplete;
+            await state.onlineBridge.syncGame(gameRef);
+            if (finalBoard) {
+              await state.onlineBridge.finish(gameRef.winner?.onlineSeat ?? gameRef.winner?.idx ?? null);
+              onlineRoomFinished = true;
+            }
+          }
           ui.clearSyncError();
         } catch (error) {
           console.error(error);
@@ -2611,7 +2627,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           onlineSyncQueued = false;
           if (onlineSyncDirty) queueOnlineSync();
         }
-      }, 200);
+      }, onlinePlayComplete ? 0 : 200);
     };
     document.body.classList.add('game-active');
     $('#setup').style.display = 'none';
@@ -5148,7 +5164,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         await MTG.resumeGame(g);
       })()
       : g.start();
-    begin.catch(err => {
+    begin.then(() => {
+      // A winning spell may still be waiting for a human to acknowledge its recap.
+      if (state.onlineBridge && g.gameOver) {
+        onlinePlayComplete = true;
+        queueOnlineSync();
+      }
+    }).catch(err => {
       console.error(err);
       ui.handleFatal(err);
     });

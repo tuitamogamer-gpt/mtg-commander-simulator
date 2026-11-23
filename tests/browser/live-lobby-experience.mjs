@@ -59,7 +59,11 @@ async function mount(page, { guest = false, failedJoin = false } = {}) {
       isHost: !guest, platformAutoJoin: !failedJoin,
       shareUrl: `${location.origin}/?room=qa-invite&players=4`,
       current: () => window.room,
-      subscribe(callback) { window.publish = () => callback(window.room); return () => {}; },
+      subscribe(callback) {
+        window.publish = () => callback(window.room);
+        return () => { window.unsubscribed = true; };
+      },
+      close() { window.closedRoom = true; },
       async dispatch(action) {
         window.calls.push(action);
         if (failedJoin) throw Error('The room is no longer available.');
@@ -73,7 +77,11 @@ async function mount(page, { guest = false, failedJoin = false } = {}) {
       },
     };
     window.lobby = await MTG.mountOnlineLobby({ root: document.querySelector('#lobby-root'), client,
-      onHostStart() { window.hostStarts += 1; }, onBack() { window.backCalls += 1; } });
+      onHostStart() {
+        window.hostStarts += 1;
+        if (window.startFailure) throw Error(window.startFailure);
+      },
+      onBack() { window.backCalls += 1; document.querySelector('#lobby-root').textContent = 'Back at setup'; } });
   }, { guest, failedJoin });
 }
 try {
@@ -193,6 +201,72 @@ try {
   assert.equal(await page.locator('.online-lobby').count(), 0);
   assert.equal(await page.locator('#lobby-root').innerText(), 'Back at setup');
   check('late clipboard completion cannot replace a screen opened after leaving the lobby');
+
+  await mount(page);
+  await page.evaluate(() => {
+    window.pauseDispatch = true;
+    void window.lobby.perform({type: 'configureSettings', sumPartnerDamage: true});
+  });
+  await page.locator('.online-back').click();
+  await page.evaluate(() => {
+    window.room.phase = 'running';
+    window.publish();
+    window.releaseDispatch();
+  });
+  await page.waitForFunction(() => !window.lobby.busy);
+  assert.deepEqual(await page.evaluate(() => [window.unsubscribed, window.closedRoom, window.hostStarts]), [true, true, 0]);
+  assert.equal(await page.locator('#lobby-root').innerText(), 'Back at setup');
+  check('leaving the lobby closes its client and late updates cannot start a game or replace setup');
+
+  await mount(page, {guest: true});
+  await page.evaluate(() => { window.room.joinError = 'This 2-player room is full.'; window.publish(); });
+  assert.match(await page.getByRole('alert').innerText(), /room is full/);
+  await page.getByRole('button', {name: 'Back to setup'}).click();
+  assert.equal(await page.locator('#lobby-root').innerText(), 'Back at setup');
+  check('a rejected guest sees the room service reason and can leave');
+
+  await mount(page, {guest: true});
+  await page.evaluate(() => { window.room.phase = 'paused'; window.publish(); });
+  await page.getByRole('heading', {name: 'The table is paused.'}).waitFor();
+  await page.getByRole('button', {name: 'Back to setup'}).click();
+  assert.equal(await page.locator('#lobby-root').innerText(), 'Back at setup');
+  check('a guest waiting for the first board can leave a paused table');
+
+  await mount(page);
+  await page.evaluate(() => {
+    Object.assign(window.room, {phase: 'paused', gameView: {turn: 19}});
+    window.publish();
+  });
+  assert.match(await page.getByRole('alert').innerText(), /original host tab/);
+  assert.equal(await page.getByRole('button', {name: 'Resume live game'}).count(), 0);
+  await page.evaluate(() => { window.room.phase = 'running'; window.publish(); });
+  assert.equal(await page.evaluate(() => window.hostStarts), 0);
+  check('a fresh host tab cannot overwrite a match that already has a synced turn');
+
+  await page.evaluate(() => {
+    MTG.createOnlineArena = ({client, authority}) => {
+      window.recap = {turn: client.current().gameView.turn, readOnly: !authority};
+      return {};
+    };
+    window.room.gameView.gameOver = true;
+    window.publish();
+    window.room.phase = 'finished';
+    window.publish();
+  });
+  assert.deepEqual(await page.evaluate(() => window.recap), {turn: 19, readOnly: true});
+  assert.equal(await page.evaluate(() => window.hostStarts), 0);
+  check('a returning host opens the final synced board as a spectator');
+
+  await mount(page);
+  await page.evaluate(() => {
+    window.startFailure = 'An imported deck could not be built.';
+    window.room.phase = 'running';
+    window.publish();
+    window.publish();
+  });
+  assert.match(await page.getByRole('alert').innerText(), /imported deck could not be built/);
+  assert.equal(await page.evaluate(() => window.hostStarts), 1);
+  check('host startup errors remain visible across room updates without starting twice');
 
   await mount(page, { failedJoin: true });
   assert.match(await page.locator('[role="alert"]').innerText(), /no longer available/);

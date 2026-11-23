@@ -1890,7 +1890,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const candidates = [...new Set(allSources.map(source => source.card))];
       const suggested = [...new Set(sol.plan.filter(step => step.src).map(step => step.src.card))];
       const choice = await p.controller.decide(this, {
-        type: 'chooseManaSources', player: p, cost, forSpell, opts,
+        type: 'chooseManaSources', player: p, cost, forSpell, opts: solveOpts,
         candidates, sources: allSources, suggested,
         prompt: `${forSpell && forSpell.card ? forSpell.card.name : 'Payment'}: choose mana sources`,
       });

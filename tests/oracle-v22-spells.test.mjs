@@ -43,3 +43,31 @@ for(const role of ['human','ai']){
  test(role+': repeated type choices may independently sweep artifacts and enchantments',async()=>{const f=context(M,role),artifact=put(M,f.game,f.b,'Sol Ring'),enchantment=put(M,f.game,f.b,'Grizzly Bears');enchantment.def={...enchantment.def,types:['Enchantment']};f.game.recalc();let n=0;choose(f.a,(g,q)=>q.prompt==='Choose a permanent type'?(n++?'enchantment':'artifact'):undefined);mode(f,'Season of Gathering',[1,1]);await cast(f,'Season of Gathering');await settle(f.game);assert.equal(n,2);assert.equal(artifact.zone,'graveyard');assert.equal(enchantment.zone,'graveyard');assertGameStateInvariants(f.game);});
  test(role+': repeated Cave animation affects the chosen land rather than the resolving spell',async()=>{const f=context(M,role),cave=put(M,f.game,f.a,'Forest'),animations=[],add=f.game.addOracleAnimation;cave.def={...cave.def,subtypes:['Cave']};f.game.recalc();f.game.addOracleAnimation=function(card,effect){animations.push({card,effect});return add.call(this,card,effect);};mode(f,'Cosmium Confluence',[1,1,1]);const {source,paid}=await cast(f,'Cosmium Confluence');assert.equal(paid,5);await settle(f.game);assert.equal(animations.length,3);assert.ok(animations.every(row=>row.card===cave));assert.equal(cave.counters['+1/+1'],9);assert.equal(cave.cur.basePower,0);assert.equal(cave.cur.baseToughness,0);assert.equal(cave.power,9);assert.equal(cave.is('Land'),true);assert.equal(cave.is('Creature'),true);assert.equal(cave.hasSub('Elemental'),true);assert.equal(cave.kw('haste'),true);assert.equal(source.zone,'graveyard');assertGameStateInvariants(f.game);});
 }
+
+test('Live reoffers an invalid Seasons Past choice before returning any graveyard cards', async () => {
+  const f = context(M, 'human');
+  const [one, otherOne, two] = [1, 1, 2].map(mv => dead(f, {mv}));
+  const original = f.a.controller.decide.bind(f.a.controller);
+  const model = new M.OnlineArenaView();
+  let requests = 0;
+  const remote = M.remoteControllerFor(f.a, {
+    async requestDecision({question, descriptor, view}) {
+      model.update(JSON.parse(JSON.stringify(view)), f.a.idx);
+      const shown = model.decision(JSON.parse(JSON.stringify(descriptor)));
+      assert.equal(shown.oracleGroupRuleV22.test, 'different-mana-values');
+      assert.deepEqual(Array.from(M.hydrateOnlineDecision(f.game, question, descriptor, [])), []);
+      if (++requests === 1) return [one, otherOne].map(c => 'c:' + c.iid);
+      assert.equal(requests, 2);
+      assert.match(descriptor.error, /cannot be chosen together/);
+      assert.ok([one, otherOne, two].every(card => card.zone === 'graveyard'));
+      return [one, two].map(c => 'c:' + c.iid);
+    },
+  });
+  f.a.controller.decide = (g, q) => q.type === 'chooseCards' ? remote.decide(g, q) : original(g, q);
+  await cast(f, 'Seasons Past');
+  await settle(f.game);
+  assert.equal(requests, 2);
+  assert.equal(one.zone, 'hand');
+  assert.equal(two.zone, 'hand');
+  assert.equal(otherOne.zone, 'graveyard');
+});

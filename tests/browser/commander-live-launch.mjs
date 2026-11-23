@@ -62,12 +62,24 @@ async function clickVisible(page, pattern, scope = '#game') {
   return true;
 }
 
+async function createTwoSeatRoom(host) {
+  await host.locator('[data-menu-action="live"]').first().click();
+  await host.waitForSelector('.deckentry:visible', {timeout: 120000});
+  await host.locator('.decksearch input').fill('Abzan Armor');
+  await host.locator('.deckentry[data-deck="Abzan Armor"] .deckcard').click();
+  await host.locator('.deckspotlightcontinue').click();
+  await host.locator('[data-live-players="2"]').click();
+  await host.locator('.setupnext:visible').click();
+  await host.locator('.reviewstart').click();
+  return host.locator('.online-invite b').innerText({timeout: 120000});
+}
+
 try {
   const host = await pageFor('host');
   const guest = await pageFor('guest');
   const guestDeck = 'Live Launch Guest Forests';
   await guest.locator('[data-menu-action="import"]').first().click();
-  await guest.waitForFunction(() => document.querySelector('.mainmenu-deckimport')?.dataset.librarySource === 'guest');
+  await guest.waitForFunction(() => document.querySelector('.mainmenu-deckimport')?.dataset.librarySource === 'guest', null, {timeout: 120000});
   await guest.locator('.mainmenu-deckimport-name').fill(guestDeck);
   await guest.locator('.mainmenu-deckimport-text').fill('Commander\n1 Dwynen, Gilt-Leaf Daen\n\nDeck\n1 Sol Ring\n98 Forest');
   await guest.locator('.mainmenu-deckimport-check').click();
@@ -76,18 +88,19 @@ try {
   assert.equal(await host.evaluate(name => !!MTG.DECKS?.[name], guestDeck), false);
   check('guest imports a supported 100-card list through My Library; host has no copy');
 
-  await host.locator('[data-menu-action="live"]').first().click();
-  await host.locator('.decksearch input').fill('Abzan Armor');
-  await host.locator('.deckentry[data-deck="Abzan Armor"] .deckcard').click();
-  await host.locator('.deckspotlightcontinue').click();
-  await host.locator('[data-live-players="2"]').click();
-  await host.locator('.setupnext:visible').click();
-  await host.locator('.reviewstart').click();
-  await host.locator('.online-invite b').waitFor();
-  const invite = await host.locator('.online-invite b').innerText();
+  let invite = await createTwoSeatRoom(host);
+  if (server) {
+    const firstInvite = invite;
+    await host.locator('.online-back').click();
+    await host.waitForURL(url => !url.searchParams.has('room'));
+    await host.getByRole('button', {name: 'Back to main menu'}).click();
+    invite = await createTwoSeatRoom(host);
+    assert.notEqual(invite, firstInvite);
+    check('leaving the lobby clears the room URL and the next room has a fresh invite');
+  }
   assert.equal(new URL(invite).origin, new URL(base).origin);
   await guest.goto(invite, { waitUntil: 'domcontentloaded' });
-  await guest.locator('.online-deck-select').selectOption(guestDeck);
+  await guest.locator('.online-deck-select').selectOption(guestDeck, {timeout: 120000});
   await until(() => latest('host')?.seats.every(seat => seat.connected && seat.ready), 'both human seats ready');
   assert.equal(latest('host').seats[1].deckRecord.name, guestDeck);
   assert.equal(latest('guest').seats[0].deckRecord, null);
@@ -139,7 +152,7 @@ try {
   const originalSeat = latest('guest').you;
   const revision = latest('guest').revision;
   await guest.reload({ waitUntil: 'domcontentloaded' });
-  await until(() => latest('guest')?.revision > revision && latest('guest')?.you === originalSeat && latest('guest')?.seats[originalSeat]?.connected, 'guest reconnects into the same seat');
+  await until(() => latest('guest')?.revision > revision && latest('guest')?.you === originalSeat && latest('guest')?.seats[originalSeat]?.connected, 'guest reconnects into the same seat', 120000);
   await until(async () => {
     if (latest('guest')?.phase === 'running') return true;
     if (await host.locator('.online-reconnect-dialog').isVisible()) {
@@ -159,6 +172,23 @@ try {
   await until(() => frames.get('host').some(message => message.view?.lastDecision?.id === resumedDecision), 'host accepts guest response after reconnect');
   await guest.screenshot({ path: `${out}/04-guest-reconnected.png` });
   check('guest reload restores the same private seat and imported deck; host resumes and accepts the next decision');
+  if (server) {
+    const visitor = await pageFor('overflow');
+    await visitor.setViewportSize({width: 390, height: 844});
+    await visitor.goto(invite, {waitUntil: 'domcontentloaded'});
+    await visitor.getByRole('alert').filter({hasText: 'The game already started.'}).waitFor({timeout: 120000});
+    await visitor.getByRole('button', {name: 'Back to setup'}).click();
+    await visitor.waitForURL(url => !url.searchParams.has('room'));
+    check('a new guest opening a started room on a phone sees the join denial and can leave');
+
+    const turnBeforeReload = latest('guest').gameView.turn;
+    await host.reload({ waitUntil: 'domcontentloaded' });
+    await host.getByRole('alert').filter({hasText: 'original host tab'}).waitFor({timeout: 120000});
+    assert.equal(await host.getByRole('button', {name: 'Resume live game'}).count(), 0);
+    assert.equal(await host.evaluate(() => !!window._game), false);
+    assert.equal(latest('guest').gameView.turn, turnBeforeReload);
+    check('reloading the authoritative host cannot restart the match from turn one');
+  }
   assert.deepEqual(errors, []);
   check('no uncaught browser errors');
   writeFileSync(`${out}/result.json`, JSON.stringify({ ok: true, base, checks, errors }, null, 2));

@@ -334,7 +334,7 @@ test('optional local debug download includes the presentation failure with priva
   assert.equal(f.game.renderError, undefined, 'the diagnostic belongs only to the explicitly downloaded local file');
 });
 
-function liveTable(isHost) {
+function liveTable(isHost, storage = new Map()) {
   const f = table();
   const setup = f.document.createElement('section');
   setup.style = {};
@@ -349,7 +349,9 @@ function liveTable(isHost) {
     async dispatch(action) {responses.push(action);}
   };
   const source = fs.readFileSync(new URL('../src/modules/multiplayer-arena.js', import.meta.url), 'utf8');
-  vm.runInNewContext(source, {MTG: f.lib, document: f.document, window: {}, queueMicrotask, console});
+  const sessionStorage = {getItem: key => storage.get(key), setItem: (key, value) => storage.set(key, value),
+    removeItem: key => storage.delete(key)};
+  vm.runInNewContext(source, {MTG: f.lib, document: f.document, window: {}, queueMicrotask, console, sessionStorage});
   f.me.onlineSeat = 0;
   f.rival.onlineSeat = 1;
   f.rival.isAI = false;
@@ -357,6 +359,46 @@ function liveTable(isHost) {
     bridge: {waitUntilRunning: async () => {}}});
   return {...f, session, room, responses};
 }
+
+test('host log bursts share one snapshot and public cues still arrive immediately', () => {
+  const f = liveTable(true);
+  let projections = 0, notices = 0;
+  const snapshot = f.lib.onlineGameViewFor;
+  f.lib.onlineGameViewFor = (...args) => {projections++; return snapshot(...args);};
+  f.ui.showEffectNotice = () => {notices++;};
+  f.session.updateLocal();
+  f.game.onEvent = event => f.session.publishEvent(event);
+  for (let i = 0; i < 8; i++) f.game.lg('Table update ' + i);
+  assert.equal(projections, 1, 'only the initial board has been built');
+  assert.equal(f.frames.length, 1);
+  f.frames.shift()();
+  assert.equal(projections, 2);
+  assert.equal(f.ui.game.log.at(-1).msg, 'Table update 7');
+  f.game.notifyEffect('A counter was added.', {kind: 'counter'});
+  assert.equal(notices, 1);
+  assert.equal(projections, 3, 'the cue includes its preceding log entry');
+  f.frames.shift()();
+  assert.equal(notices, 1);
+  assert.equal(projections, 3);
+});
+
+test('guest skips repeated boards on consecutive decision receipts but refreshes after a revision gap', () => {
+  const f = liveTable(false);
+  const send = (revision, type) => f.session.update({...f.room, revision, lastEvent: {type, revision},
+    gameView: M.onlineGameViewFor(f.game, f.rival)});
+  const update = f.session.game.update.bind(f.session.game);
+  let projections = 0;
+  f.session.game.update = (...args) => {projections++; return update(...args);};
+  send(6, 'sync');
+  send(7, 'previewAck');
+  assert.equal(projections, 1);
+  f.me.life = 12;
+  send(9, 'decisionResponse');
+  assert.equal(projections, 2);
+  assert.equal(f.session.game.players.find(p => p.onlineSeat === 0).life, 12);
+  send(10, 'sync');
+  assert.equal(projections, 3);
+});
 
 test('a failed host snapshot can be retried without rejecting an engine event or losing its next decision', async () => {
   const f = liveTable(true);
@@ -396,4 +438,164 @@ test('a guest retries the most recent room snapshot and submits the current deci
   assert.equal(f.responses.length, 1);
   assert.equal(f.responses[0].decisionId, 'current');
   assert.equal(f.responses[0].response, 'yes');
+});
+
+test('a guest reconnects to the same blockers, staged cards and combat overview', () => {
+  const storage = new Map(), before = liveTable(false, storage);
+  const attacker = before.put('Beetleback Chief', 'battlefield', before.me);
+  const blocker = before.put('Solemn Simulacrum', 'battlefield', before.rival);
+  const question = {type: 'blockers', attackers: [attacker], potential: [blocker], attackingPlayer: before.me};
+  const room = {...before.room, gameView: M.onlineGameViewFor(before.game, before.rival),
+    pendingDecision: M.onlineDecisionDescriptor(before.game, question, before.rival, 'block')};
+  before.session.update(room);
+  Object.assign(before.ui.pending, {battlefieldCombat: true, boardPeek: false,
+    blockPending: [before.session.game.byIid(blocker.iid)]});
+  before.ui.render();
+  const after = liveTable(false, storage);
+  after.session.update(room);
+  assert.equal(after.ui.pending.blockPending[0], after.session.game.byIid(blocker.iid));
+  assert.equal(after.ui.pending.battlefieldCombat, true);
+  assert.equal(after.ui.pending.boardPeek, false);
+});
+
+test('an automatic priority pass waits through a pause and is submitted once after resume', async () => {
+  for (const host of [false, true]) {
+    const f = liveTable(host), player = host ? f.me : f.rival;
+    const q = {type: 'priority', casts: [], acts: []};
+    const decision = M.onlineDecisionDescriptor(f.game, q, player, 'auto');
+    const running = {...f.room, gameView: M.onlineGameViewFor(f.game, player), pendingDecision: decision};
+    const answers = [];
+    if (host) {
+      f.session.localRequest = {game: f.game, question: q, player};
+      f.session.localResolve = answer => answers.push(answer);
+      f.session.nextDecision = decision;
+    }
+    f.session.update(running);
+    f.session.update({...running, phase: 'paused'});
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(answers.length + f.responses.length, 0);
+    f.session.update(running);
+    f.session.update(running);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(host ? answers[0]?.kind : f.responses[0]?.response, 'pass');
+    assert.equal(answers.length + f.responses.length, 1);
+  }
+});
+
+test('a rejected guest reaction stays available without automatically sending again', async () => {
+  const f = liveTable(false), q = {type: 'priority', casts: [], acts: []};
+  const descriptor = M.onlineDecisionDescriptor(f.game, q, f.rival, 'reaction');
+  descriptor.ui.autoPass.auto = false;
+  f.ui.prioMode = 'auto';
+  f.ui.toast = () => {};
+  let attempts = 0;
+  f.session.client.dispatch = async () => {attempts++; throw Error('Response interrupted');};
+  f.session.update({...f.room, gameView: M.onlineGameViewFor(f.game, f.rival), pendingDecision: descriptor});
+  assert.ok(f.ui.react);
+  f.ui.skipReactWindow();
+  await until(() => !f.session.sending);
+  f.ui.render();
+  assert.equal(f.ui.react?.q.onlineDecision.id, descriptor.id);
+  assert.equal(f.ui.pending, null);
+  assert.equal(attempts, 1);
+});
+
+test('a replacement guest decision cancels a queued automatic response', async () => {
+  const f = liveTable(false);
+  const room = {...f.room, gameView: M.onlineGameViewFor(f.game, f.rival)};
+  const offer = (id, q) => f.session.update({...room,
+    pendingDecision: M.onlineDecisionDescriptor(f.game, q, f.rival, id)});
+  offer('old', {type: 'priority', casts: [], acts: []});
+  offer('new', {type: 'chooseOption', options: [{key: 'yes', label: 'Yes'}]});
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(f.ui.pending.q.onlineDecision.id, 'new');
+  assert.equal(f.responses.length, 0);
+});
+
+test('an automatic host answer rejected during validation returns to an interactive decision', async () => {
+  const f = liveTable(true);
+  let attempts = 0;
+  const validate = f.lib.validateOnlineDecisionResponse;
+  f.lib.validateOnlineDecisionResponse = (...args) =>
+    ++attempts === 1 ? {ok: false, error: 'The choice changed'} : validate(...args);
+  f.ui.toast = () => {};
+  const answer = f.session.decide(f.game, {type: 'priority', casts: [], acts: []}, f.me);
+  await until(() => f.ui.pending);
+  assert.equal(f.ui.pending.q.onlineDecision.error, 'The choice changed');
+  assert.equal(attempts, 1);
+  f.ui.resolvePending({kind: 'pass'});
+  assert.equal((await answer).kind, 'pass');
+});
+
+test('Live target selection and the host apply the same combined mana value cap', () => {
+  const f = liveTable(false);
+  const candidates = ['Sakura-Tribe Elder', 'Wall of Omens', 'Llanowar Elves'].map(name => f.put(name, 'graveyard', f.rival));
+  const rule = {test: 'total-mana-value', max: 3};
+  const q = {type: 'chooseTargets', min: 0, max: 3, candidates, spec: {
+    oracleGroupRuleV22: rule, oracleGroupFilterV22: (g, picks) => M.OracleV22Spells.groupFilter(rule, g, picks),
+  }};
+  const descriptor = M.onlineDecisionDescriptor(f.game, q, f.rival, 'patch-up');
+  const wire = JSON.parse(JSON.stringify(descriptor));
+  f.session.update({...f.room, gameView: M.onlineGameViewFor(f.game, f.rival), pendingDecision: wire});
+  const [elder, wall, elf] = f.ui.pending.q.candidates;
+  f.ui.pending.sel.push(elder);
+  assert.equal(f.ui.isCandidate(wall), false);
+  assert.equal(f.ui.isCandidate(elf), true);
+  const ids = cards => cards.map(card => 'c:' + card.iid);
+  assert.throws(() => M.hydrateOnlineDecision(f.game, q, descriptor, ids([elder, wall])), /cannot be chosen together/);
+  assert.deepEqual(Array.from(M.hydrateOnlineDecision(f.game, q, descriptor, ids([elder, elf]))), [candidates[0], candidates[2]]);
+  assert.deepEqual(Array.from(M.hydrateOnlineDecision(f.game, q, descriptor, [])), []);
+});
+
+test('reconnected mana preview waits for the receipt matching its current sources', async () => {
+  const f = liveTable(false);
+  const forest = f.put('Forest', 'battlefield', f.rival);
+  const ring = f.put('Sol Ring', 'battlefield', f.rival);
+  const q = {type: 'chooseManaSources', player: f.rival, cost: M.parseCost('{2}'), candidates: [forest, ring], sources: []};
+  const descriptor = M.onlineDecisionDescriptor(f.game, q, f.rival, 'payment');
+  const state = {...f.room, revision: 23, gameView: M.onlineGameViewFor(f.game, f.rival), pendingDecision: descriptor};
+  f.session.update(state);
+  const entry = f.session.preview({cards: [f.session.game.byIid(ring.iid)]});
+  await until(() => f.responses.some(action => action.type === 'decisionPreview'));
+  const request = f.responses.find(action => action.type === 'decisionPreview');
+  const receipt = {id: request.previewId, decisionId: descriptor.id, response: request.response, result: {valid: true}};
+  f.session.update({...state, revision: 24, lastPreview: {...receipt, id: 'preview:22:1', result: {valid: false}}});
+  f.session.update({...state, revision: 25, lastPreview: {...receipt, response: {cards: ['c:' + forest.iid]}, result: {valid: false}}});
+  assert.equal(entry.pending, true);
+  assert.equal(f.session.previewInFlight, entry);
+  f.session.update({...state, revision: 26, lastPreview: receipt});
+  assert.equal(entry.pending, false);
+  assert.equal(entry.valid, true);
+  assert.equal(f.session.previewInFlight, null);
+});
+
+test('a guest waits through disconnection for its manual receipt and releases the wait on terminal room state', async () => {
+  const previous = {id: 'm0', seat: 1, ok: true};
+  const confirmed = {id: 'm1', seat: 1, ok: true, message: 'Correction applied.'};
+  for (const [terminal, expected] of [
+    [{joinError: 'This room expired.'}, /This room expired/],
+    [{protocolMismatch: true}, /different game version/],
+    [{phase: 'finished'}, /game ended/],
+    [{phase: 'finished', lastManualAction: confirmed}, null],
+  ]) {
+    const f = liveTable(false);
+    Object.assign(f.room, {lastManualAction: previous});
+    let listener, unsubscribed = false;
+    f.session.client.subscribe = fn => {
+      listener = fn;
+      fn(f.room);
+      return () => { unsubscribed = true; };
+    };
+    const correction = f.session.manual({type: 'setPause', value: true});
+    await until(() => listener);
+    listener({...f.room, phase: 'paused'});
+    await Promise.resolve();
+    assert.equal(f.session.manualSending, true, 'a transient disconnect preserves the correction');
+    listener({...f.room, ...terminal});
+    if (expected) await assert.rejects(correction, expected);
+    else assert.equal(await correction, confirmed, 'a confirmed correction wins over a later game finish');
+    assert.equal(unsubscribed, true);
+    assert.equal(f.session.manualSending, false);
+    assert.equal(f.responses.length, 1, 'a correction is submitted only once');
+  }
 });

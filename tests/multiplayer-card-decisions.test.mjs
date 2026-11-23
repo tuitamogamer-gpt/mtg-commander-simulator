@@ -135,3 +135,35 @@ test('a malformed name list leaves the previous Live decision and card reference
     assert.equal(model.byIid(9999), null);
   }
 });
+
+test('Live manual mana preview respects the previously chosen hybrid color', async () => {
+  const game = new M.Game({seed: 42, paced: false});
+  game.addPlayer('Host', {}, null, false).onlineSeat = 0;
+  const guest = game.addPlayer('Guest', {}, null, false);
+  guest.onlineSeat = 1;
+  guest.manualMana = true;
+  game.turnPlayer = guest;
+  const [forest, island] = ['Forest', 'Island'].map(name => {
+    const card = new M.CardInst(M.DEFS[name], guest);
+    card.zone = 'battlefield';
+    game.battlefield.push(card);
+    return card;
+  });
+  game.recalc();
+  const types = [];
+  guest.controller = M.remoteControllerFor(guest, {
+    async requestDecision({question, descriptor}) {
+      types.push(question.type);
+      if (question.type === 'chooseOption') return 'G';
+      assert.equal(question.type, 'chooseManaSources');
+      const preview = card => M.onlineDecisionPreview(game, question, descriptor, {cards: ['c:' + card.iid]}).valid;
+      assert.equal(preview(island), false, 'blue cannot pay the announced green cost');
+      assert.equal(preview(forest), true);
+      return {cards: ['c:' + forest.iid]};
+    },
+  });
+  assert.equal(await game.payMana(guest, M.parseCost('{G/U}'), null), true);
+  assert.deepEqual(types, ['chooseOption', 'chooseManaSources']);
+  assert.equal(forest.tapped, true);
+  assert.equal(island.tapped, false);
+});

@@ -43,7 +43,13 @@ const question = page => page.evaluate(() => window._ui?.pending?.q.type || wind
 async function click(page, pattern, scope = '#game') {
   const button = page.locator(scope).getByRole('button', { name: pattern, disabled: false }).filter({ visible: true }).last();
   if (!await button.count()) return false;
-  await button.click({ timeout: 4000 }); return true;
+  const control = await button.elementHandle();
+  if (!control) return false;
+  try { await control.click({ timeout: 15000 }); return true; }
+  catch (error) {
+    if (!await control.evaluate(node => node.isConnected)) return false;
+    throw error;
+  }
 }
 async function advance(except, stopTypes = ['main']) {
   for (const [name, page] of pages) {
@@ -64,6 +70,7 @@ async function resolveUntil(fn, label) { await until(async () => { if (await fn(
 try {
   const host = await pageFor('host'), guest = await pageFor('guest');
   await host.locator('[data-menu-action="live"]').first().click();
+  await host.locator('.deckentry:visible').first().waitFor({ timeout: 120000 });
   await host.locator('.decksearch input').fill('Abzan Armor');
   await host.locator('.deckentry[data-deck="Abzan Armor"] .deckcard').click();
   await host.locator('.deckspotlightcontinue').click();
@@ -299,6 +306,49 @@ try {
   await until(() => host.evaluate(({ id, colorless }) => _game.byIid(id).tapped && _game.players.find(p => p.onlineSeat === 1).pool.C === colorless + 1, { id: dragFixture.mana, colorless }), 'guest activates a mana ability');
   await until(() => guest.evaluate(n => _ui.me.pool.C === n, colorless + 1), 'guest mana display matches the authority');
   mark('guest chooses Mind Stone mana from its card sheet and both players see the correct colorless mana');
+  if (server) {
+    // Stage the next spell while the guest is active. Both humans review the
+    // lethal trigger before either browser can leave through the match result.
+    const spell = await host.evaluate(() => {
+      const p = _game.players.find(player => player.onlineSeat === 0);
+      _game.players.find(player => player.onlineSeat === 1).life = 1;
+      const source = new MTG.CardInst(MTG.DEFS['Papalymo Totolymo'], p);
+      source.zone = 'battlefield'; _game.battlefield.push(source);
+      const card = new MTG.CardInst(MTG.DEFS["Tormod's Crypt"], p);
+      card.zone = 'hand'; p.hand.push(card);
+      _game.recalc(); _game.note('render', {});
+      return card.iid;
+    });
+    await until(async () => {
+      if (await host.evaluate(id => _ui.pending?.q.type === 'main' && _ui.pending.q.casts.some(entry => entry.card.iid === id), spell)) return true;
+      await advance(host); return false;
+    }, 'host gets a main decision with the lethal cast');
+    await cast(host, spell);
+    const reviewed = new Set();
+    await until(async () => {
+      for (const [seat, page] of pages) {
+        if (await page.evaluate(() => _ui.game.gameOver && _ui.pending?.q.effectKind === 'resolutionRecap')) {
+          for (const [, viewer] of pages) assert.equal(await viewer.locator('.matchrecap').count(), 0);
+          await page.locator('button.resolutionrecapproceed').click();
+          reviewed.add(seat);
+        } else {
+          // A priority pass can deliver the last review between polling and
+          // clicking. Only advance normal priority controls on this path.
+          await click(page, /^(Proceed|Let it|Let resolve)/, '#game .actionstage, #game .promptbar, #game .reactbar');
+        }
+      }
+      return pages.every(([seat]) => frames.get(seat).some(message => message.view?.phase === 'finished'));
+    }, 'both last decisions acknowledged and final board delivered');
+    assert.deepEqual([...reviewed].sort(), ['guest', 'host']);
+    await until(() => host.locator('.matchrecap.won').isVisible(), 'host victory recap');
+    await until(() => guest.locator('.matchrecap.lost').isVisible(), 'guest defeat recap');
+    await guest.close();
+    await until(() => host.evaluate(() => !_ui.liveSession.room.seats[1].connected), 'guest leaves completed room');
+    assert.equal(await host.evaluate(() => _ui.liveSession.room.phase), 'finished');
+    assert.equal(await host.locator('.matchrecap.won').isVisible(), true);
+    assert.equal(await host.locator('.online-reconnect-dialog').count(), 0);
+    mark('both final reviews precede the match result; a departing guest leaves the host on the victory recap');
+  }
   // Network views never carry another human hand or the deterministic shuffle seed.
   for (const message of frames.get('guest')) if (message.view?.gameView) {
     assert.equal(message.view.settings.seed, null);
@@ -308,6 +358,7 @@ try {
   writeFileSync(`${out}/result.json`, JSON.stringify({ ok: true, browserName, checks, errors }, null, 2));
 } catch (error) {
   for (const [name, page] of pages) {
+    if (page.isClosed()) continue;
     await page.screenshot({ path: `${out}/failure-${name}.png` }).catch(() => {});
     writeFileSync(`${out}/failure-${name}.json`, JSON.stringify(await page.evaluate(() => ({ text: document.querySelector('#game')?.innerText, state: window.render_game_to_text?.() })).catch(() => null), null, 2));
   }

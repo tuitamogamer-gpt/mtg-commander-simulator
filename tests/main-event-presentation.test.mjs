@@ -60,3 +60,56 @@ test('a Solo effect failure on the gameover event still records and displays the
   assert.equal(outcome.completions, 1);
   assert.equal(outcome.renders, rendersBeforeFailure + 1);
 });
+
+test('Live finishes only after the last review and a successful final board sync', async () => {
+  const game = new M.Game({seed: 17});
+  const host = game.addPlayer('Host', {name: 'Host'}, null, false);
+  const guest = game.addPlayer('Guest', {name: 'Guest'}, null, false);
+  // Turn-order indices can differ from the room's seat numbers.
+  host.onlineSeat = 1; guest.onlineSeat = 0;
+  let releaseSync, completePlay, retrySync, failFinal = true;
+  const timers = [], published = [];
+  const bridge = {
+    current: () => ({phase: 'running'}),
+    async syncGame(g) {
+      published.push(g.gameOver ? 'final board' : 'playing board');
+      if (!g.gameOver) await new Promise(resolve => {releaseSync = resolve;});
+      else if (failFinal) {failFinal = false; throw Error('Temporary sync failure');}
+    },
+    async finish(seat) {published.push(['finish', seat]);},
+  };
+  const begin = new Promise(resolve => {completePlay = resolve;});
+  const env = vm.createContext({state: {onlineBridge: bridge}, gameRef: game, g: game, begin,
+    setTimeout: fn => timers.push(fn), console: {error() {}},
+    ui: {clearSyncError() {}, setSyncError(_message, retry) {retrySync = retry;}, handleFatal: assert.fail}});
+  const start = source.indexOf('    let onlineSyncQueued =');
+  const end = source.indexOf("    document.body.classList.add('game-active');", start);
+  const onComplete = source.indexOf('    begin.then(() => {', end);
+  const endComplete = source.indexOf('    return g;', onComplete);
+  assert.ok(start > 0 && end > start && onComplete > end && endComplete > onComplete);
+  vm.runInContext(source.slice(start, end) + source.slice(onComplete, endComplete), env);
+  const queue = vm.runInContext('queueOnlineSync', env);
+  queue();
+  const previousSync = timers.shift()();
+  game.gameOver = true;
+  game.winner = host;
+  queue();
+  assert.deepEqual(published, ['playing board']);
+  releaseSync();
+  await previousSync;
+  // The winner is known, but an actual final recap can still need a response.
+  failFinal = false;
+  await timers.shift()();
+  assert.deepEqual(published, ['playing board', 'final board']);
+  failFinal = true;
+  completePlay();
+  await begin;
+  await timers.shift()();
+  assert.equal(typeof retrySync, 'function');
+  assert.deepEqual(published, ['playing board', 'final board', 'final board']);
+  retrySync();
+  await timers.shift()();
+  assert.deepEqual(published.slice(-2), ['final board', ['finish', 1]]);
+  queue();
+  assert.equal(timers.length, 0);
+});
