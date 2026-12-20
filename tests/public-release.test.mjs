@@ -22,8 +22,7 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
     assert.match(home, /class="mainmenu-secondary" data-menu-action="solo"/);
   }
   assert.match(index, /class="mainmenu-import-action" data-menu-action="import"/);
-  assert.match(index, /assets\/menu\/invisible-woman\.webp/);
-  assert.match(index, /width="300" height="418" decoding="async"/);
+  assert.match(index, /assets\/menu\/pod-mark\.svg/);
   assert.match(index, /class="mainmenu-skip" href="#primary-actions"/);
   assert.match(index, /class="mainmenu mainmenu-boot"[^>]*>[\s\S]*?class="mainmenu-skip"/);
   assert.match(main, /if \(!bootPage\) page\.innerHTML = `[\s\S]*?class="mainmenu-skip"/);
@@ -33,7 +32,7 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
   assert.doesNotMatch(index, /id="desktop-only"/);
   assert.match(index, /type="module" src="\.\/src\/public-entry\.js"/);
   assert.doesNotMatch(index, /type="module" src="\.\/src\/(?:app|data)\.js"/);
-  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/galadriel-elven-queen\.webp" type="image\/webp" fetchpriority="high"/);
+  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/eclipse\.webp" type="image\/webp" fetchpriority="high"/);
   assert.match(main, /function renderMainMenu\(\)/);
   assert.match(main, /renderMainMenu\(\);[\s\S]*const smoke = initialParams/);
   assert.match(main, /data-menu-action="solo"/);
@@ -89,8 +88,8 @@ test('first-game onboarding explains the complete user decision model without ex
   assert.match(guide, /Your deck is complete/);
   assert.match(guide, /You control one seat/);
   assert.match(guide, /HOLD opens priority/);
-  assert.match(guide, /Proceed protects clarity/);
-  assert.match(guide, /without an external model API/);
+  assert.match(guide, /Review before you proceed/);
+  assert.match(guide, /Solo Coach can check your hand/);
   assert.doesNotMatch(guide, /[—–]/);
   assert.match(guide, /U\.enhanceDialog\(overlay, dialog/);
   assert.match(publicEntry, /Your deck is complete/);
@@ -164,7 +163,7 @@ test('cold and warm landing menus share public sections and the same accessibili
 test('share previews and the official fan-project notice are present', () => {
   assert.match(index, /name="description"/);
   assert.match(index, /property="og:title"/);
-  assert.match(index, /property="og:image" content="https:\/\/www\.mtgpod\.xyz\/assets\/backgrounds\/commander-war-room\.jpg"/);
+  assert.match(index, /property="og:image" content="https:\/\/www\.mtgpod\.xyz\/assets\/menu\/eclipse\.webp"/);
   assert.match(index, /name="twitter:card" content="summary_large_image"/);
   assert.match(landing, /unofficial Fan Content permitted under the/);
   assert.match(landing, /company\.wizards\.com\/en\/legal\/fancontentpolicy/);

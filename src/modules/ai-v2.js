@@ -1138,6 +1138,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       summoningSick: !!card.sick,
       faceDown: !!card.faceDown,
       commander: !!card.commander,
+      ...(card.commander && card.mutateState && known ? { commanderIds: damageSources(card) } : {}),
+      ...(known && card.zone === 'battlefield' && card.cur && sem.roles.includes('creature') &&
+        (card.is?.('Creature') === false || card.cur.skipCombatDamage || card.ctrl?.game?.canAttackAtAll?.(card) === false)
+        ? { noAttack: true } : {}),
       manaValue: known ? card.mv : null,
       power: card.zone === 'battlefield' && card.cur ? card.power : null,
       toughness: card.zone === 'battlefield' && card.cur ? card.toughness : null,
@@ -1205,7 +1209,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return deepFreeze(row);
     });
     const battlefield = battlefieldCards.map(card => publicCard(card, player, card.ctrl === player || !card.faceDown));
+    const groups = partnerGroups(gameState);
+    // Only expose identities already on the board, in the command zone or
+    // named in the public damage history, even with the optional house rule.
+    const visibleIds = groups && new Set([
+      ...battlefield.flatMap(card => card.commanderIds || [card.id]),
+      ...players.flatMap(row => row.commandZone.map(card => card.id).concat(Object.keys(row.commanderDamage).map(Number))),
+    ]);
     const view = {
+      ...(groups ? { partnerGroups: groups.map(ids => ids.filter(id => visibleIds.has(id))).filter(ids => ids.length > 1) } : {}),
       perspectivePlayerId: player.idx,
       turnNumber: gameState.turnNo,
       activePlayerId: gameState.turnPlayer && gameState.turnPlayer.idx,
@@ -1229,13 +1241,58 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function getPlayerRow(view, id) { return view.players.find(player => player.id === id); }
   function controlledPermanents(view, id) { return view.battlefield.filter(card => card.controllerId === id); }
 
-  function publicPoisonPressure(creatures) {
-    return creatures.reduce((sum, card) => {
+  // The engine records each physical commander's damage independently,
+  // including the commander components of a merged creature. Only the loss
+  // check groups partners, and only by their original owner's selection.
+  function damageSources(card) {
+    return card.commanderIds || (card.mutateState
+      ? card.mutateState.components.filter(row => row.commander).map(row => row.card.iid)
+      : [card.iid ?? card.id]);
+  }
+
+  function partnerGroups(game) {
+    return game.houseRules?.sumPartnerDamage
+      ? game.players.filter(p => p.commanders?.length > 1).map(p => p.commanders.map(card => card.iid))
+      : null;
+  }
+
+  function commanderPeak(damage, groups) {
+    let peak = Math.max(0, ...Object.values(damage || {}));
+    if (groups) for (const ids of groups) {
+      peak = Math.max(peak, ids.reduce((sum, id) => sum + (damage[id] || 0), 0));
+    }
+    return peak;
+  }
+
+  function addCommanderHit(damage, card, amount) {
+    for (const id of damageSources(card)) damage[id] = (damage[id] || 0) + amount;
+  }
+
+  function commanderHitLethal(game, defender, card, amount) {
+    if (!card.commander || !(amount > 0)) return false;
+    const damage = { ...defender.commanderDamage };
+    addCommanderHit(damage, card, amount);
+    return commanderPeak(damage, partnerGroups(game)) >= 21;
+  }
+
+  // Public, unblocked pressure for state evaluation. Keep weighted board
+  // strength separate from the actual number and type of damage events.
+  function publicLethal(creatures, defender, groups) {
+    let life = 0, poison = 0, damage;
+    for (const card of creatures) {
       const power = Math.max(0, card.power || 0);
-      if (!power) return sum;
+      if (!power || card.noAttack) continue;
       const hits = card.keywords.includes('double strike') ? 2 : 1;
-      return sum + ((card.keywords.includes('infect') ? power : 0) + (card.toxic || 0)) * hits;
-    }, 0);
+      if (card.keywords.includes('infect')) poison += power * hits;
+      else life += power * hits;
+      poison += (card.toxic || 0) * hits;
+      if (card.commander) {
+        damage ||= { ...defender.commanderDamage };
+        addCommanderHit(damage, card, power * hits);
+      }
+    }
+    return life > 0 && life >= defender.life || poison > 0 && (defender.poison || 0) + poison >= 10 ||
+      !!damage && commanderPeak(damage, groups) >= 21;
   }
 
   function permanentValue(card, profile) {
@@ -1268,9 +1325,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const board = controlledPermanents(view, targetPlayerId);
     const creatures = board.filter(card => card.roles.includes('creature'));
     const boardPower = creatures.reduce((sum, card) => sum + Math.max(0, card.power || 0) * (card.keywords.includes('double strike') ? 1.75 : 1), 0);
-    const lifeDamage = creatures.filter(card => !card.keywords.includes('infect'))
-      .reduce((sum, card) => sum + Math.max(0, card.power || 0) * (card.keywords.includes('double strike') ? 1.75 : 1), 0);
-    const poisonPressure = publicPoisonPressure(creatures);
     const evasivePower = creatures.filter(card => hasAny(card.keywords.join(' '), [/flying/, /trample/, /menace/, /unblockable/]))
       .reduce((sum, card) => sum + Math.max(0, card.power || 0), 0);
     const engineProgress = board.reduce((sum, card) => sum +
@@ -1279,14 +1333,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // game; it is worth more than a trigger that does something else.
       (card.roles.includes('engine') && card.roles.includes('card-draw') ? 2 : 0), 0);
     let commanderLethal = 0;
-    if (observer) {
-      for (const [commanderId, damage] of Object.entries(observer.commanderDamage || {})) {
-        const commander = view.battlefield.concat(target.commandZone).find(card => String(card.id) === String(commanderId));
-        if (commander && commander.ownerId === targetPlayerId) commanderLethal = Math.max(commanderLethal, Number(damage) || 0);
+    if (observer && Object.keys(observer.commanderDamage || {}).length) {
+      for (const card of board.concat(target.commandZone)) {
+        if (!card.commander) continue;
+        for (const id of damageSources(card)) {
+          const partners = view.partnerGroups?.find(ids => ids.includes(id));
+          const previous = partners ? partners.reduce((sum, iid) => sum + (observer.commanderDamage[iid] || 0), 0)
+            : observer.commanderDamage[id] || 0;
+          commanderLethal = Math.max(commanderLethal, previous);
+        }
       }
     }
-    const immediateLethal = observer && (lifeDamage >= observer.life || commanderLethal >= 18 ||
-      poisonPressure > 0 && (observer.poison || 0) + poisonPressure >= 10) ? 1 : 0;
+    const immediateLethal = observer && publicLethal(creatures, observer, view.partnerGroups) ? 1 : 0;
     const interactionRisk = clamp(target.openMana * 0.8 + target.handCount * 0.35 + (profile && profile.interactionDensity || 0) * 10, 0, 20);
     const recent = view.publicActions.slice(-18).filter(entry => entry.message.includes(target.name));
     const momentum = recent.reduce((score, entry) => score + (/vuče|draw|igra land|plays a land|Treasure|mana/i.test(entry.message) ? 0.8 : 0), 0);
@@ -1323,12 +1381,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const perspective = getPlayerRow(view, perspectivePlayerId);
     if (!perspective) throw new Error(`AI V2 evaluator: nepoznat player ${perspectivePlayerId}`);
     const profile = deckProfile || MTG.getDeckAIProfile(perspective.deckId) || { weights: {}, primarySynergies: [], importantEngines: [], finishers: [], commanderImportance: 1 };
-    const cacheKey = `${stateHash(view)}|p${perspectivePlayerId}|${profile.deckId || ''}|${profile.styleKey || ''}`;
+    // Include changes that affect combat projections without reseeding every
+    // recorded game's tie-breakers (the public state hash also seeds the AI).
+    const combatKey = view.battlefield.filter(card => card.noAttack || card.commander || card.keywords.includes('double strike'))
+      .map(card => [card.id, card.noAttack, card.commander, card.commanderIds, card.keywords.includes('double strike')]);
+    const cacheKey = `${stateHash(view)}|p${perspectivePlayerId}|${profile.deckId || ''}|${profile.styleKey || ''}|${JSON.stringify([combatKey, view.partnerGroups])}`;
     if (EVAL_CACHE.has(cacheKey)) return EVAL_CACHE.get(cacheKey);
     const board = controlledPermanents(view, perspectivePlayerId);
     const boardValue = board.reduce((sum, card) => sum + permanentValue(card, profile), 0);
     const lifeSafety = clamp(perspective.life / 40 * 25, -20, 35);
-    const maxCommanderDamage = Math.max(0, ...Object.values(perspective.commanderDamage || {}).map(Number));
+    const maxCommanderDamage = commanderPeak(perspective.commanderDamage, view.partnerGroups);
     const commanderDamageSafety = clamp((21 - maxCommanderDamage) * 1.2, -40, 25);
     const poisonDanger = Math.max(0, perspective.poison || 0) * 2.5 + Math.max(0, (perspective.poison || 0) - 6) * 6;
     const cardAdvantage = perspective.handCount * 3.2 + perspective.graveyard.filter(card => card.roles.includes('recursion')).length * 1.3;
@@ -1355,11 +1417,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     const immediateLossRisk = perspective.lost ? 1000 : clamp(Math.max(0, ...Object.values(vulnerabilityToPlayers)), 0, 100);
     const myCreatures = board.filter(card => card.roles.includes('creature'));
-    const myAttack = myCreatures.filter(card => !card.keywords.includes('infect')).reduce((sum, card) => sum + Math.max(0, card.power || 0), 0);
-    const myPoison = publicPoisonPressure(myCreatures);
     // Eliminating one vulnerable player in a pod is progress, not victory.
     const immediateWinPotential = view.winnerId === perspectivePlayerId ? 1000 : opponents.length === 1 &&
-      (myAttack >= opponents[0].life || myPoison > 0 && (opponents[0].poison || 0) + myPoison >= 10) ? 55 : clamp(comboProgress * 1.4, 0, 50);
+      publicLethal(myCreatures, opponents[0], view.partnerGroups) ? 55 : clamp(comboProgress * 1.4, 0, 50);
     const survival = lifeSafety + commanderDamageSafety - poisonDanger - immediateLossRisk;
     const w = Object.assign({ lifeSafety: 1, boardPresence: 1, cardAdvantage: 1, manaDevelopment: 1, interaction: 1, commanderProgress: 1, synergyProgress: 1, graveyardValue: 1, comboProgress: 1, recoveryPotential: 1 }, profile.weights || {});
     let totalScore = survival * w.lifeSafety + boardValue * w.boardPresence + cardAdvantage * w.cardAdvantage +
@@ -1631,12 +1691,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       damageValue = useful + Math.max(0, expDamage - useful) * 0.08;
     }
     const alreadyLethal = target instanceof U.Player && alreadyCommitted >= target.life;
-    const lethal = !alreadyLethal && target instanceof U.Player &&
-      (poisonLethal || projected.life > 0 && projected.life >= target.life) ? 90 : 0;
+    const lifeOrPoison = !alreadyLethal && target instanceof U.Player &&
+      (poisonLethal || projected.life > 0 && projected.life >= target.life);
+    const commanderFinish = target instanceof U.Player && commanderHitLethal(game, target, card, expDamage);
+    const canEliminate = (lifeOrPoison || commanderFinish) && (!game.canLoseGame || game.canLoseGame(target));
+    const lethal = lifeOrPoison && canEliminate ? 90 : 0;
     let commander = 0;
     if (card.commander && target instanceof U.Player && expDamage > 0) {
-      const dealt = Number(target.commanderDamage && target.commanderDamage[card.iid] || 0);
-      if (dealt + expDamage >= 21) commander = 120;
+      if (commanderFinish && canEliminate) commander = 120;
       else commander = expDamage * 0.65;
     }
     // Pritisak na vodeću prijetnju vrijedi samo ako napad zaista može nanijeti
@@ -1713,10 +1775,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const nothingToLose = expendable && baseHit > 0 ? 3 + hit * 0.2 + (dealsDamage ? 0 : defenderThreat * 0.01) : 0;
     const score = damageValue * 1.15 + poisonPressure + lethal + commander + threat + combatBenefit + nothingToLose - risk - crackback;
     return {
-      score, freeBlock, expectedDamage: expDamage, bestTradeLoss,
+      score, freeBlock, expectedDamage: expDamage, expectedLifeLoss: projected.life,
+      expectedPoison: projected.poison, bestTradeLoss,
       stalled: !!stop, combatBenefit,
       blockable: blockers.length > 0, blockerCount: blockers.length,
-      dealsDamage, lethal: lethal > 0, poisonLethal, commanderLethal: commander >= 120,
+      dealsDamage, lethal: lethal > 0, poisonLethal: poisonLethal && canEliminate,
+      commanderLethal: commanderFinish && canEliminate,
     };
   }
 
@@ -1743,10 +1807,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   // Shared per-declaration cache for the attack planner.
-  function attackPlanContext(game, player) {
+  function attackPlanContext(game, player, view = null) {
     const threats = new Map(), creatures = new Map(), blockTrades = new Map();
     const threatFor = defender => {
-      if (!threats.has(defender)) threats.set(defender, playerThreatForGame(game, player, defender));
+      if (!threats.has(defender)) threats.set(defender, view
+        ? MTG.assessPlayerThreat(view, player.idx, defender.idx).totalScore : playerThreatForGame(game, player, defender));
       return threats.get(defender);
     };
     // Every live opponent is scored once, so a defender can be compared with
@@ -1812,6 +1877,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   function byCombatWeight(a, b) {
     return (Math.max(0, b.power || 0) + Math.max(0, b.toughness || 0) * 0.3) - (Math.max(0, a.power || 0) + Math.max(0, a.toughness || 0) * 0.3) || a.iid - b.iid;
+  }
+  // The bounded search must still consider the 1/1 carrying the final poison
+  // counter or commander hit among a swarm of larger, nonlethal bodies.
+  function blockTargets(game, defender, attackers, limit, initial = {}) {
+    if (attackers.length <= limit) return attackers;
+    const urgent = [], ordinary = [];
+    const poison = initial.poison ?? defender.poison ?? 0;
+    const damage = initial.commanderDamage ? initial : defender;
+    for (const card of rankedAttackers(attackers)) {
+      const hits = card.kw('double strike') ? 2 : 1;
+      const amount = Math.max(0, card.power || 0) * hits;
+      const counters = projectedPlayerDamage(card, amount, hits).poison;
+      const lethal = counters > 0 && poison + counters >= 10 || commanderHitLethal(game, damage, card, amount);
+      (lethal ? urgent : ordinary).push(card);
+    }
+    return urgent.concat(ordinary).slice(0, limit);
   }
   function byBlockingWeight(a, b) {
     const weight = card => Math.max(0, card.power) + Math.max(0, card.toughness - card.damage) * 0.6 +
@@ -1984,7 +2065,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const projected = projectedPlayerDamage(source, n, 1);
           result.poison += projected.poison;
           result.life -= projected.life;
-          if (source.commander) result.commanderDamage[source.iid] = (result.commanderDamage[source.iid] || 0) + n;
+          if (source.commander) addCommanderHit(result.commanderDamage, source, n);
         } else {
           if (source.kw('infect') || source.kw('wither')) {
             targetState.toughness -= n;
@@ -2006,14 +2087,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // Lifelink in this damage step is simultaneous with damage, but a later
       // normal-damage lifelink hit cannot rescue first-strike lethal.
       const lifeNow = result.life + (result.lifeGain.get(defender) || 0);
-      if (lifeNow <= 0 || result.poison >= 10 || Object.values(result.commanderDamage).some(n => n >= 21)) result.lethal = true;
+      result.commanderPeak = commanderPeak(result.commanderDamage, initial.partnerGroups ?? partnerGroups(game));
+      if (lifeNow <= 0 || result.poison >= 10 || result.commanderPeak >= 21) result.lethal = true;
     }
     result.life += result.lifeGain.get(defender) || 0;
     return result;
   }
 
   function combatDanger(result) {
-    const commander = Math.max(0, ...Object.values(result.commanderDamage));
+    const commander = result.commanderPeak ?? commanderPeak(result.commanderDamage);
     return (result.lethal ? 50000 : 0) + Math.max(0, 12 - result.life) * 3 +
       Math.max(0, commander - 15) * 4 + Math.max(0, result.poison - 5) * 8;
   }
@@ -2029,7 +2111,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function survivalBlocks(game, player, attackers, potential, initial = {},
     scoreOutcome = outcome => defenseScore(game, player, outcome, initial.life ?? player.life)) {
     // Every forecast of this search reads the same unchanged board.
-    if (!initial.baseDamage) initial = { ...initial, baseDamage: new Map() };
+    if (!initial.baseDamage) initial = { ...initial, baseDamage: new Map(), partnerGroups: partnerGroups(game) };
     let assignments = [];
     let outcome = forecastCombat(game, player, attackers, assignments, initial);
     let score = scoreOutcome(outcome);
@@ -2044,10 +2126,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const available = potential.length > shieldLimit
       ? potential.slice().sort(byBlockingWeight).slice(0, shieldLimit)
       : potential.slice();
-    // Against a swarm only the heaviest attackers are worth a block search;
-    // the rest still deal their damage in every forecast.
-    const blockCandidates = attackers.length > targetLimit
-      ? rankedAttackers(attackers).slice(0, targetLimit) : attackers;
+    const blockCandidates = blockTargets(game, player, attackers, targetLimit, initial);
     let rounds = 0;
     while (available.length && rounds++ < shieldLimit) {
       let best = null;
@@ -2439,7 +2518,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       for (const card of defense.outcome.removed) removed.add(card);
       life += defense.outcome.lifeGain.get(player) || 0;
       // A planeswalker kill is never a player elimination.
-      if (target instanceof U.Player && defense.outcome.lethal) eliminated.add(defender);
+      if (target instanceof U.Player && defense.outcome.lethal && (!game.canLoseGame || game.canLoseGame(defender))) {
+        eliminated.add(defender);
+      }
     }
     if (opponents.length && eliminated.size === opponents.length && life > 0) return 1000000;
     const tradeBalance = killedValue * 0.45 - lostValue * 0.7;
@@ -2647,11 +2728,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const potential = allPotential.length > WIDE_BOARD_SHIELDS
       ? allPotential.slice().sort(byBlockingWeight).slice(0, WIDE_BOARD_SHIELDS).sort((a, b) => a.iid - b.iid)
       : allPotential;
-    // A swarm is forecast in full, but block candidates are limited to its
-    // heaviest bodies so the beam stays bounded.
-    const blockCandidates = attackers.length > WIDE_BOARD_BLOCK_TARGETS
-      ? rankedAttackers(attackers).slice(0, WIDE_BOARD_BLOCK_TARGETS) : attackers;
-    const score = assignments => defenseScore(game, player, forecastCombat(game, player, attackers, assignments));
+    const blockCandidates = blockTargets(game, player, attackers, WIDE_BOARD_BLOCK_TARGETS);
+    const initial = { baseDamage: new Map(), partnerGroups: partnerGroups(game) };
+    const score = assignments => defenseScore(game, player, forecastCombat(game, player, attackers, assignments, initial));
     // Ključ plana je determinističan tie-break, ali njegovo građenje iz stotinu
     // dodjela unutar komparatora je samo po sebi bilo skuplje od prognoze.
     const planKey = plan => plan._key !== undefined ? plan._key
@@ -2673,7 +2752,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       beam = next.sort((a, b) => b.score - a.score || planKey(a).localeCompare(planKey(b)))
         .slice(0, config.beamWidth);
     }
-    beam.push(survivalBlocks(game, player, attackers, allPotential));
+    beam.push(survivalBlocks(game, player, attackers, allPotential, initial));
     beam = beam.filter(plan => game.blockDeclarationLegal(attackers, plan.assignments));
     if (!beam.length) beam = [{ assignments: [], score: 0 }];
     return beam.map(plan => ({ kind: 'declareBlockers', assignments: plan.assignments, _combatScore: plan.score }));
@@ -2910,7 +2989,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function persecutorExitValue(game, card, perspective) {
     if (!card?.def.c14Persecutor || card.zone !== 'battlefield' || card.phasedOut || card.cur?.abilitiesDisabled) return 0;
     const remaining = game.bf().filter(c => c !== card && c.def.c14Persecutor && !c.cur?.abilitiesDisabled);
-    const wouldLose = p => p.life <= 0 || p.poison >= 10 || p.deckedOut || Object.values(p.commanderDamage || {}).some(n => n >= 21);
+    const wouldLose = p => p.life <= 0 || p.poison >= 10 || p.deckedOut || commanderPeak(p.commanderDamage, partnerGroups(game)) >= 21;
     const eliminated = game.alivePlayers().filter(p => p !== card.ctrl && wouldLose(p) && !remaining.some(c => c.ctrl !== p));
     if (eliminated.includes(perspective)) return -1000;
     return eliminated.length ? 100 * eliminated.length + (game.alivePlayers().every(p => p === perspective || eliminated.includes(p)) ? 700 : 0) : 0;
@@ -4721,7 +4800,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const rawAmount = q.aiHint && q.aiHint.amount;
         const amount = rawAmount === 'X' ? Number(q.aiHint && q.aiHint.x || 0) : Number(rawAmount || 0);
         if (amount > 0) {
-          const lethal = amount >= target.life;
+          const lethal = amount >= target.life && (!game.canLoseGame || game.canLoseGame(target));
           // Actual elimination dominates generic threat ranking. Among lethal
           // choices, retain a small preference for the more dangerous player
           // and avoid wasting excess damage when both kills are equivalent.
@@ -5242,6 +5321,33 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   MTG.botAvailableManaEstimate = availableManaEstimate;
 
+  // Reuse one immutable decision's threat estimates and trial blocks across
+  // style scoring. A new decision (also in a simulation) owns a new view.
+  function styleCombat(view) {
+    const data = PRIVATE_VIEWS.get(view);
+    if (!data) return null;
+    return data.styleCombat ||= attackPlanContext(data.game, data.player, view);
+  }
+
+  function styleCanFinish(game, player, view, row, ready) {
+    const target = resolvePlayer(game, row.id);
+    if (!ready.length || !target || game.diplomacyAttackBlocked?.(player, target)) return false;
+    let prior = 0, life = 0, poison = 0, damage;
+    for (const card of ready) {
+      if (game.canAttackTarget && !game.canAttackTarget(card, target)) continue;
+      const attack = attackAssignmentAssessment(game, player, card, target, prior++, styleCombat(view));
+      life += attack.expectedLifeLoss;
+      poison += attack.expectedPoison;
+      if (card.commander && attack.expectedDamage) {
+        damage ||= { ...row.commanderDamage };
+        addCommanderHit(damage, card, attack.expectedDamage);
+      }
+    }
+    const lethal = life > 0 && life >= row.life || poison > 0 && (row.poison || 0) + poison >= 10 ||
+      !!damage && commanderPeak(damage, view.partnerGroups) >= 21;
+    return lethal && (!game.canLoseGame || game.canLoseGame(target));
+  }
+
   function jimmyAggroMode(game, player, view, profile) {
     if (!player || MTG.getAIBaseStyle(player.aiStyle) !== 'jimmy') return null;
     const publicView = view || MTG.createBotPlayerView(game, player.idx);
@@ -5252,20 +5358,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const ready = game.creatures(player).filter(card => !card.tapped && (!card.sick || card.kw('haste')) &&
       !card.cur.cantAttack && (!game.canAttackAtAll || game.canAttackAtAll(card)) && Math.max(0, card.power || 0) > 0);
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
-    const canFinish = opponents.some(row => {
-      const target = resolvePlayer(game, row.id);
-      let prior = 0;
-      const legalReady = ready.filter(card => (!game.canAttackTarget || game.canAttackTarget(card, target)) &&
-        (!game.diplomacyAttackBlocked || !game.diplomacyAttackBlocked(player, target)));
-      const damage = legalReady.reduce((sum, card) => {
-        const assessment = attackAssignmentAssessment(game, player, card, target, prior++);
-        return sum + Math.max(0, assessment.expectedDamage || 0);
-      }, 0);
-      return damage >= row.life;
-    });
+    const canFinish = opponents.some(row => styleCanFinish(game, player, publicView, row, ready));
     if (canFinish) return 'ALPHA';
     const evaluation = MTG.evaluateState(publicView, player.idx, styledProfile);
-    const maxCommanderDamage = Math.max(0, ...Object.values(me.commanderDamage || {}).map(Number));
+    const maxCommanderDamage = commanderPeak(me.commanderDamage, publicView.partnerGroups);
     if (me.life <= 12 || maxCommanderDamage >= 17 || evaluation.immediateLossRisk >= 35) return 'RACE';
     const ownTurns = Number(player.turnsStarted || Math.floor((game.turnNo || 0) / Math.max(1, publicView.players.length)));
     if (ownTurns <= 3 && (!commanderOnline || ready.length < 2)) return 'BUILD';
@@ -5280,13 +5376,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const me = getPlayerRow(publicView, player.idx);
     const board = controlledPermanents(publicView, player.idx);
     const engines = board.filter(card => card.roles.includes('engine') || card.roles.includes('card-draw') || card.roles.includes('combo-piece')).length;
-    const readyPower = board.filter(card => card.roles.includes('creature') && !card.tapped && !card.summoningSick)
-      .reduce((sum, card) => sum + Math.max(0, card.power || 0), 0);
+    const ready = board.filter(card => card.roles.includes('creature') && !card.tapped &&
+      (!card.summoningSick || card.keywords.includes('haste')));
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
     const evaluation = MTG.evaluateState(publicView, player.idx, styledProfile);
-    const maxCommanderDamage = Math.max(0, ...Object.values(me.commanderDamage || {}).map(Number));
+    const maxCommanderDamage = commanderPeak(me.commanderDamage, publicView.partnerGroups);
     if (me.life <= 14 || maxCommanderDamage >= 16 || evaluation.immediateLossRisk >= 32) return 'SHIELDS_UP';
-    const canFinish = opponents.some(row => readyPower >= row.life);
+    const canFinish = opponents.some(row => publicLethal(ready, row, publicView.partnerGroups));
     const myBoard = board.reduce((sum, card) => sum + permanentValue(card, styledProfile), 0);
     const biggestOppBoard = Math.max(0, ...opponents.map(row => controlledPermanents(publicView, row.id)
       .reduce((sum, card) => sum + permanentValue(card, MTG.getDeckAIProfile(row.deckId)), 0)));
@@ -5306,21 +5402,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
     const ready = game.creatures(player).filter(card => !card.tapped && (!card.sick || card.kw('haste')) &&
       !card.cur.cantAttack && (!game.canAttackAtAll || game.canAttackAtAll(card)) && Math.max(0, card.power || 0) > 0);
-    const lethalOpponents = opponents.filter(row => {
-      const target = resolvePlayer(game, row.id);
-      let prior = 0;
-      const damage = ready.filter(card => (!game.canAttackTarget || game.canAttackTarget(card, target)) &&
-        (!game.diplomacyAttackBlocked || !game.diplomacyAttackBlocked(player, target)))
-        .reduce((sum, card) => sum + Math.max(0, attackAssignmentAssessment(game, player, card, target, prior++).expectedDamage || 0), 0);
-      return damage >= row.life;
-    });
+    const lethalOpponents = opponents.filter(row => styleCanFinish(game, player, publicView, row, ready));
     // One vulnerable opponent is not automatically "the finish" in a pod.
     // Rachel's public table philosophy leaves room for the game to develop;
     // FINISH means the whole remaining table is closable, or the late engine is
     // clearly ahead and should stop durdling.
     if (opponents.length && lethalOpponents.length === opponents.length) return 'FINISH';
     const evaluation = MTG.evaluateState(publicView, player.idx, styledProfile);
-    const maxCommanderDamage = Math.max(0, ...Object.values(me.commanderDamage || {}).map(Number));
+    const maxCommanderDamage = commanderPeak(me.commanderDamage, publicView.partnerGroups);
     const myBoard = board.reduce((sum, card) => sum + permanentValue(card, styledProfile), 0);
     const biggestOppBoard = Math.max(0, ...opponents.map(row => controlledPermanents(publicView, row.id)
       .reduce((sum, card) => sum + permanentValue(card, MTG.getDeckAIProfile(row.deckId)), 0)));
@@ -5343,17 +5432,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
     const ready = game.creatures(player).filter(card => !card.tapped && (!card.sick || card.kw('haste')) &&
       !card.cur.cantAttack && (!game.canAttackAtAll || game.canAttackAtAll(card)) && Math.max(0, card.power || 0) > 0);
-    const canPickOff = opponents.some(row => {
-      const target = resolvePlayer(game, row.id);
-      let prior = 0;
-      const damage = ready.filter(card => (!game.canAttackTarget || game.canAttackTarget(card, target)) &&
-        (!game.diplomacyAttackBlocked || !game.diplomacyAttackBlocked(player, target)))
-        .reduce((sum, card) => sum + Math.max(0, attackAssignmentAssessment(game, player, card, target, prior++).expectedDamage || 0), 0);
-      return damage >= row.life;
-    });
+    const canPickOff = opponents.some(row => styleCanFinish(game, player, publicView, row, ready));
     if (canPickOff) return 'SHOWTIME';
     const evaluation = MTG.evaluateState(publicView, player.idx, styledProfile);
-    const maxCommanderDamage = Math.max(0, ...Object.values(me.commanderDamage || {}).map(Number));
+    const maxCommanderDamage = commanderPeak(me.commanderDamage, publicView.partnerGroups);
     const myBoard = board.reduce((sum, card) => sum + permanentValue(card, styledProfile), 0);
     const biggestOppBoard = Math.max(0, ...opponents.map(row => controlledPermanents(publicView, row.id)
       .reduce((sum, card) => sum + permanentValue(card, MTG.getDeckAIProfile(row.deckId)), 0)));
@@ -5376,23 +5458,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
     const ready = game.creatures(player).filter(card => !card.tapped && (!card.sick || card.kw('haste')) &&
       !card.cur.cantAttack && (!game.canAttackAtAll || game.canAttackAtAll(card)) && Math.max(0, card.power || 0) > 0);
-    const canAmbush = opponents.some(row => {
-      const target = resolvePlayer(game, row.id);
-      let prior = 0;
-      const damage = ready.filter(card => (!game.canAttackTarget || game.canAttackTarget(card, target)) &&
-        (!game.diplomacyAttackBlocked || !game.diplomacyAttackBlocked(player, target)))
-        .reduce((sum, card) => sum + Math.max(0, attackAssignmentAssessment(game, player, card, target, prior++).expectedDamage || 0), 0);
-      return damage >= row.life;
-    });
+    const canAmbush = opponents.some(row => styleCanFinish(game, player, publicView, row, ready));
     if (canAmbush) return 'AMBUSH';
     const evaluation = MTG.evaluateState(publicView, player.idx, styledProfile);
-    const maxCommanderDamage = Math.max(0, ...Object.values(me.commanderDamage || {}).map(Number));
+    const maxCommanderDamage = commanderPeak(me.commanderDamage, publicView.partnerGroups);
     const myBoard = board.reduce((sum, card) => sum + permanentValue(card, styledProfile), 0);
     const opposingBoards = opponents.map(row => ({
       row,
       value: controlledPermanents(publicView, row.id)
         .reduce((sum, card) => sum + permanentValue(card, MTG.getDeckAIProfile(row.deckId)), 0),
-      threat: playerThreatForGame(game, player, resolvePlayer(game, row.id)),
+      threat: MTG.assessPlayerThreat(publicView, player.idx, row.id).totalScore,
     })).sort((a, b) => b.threat - a.threat || a.row.id - b.row.id);
     const biggestOppBoard = Math.max(0, ...opposingBoards.map(entry => entry.value));
     const threatGap = opposingBoards.length > 1 ? opposingBoards[0].threat - opposingBoards[1].threat : 0;
@@ -5406,20 +5481,26 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   MTG.oliviaSaboteurMode = oliviaSaboteurMode;
 
+  const STYLE_MODES = new Map([
+    ['jimmy', jimmyAggroMode], ['josh', joshValueEngineMode], ['rachel', rachelBalancedMode],
+    ['post', postOpportunistMode], ['olivia', oliviaSaboteurMode],
+  ]);
   function styleSkillMode(game, player, view, profile) {
-    if (player && MTG.getAIBaseStyle(player.aiStyle) === 'jimmy') return jimmyAggroMode(game, player, view, profile);
-    if (player && MTG.getAIBaseStyle(player.aiStyle) === 'josh') return joshValueEngineMode(game, player, view, profile);
-    if (player && MTG.getAIBaseStyle(player.aiStyle) === 'rachel') return rachelBalancedMode(game, player, view, profile);
-    if (player && MTG.getAIBaseStyle(player.aiStyle) === 'post') return postOpportunistMode(game, player, view, profile);
-    if (player && MTG.getAIBaseStyle(player.aiStyle) === 'olivia') return oliviaSaboteurMode(game, player, view, profile);
-    return null;
+    const compute = player && STYLE_MODES.get(MTG.getAIBaseStyle(player.aiStyle));
+    if (!compute) return null;
+    const data = PRIVATE_VIEWS.get(view);
+    if (!data || data.game !== game || data.player !== player) return compute(game, player, view, profile);
+    if (data.mode?.style !== player.aiStyle || data.mode?.profile !== profile) {
+      data.mode = { style: player.aiStyle, profile, value: compute(game, player, view, profile) };
+    }
+    return data.mode.value;
   }
   MTG.getAIStyleMode = styleSkillMode;
 
   function applyJimmyAggroScore(view, action, profile, q, breakdown) {
     const privateData = PRIVATE_VIEWS.get(view);
     const game = privateData.game, player = privateData.player;
-    const mode = jimmyAggroMode(game, player, view, profile);
+    const mode = styleSkillMode(game, player, view, profile);
     const ownBoard = game.bf().filter(card => card.ctrl === player);
     const keyPieceOnline = ownBoard.some(card => card.commander || inferCardSemantics(card.def).roles
       .some(role => ['finisher', 'combo-piece'].includes(role)));
@@ -5471,7 +5552,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!defender) continue;
         const prior = priorByDefender.get(defender.idx) || 0;
         priorByDefender.set(defender.idx, prior + 1);
-        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior);
+        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior, styleCombat(view));
         if (assessment.freeBlock || !assessment.dealsDamage) breakdown.pressurePlan -= 8;
         else {
           damaging++;
@@ -5508,9 +5589,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function applyRachelBalancedScore(view, action, profile, q, breakdown) {
     const privateData = PRIVATE_VIEWS.get(view);
     const game = privateData.game, player = privateData.player;
-    const mode = rachelBalancedMode(game, player, view, profile);
+    const mode = styleSkillMode(game, player, view, profile);
     const opponents = player.opponents(game).filter(opponent => !opponent.lost);
-    const leader = opponents.slice().sort((a, b) => playerThreatForGame(game, player, b) - playerThreatForGame(game, player, a) || a.idx - b.idx)[0] || null;
+    const { threatFor } = styleCombat(view);
+    const leader = opponents.slice().sort((a, b) => threatFor(b) - threatFor(a) || a.idx - b.idx)[0] || null;
     const ownBoard = game.bf().filter(card => card.ctrl === player);
     const keyPieceOnline = ownBoard.some(card => card.commander || inferCardSemantics(card.def).roles
       .some(role => ['engine', 'card-draw', 'finisher', 'combo-piece'].includes(role)));
@@ -5570,7 +5652,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!defender) continue;
         const prior = priorByDefender.get(defender.idx) || 0;
         priorByDefender.set(defender.idx, prior + 1);
-        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior);
+        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior, styleCombat(view));
         if (assessment.freeBlock || !assessment.dealsDamage) breakdown.tableBalance -= 6;
         else {
           breakdown.tableBalance += mode === 'FINISH' ? 5 : mode === 'COMEBACK' ? 1 : 2.2;
@@ -5616,9 +5698,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function applyPostOpportunistScore(view, action, profile, q, breakdown) {
     const privateData = PRIVATE_VIEWS.get(view);
     const game = privateData.game, player = privateData.player;
-    const mode = postOpportunistMode(game, player, view, profile);
+    const mode = styleSkillMode(game, player, view, profile);
     const opponents = player.opponents(game).filter(opponent => !opponent.lost);
-    const leader = opponents.slice().sort((a, b) => playerThreatForGame(game, player, b) - playerThreatForGame(game, player, a) || a.idx - b.idx)[0] || null;
+    const { threatFor } = styleCombat(view);
+    const leader = opponents.slice().sort((a, b) => threatFor(b) - threatFor(a) || a.idx - b.idx)[0] || null;
     const ownBoard = game.bf().filter(card => card.ctrl === player);
     const top = game.stack[game.stack.length - 1];
     const topIsDangerous = !!(top && top.ctrl !== player && ((top.targets || []).flat()
@@ -5679,7 +5762,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!defender) continue;
         const prior = priorByDefender.get(defender.idx) || 0;
         priorByDefender.set(defender.idx, prior + 1);
-        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior);
+        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior, styleCombat(view));
         if (assessment.freeBlock || !assessment.dealsDamage) breakdown.showstopper -= 7;
         else {
           if (mode === 'LAY_LOW') breakdown.showstopper -= 2.5;
@@ -5714,10 +5797,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function applyOliviaSaboteurScore(view, action, profile, q, breakdown) {
     const privateData = PRIVATE_VIEWS.get(view);
     const game = privateData.game, player = privateData.player;
-    const mode = oliviaSaboteurMode(game, player, view, profile);
+    const mode = styleSkillMode(game, player, view, profile);
     const opponents = player.opponents(game).filter(opponent => !opponent.lost);
-    const threatOrder = opponents.slice().sort((a, b) =>
-      playerThreatForGame(game, player, b) - playerThreatForGame(game, player, a) || a.idx - b.idx);
+    const { threatFor } = styleCombat(view);
+    const threatOrder = opponents.slice().sort((a, b) => threatFor(b) - threatFor(a) || a.idx - b.idx);
     const leader = threatOrder[0] || null;
     const ownBoard = game.bf().filter(card => card.ctrl === player);
     const top = game.stack[game.stack.length - 1];
@@ -5782,7 +5865,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         distinctDefenders.add(defender.idx);
         const prior = priorByDefender.get(defender.idx) || 0;
         priorByDefender.set(defender.idx, prior + 1);
-        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior);
+        const assessment = attackAssignmentAssessment(game, player, item.card, item.target, prior, styleCombat(view));
         if (assessment.freeBlock || !assessment.dealsDamage) breakdown.instigation -= 8;
         else {
           breakdown.instigation += mode === 'INFILTRATE' ? 1.5 : mode === 'AMBUSH' ? 5.5 : 3;
@@ -5937,7 +6020,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return;
     }
     if (!skill || MTG.getAIBaseStyle(player.aiStyle) !== 'josh') return;
-    const mode = joshValueEngineMode(game, player, view, profile);
+    const mode = styleSkillMode(game, player, view, profile);
     breakdown.valueEngine = 0;
     if (action.kind === 'cast') {
       const card = action.card;
@@ -6273,13 +6356,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!game.paced) return null;
     if (game.turnPlayer !== player || game.phase !== 'main1') return null;
     if (game.stack.length) return null;
+    if (game.untilEffects.some(effect => effect.kind === 'preventAllCombat')) return null;
     if (player.turnState && player.turnState.reachedDeclareAttackers) return null;
     const eligible = game.creatures(player).filter(card => !card.tapped && (!card.sick || card.kw('haste')) &&
       !card.cur.cantAttack && game.canAttackAtAll(card));
     if (!eligible.length) return null;
+    const legal = new Map(eligible.map(card => [card, game.legalDeclarationAttackTargets(card)]));
     for (const opponent of player.opponents(game)) {
-      const attackers = eligible.filter(card => game.canAttackTarget(card, opponent));
-      if (!attackers.length) continue;
+      if (game.diplomacyAttackBlocked?.(player, opponent) || game.canLoseGame && !game.canLoseGame(opponent)) continue;
+      // A declaration requiring an attack tax or a companion is not a
+      // guaranteed finish. Leave mana and sequencing choices to the planner.
+      const attackers = eligible.filter(card => legal.get(card).includes(opponent) && game.attackTargetIsFree(card, opponent));
+      if (!attackers.length || !game.attackGroupLegal(attackers)) continue;
       const blockers = game.creatures(opponent).filter(card => !card.tapped && !card.cur.cantBlock);
       const defense = survivalBlocks(game, opponent, attackers, blockers);
       if (defense.outcome.lethal) return opponent;
@@ -7337,8 +7425,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       } else if(hintKind==='combatAsUnblocked'){
         const {card,blockers=[],amount=0,defender}=q.aiHint;
         const defendingPlayer=defender instanceof MTG.Player;
-        const lethal=defendingPlayer ? card?.kw('infect') ? (defender.poison||0)+amount>=10
-          : defender.life<=amount || card?.commander&&(defender.commanderDamage?.[card.iid]||0)+amount>=21
+        const projected=defendingPlayer&&card&&projectedPlayerDamage(card,amount);
+        const lethal=defendingPlayer ? projected && (!game.canLoseGame || game.canLoseGame(defender)) &&
+          (projected.life>=defender.life || (defender.poison||0)+projected.poison>=10 || commanderHitLethal(game,defender,card,amount))
           : defender?.is?.('Battle') ? (defender.counters.defense||0)<=amount
           : defender?.is?.('Planeswalker')&&(defender.counters.loyalty||0)<=amount;
         let remaining=amount,removal=0;

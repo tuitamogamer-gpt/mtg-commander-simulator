@@ -470,7 +470,8 @@ function renderEntry() {
     button.disabled = state.loading;
     button.innerHTML = state.loading ? '<i></i><span>Profile</span>' : state.user
       ? `<i>${esc(state.user.displayName.slice(0, 1).toUpperCase())}</i><span>${esc(state.user.displayName)}</span>`
-      : '<i>♙</i><span>Sign in</span>';
+      : '<svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span>Sign in</span>';
+    button.setAttribute('aria-label', state.user ? 'Profile of ' + state.user.displayName : 'Sign in');
     button.onclick = () => modalShell(state.user ? 'profile' : 'login');
   }
   document.querySelector('.mainmenu-account-return:not(.mainmenu-device-return)')?.remove();

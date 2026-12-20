@@ -1,0 +1,89 @@
+/* Optional Solo analysis uses the same dialog and focus handling as settings. */
+#game .arenaheader .hudaction.solo-coach:not(:disabled) {
+  color: var(--ds-accent-bright) !important;
+  border-color: rgba(var(--ds-accent-rgb), .42) !important;
+}
+#game .solo-coach:disabled { opacity: .6; cursor: default; }
+#game .coach-opening, #game .coach-play {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  color: var(--ds-copy);
+  text-align: left;
+  font: 600 13px/1.4 var(--ds-font-body);
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-r-md);
+  background: var(--ds-panel);
+}
+#game .coach-opening {
+  margin: 0 0 12px;
+  background: linear-gradient(115deg, rgba(var(--ds-accent-rgb), .09), transparent);
+}
+#game :is(.coach-opening, .coach-play):hover { border-color: var(--ds-accent); }
+#game .coach-opening b { display: flex; align-items: center; gap: 8px; color: var(--ds-text); }
+#game .coach-opening .gameicon { width: 18px; height: 18px; color: var(--ds-accent-bright); }
+#game :is(.coach-opening, .coach-play) strong {
+  flex: none;
+  color: var(--ds-accent-bright);
+  margin-left: auto;
+}
+#game .coach-overlay { justify-content: center; align-items: center; padding: 12px; }
+#game .quickmenu.coach-panel {
+  width: min(536px, 100%);
+  max-height: calc(100 * var(--dvhu) - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  border-radius: var(--ds-r-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font: 500 14px/1.55 var(--ds-font-body);
+  color: var(--ds-copy);
+  background: var(--ds-dialog);
+}
+#game .coach-panel .quickmenuhead {
+  flex: none;
+  padding: 16px 22px;
+  background: linear-gradient(115deg, rgba(var(--ds-accent-rgb), .08), transparent);
+}
+#game .coach-panel .quickmenuhead span { font-size: 11px; }
+#game .coach-panel .quickmenuhead h2 { font: 700 26px/1.12 var(--ds-font-display); }
+#game .coach-body { overflow: auto; overscroll-behavior: contain; padding: 0 22px; min-height: 0; }
+#game .coach-section { padding-block: 17px; }
+#game .coach-section + .coach-section { border-top: 1px solid var(--ds-line-soft); }
+#game .coach-section h3 { margin: 0; font: 700 17px/1.2 var(--ds-font-display); color: var(--ds-text); }
+#game .coach-section p { margin: 6px 0 0; }
+#game .coach-odds { display: flex; gap: 14px; margin-top: 16px; }
+#game .coach-odds > div { flex: 1 1 0; }
+#game .coach-odds b { display: block; font: 600 21px/1.2 var(--ds-font-mono); color: var(--ds-text); }
+#game .coach-odds span, #game .coach-panel small { font: 500 12px/1.45 var(--ds-font-body); color: var(--ds-muted); }
+#game .coach-bar { height: 4px; background: var(--ds-line); margin-top: 8px; border-radius: 2px; overflow: hidden; }
+#game .coach-bar::before { content: ''; display: block; height: 100%; width: var(--chance); background: var(--ds-accent); }
+#game .coach-play { margin-top: 12px; }
+#game .coach-thumb { width: 40px; height: 56px; object-fit: cover; flex: none; border-radius: 4px; }
+#game .coach-copy { display: grid; gap: 3px; overflow-wrap: anywhere; }
+#game .coach-copy b { font-size: 14px; color: var(--ds-text); }
+#game .coach-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 14px 22px;
+  flex: none;
+  border-top: 1px solid var(--ds-line-soft);
+}
+#game .coach-footer button { flex: none; min-height: 44px; }
+@media (max-width: 560px) {
+  #game .coach-play { gap: 8px; padding: 9px; }
+  #game .coach-opening { gap: 3px 8px; flex-wrap: wrap; padding: 9px 12px; }
+  #game .coach-opening span { flex-basis: 100%; order: 3; font-size: 12px; }
+  #game .coach-body { padding: 0 14px; }
+  #game .coach-panel .quickmenuhead, #game .coach-footer { padding: 12px 14px; }
+  #game .coach-odds { gap: 6px; }
+  #game .coach-odds span { font-size: 11px; }
+}
+@media (max-height: 490px) {
+  #game .coach-panel .quickmenuhead, #game .coach-footer { padding-block: 5px; }
+  #game .coach-panel .quickmenuhead h2 { font-size: 18px; }
+}

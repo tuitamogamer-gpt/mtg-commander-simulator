@@ -2,7 +2,7 @@
 // (/api/ws). `npm run build` writes the address from COMMANDER_LIVE_ORIGIN.
 'use strict';
 var MTG = globalThis.MTG || (globalThis.MTG = {});
-MTG.LIVE_ORIGIN = "https://srv2181042.hstgr.cloud";
+MTG.LIVE_ORIGIN = "";
 // '' or an origin such as https://live.example.com; anything else is ignored.
 // A page served from this machine (development, tests) keeps its rooms on this
 // machine: it uses the setting only when the setting is local too.

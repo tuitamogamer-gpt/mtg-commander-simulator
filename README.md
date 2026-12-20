@@ -1,10 +1,14 @@
-# Commander Simulator
+# MTG Pod · Commander Simulator
 
 **Play Magic: The Gathering Commander in your browser, with local AI opponents or friends at a private table.**
 
 Choose a ready-to-play precon or import your own supported deck. Build a pod, pick opponent personalities, and play through casting, priority, the stack, combat, and triggered abilities at your own pace. Solo AI runs on your device and needs no model API key or AI subscription.
 
 **[Play now](https://mtgpod.xyz/)** · [Import a deck](docs/deck-import.md) · [Card catalog](docs/card-catalog.md) · [Report a bug](https://github.com/tuitamogamer-gpt/mtg-commander-simulator/issues)
+
+**Daily pod** gives everyone the same four decks, AI styles and opening deal for a UTC date. Select a recent day, copy a challenge link or try to win in fewer turns. Results stay on this browser. Starting a challenge uses the normal solo save slot.
+
+Use **Cards** in deck search to find a list containing a particular card. In **Decklist**, inspect cards, export the list or try a sample hand. During a solo game, **Solo Coach** explains your opening hand and the moves available at your current decision. Its draw estimates use public deck counts and your hand.
 
 ![Commander Simulator Command Table showing the battlefield, player seats, hand, and action controls](assets/menu/command-table-preview.jpg)
 
@@ -616,9 +620,9 @@ Accounts are optional in all modes; the Solo arrow highlights private checkpoint
 
 ## Vercel and multiplayer
 
-The existing production project serves the static client and the APIs from the same origin. `vercel.json` defines security/cache headers and a 300-second duration for `api/ws.js`; the client reconnects its socket when necessary. Keep the original host tab open. A temporary connection drop preserves pending actions and decisions; the host can resume after everyone reconnects. A lost confirmation does not apply the same action twice.
+The Vercel build runs `npm run build:web` and publishes `dist/web` alongside the same-origin functions `api/account.js` and `api/ws.js`. The full import catalog loads on demand. Original client URLs remain available for existing tabs. `vercel.json` defines security/cache headers and a 300-second duration for `api/ws.js`; the client reconnects its socket when necessary. Keep the original host tab open. A temporary connection drop preserves pending actions and decisions; the host can resume after everyone reconnects. A lost confirmation does not apply the same action twice.
 
-Live room storage needs server-only `REDIS_URL`, `KV_URL`, or `UPSTASH_REDIS_URL`. Accounts use the REST pair `KV_REST_API_URL` / `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. A Redis TCP URL and Redis REST credentials serve different integrations. Configure both for a deployment that offers Live and accounts.
+Production uses PostgreSQL for both services through `DATABASE_URL`. For the Redis alternative, Live room storage needs server-only `REDIS_URL`, `KV_URL`, or `UPSTASH_REDIS_URL`. Accounts use the REST pair `KV_REST_API_URL` / `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. A Redis TCP URL and Redis REST credentials serve different integrations. Configure both for a deployment that offers Live and accounts.
 
 See [Deployment](docs/deployment.md) for exact commands, environment variables, custom domains, room expiry, local integration testing, and production checks. Never commit `.env` files, Redis credentials, cookies, or private room invitations.
 

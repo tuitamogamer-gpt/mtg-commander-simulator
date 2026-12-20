@@ -10,25 +10,24 @@
 <link rel="canonical" href="https://www.mtgpod.xyz/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Commander Simulator">
-<meta property="og:title" content="Commander Simulator | Your table is ready">
+<meta property="og:title" content="MTG Pod | Play Commander online">
 <meta property="og:description" content="Choose a tested deck and play Commander with local AI or in a private room for up to four human players.">
 <meta property="og:url" content="https://www.mtgpod.xyz/">
-<meta property="og:image" content="https://www.mtgpod.xyz/assets/backgrounds/commander-war-room.jpg">
-<meta property="og:image:width" content="1672">
-<meta property="og:image:height" content="941">
-<meta property="og:image:alt" content="A Commander table in a dark war room">
+<meta property="og:image" content="https://www.mtgpod.xyz/assets/menu/eclipse.webp">
+<meta property="og:image:width" content="3061">
+<meta property="og:image:height" content="1312">
+<meta property="og:image:alt" content="A commander casting a spell under a golden eclipse">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Commander Simulator | Your table is ready">
+<meta name="twitter:title" content="MTG Pod | Play Commander online">
 <meta name="twitter:description" content="Commander with tested decks, local AI, visible rules decisions, and private 2–4 player Live rooms.">
-<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/backgrounds/commander-war-room.jpg">
-<title>Commander Simulator | Your table is ready</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='32' fill='%2307090c'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23e07a4a'/%3E%3Cpath d='M32 16 48 32 32 48 16 32Z' fill='none' stroke='%23e07a4a'/%3E%3Cpath d='M32 24 40 32 32 40 24 32Z' fill='%23f0bd76'/%3E%3C/svg%3E">
-<link rel="preload" as="image" href="./assets/menu/galadriel-elven-queen.webp" type="image/webp" fetchpriority="high">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/menu/eclipse.webp">
+<title>MTG Pod | Play Commander online</title>
+<link rel="icon" href="./assets/menu/pod-mark.svg" type="image/svg+xml">
+<link rel="preload" as="image" href="./assets/menu/eclipse.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-normal.woff2">
+<link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-italic.woff2">
 <link rel="stylesheet" href="./src/public-menu.css">
 <link rel="stylesheet" href="./src/command-landing.css">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./src/styles.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./src/client-v3.css" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="./src/design-system.css">
@@ -53,8 +52,14 @@
 <link rel="stylesheet" href="./src/effect-anchors.css">
 <link rel="stylesheet" href="./src/phone-experience.css">
 <link rel="stylesheet" href="./src/motion.css">
+<link rel="stylesheet" href="./src/deck-collection.css">
+<link rel="stylesheet" href="./src/practice.css">
+<link rel="stylesheet" href="./src/daily-pod.css">
+<link rel="stylesheet" href="./src/eclipse.css">
+<link rel="stylesheet" href="./src/pod-setup.css">
+<link rel="stylesheet" href="./src/pod-arena.css">
 <noscript>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
   <link rel="stylesheet" href="./src/styles.css">
   <link rel="stylesheet" href="./src/client-v3.css">
   <link rel="stylesheet" href="./src/design-system.css">
@@ -68,43 +73,28 @@
   <main id="landing-top" class="mainmenu mainmenu-boot" aria-label="Commander Simulator" tabindex="-1">
     <a class="mainmenu-skip" href="#primary-actions">Skip to play options</a>
     <header class="mainmenu-nav">
-      <a class="mainmenu-brand" href="#landing-top" aria-label="Commander Simulator home">
-        <span class="menumark" aria-hidden="true"></span>
-        <span><b>COMMANDER</b><small>SIMULATOR</small></span>
+      <a class="mainmenu-brand" href="#landing-top" aria-label="MTG Pod home">
+        <img src="./assets/menu/pod-mark.svg" alt="" width="44" height="44"><b>MTG<span>Pod</span></b>
       </a>
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
-        <a href="#primary-actions">Play</a>
-        <a href="#featured-decks">Browse decks</a>
-        <a href="#how-it-works">How to play</a>
+        <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
+        <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
+        <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
       </nav>
       <div class="mainmenu-navtools">
-        <button type="button" class="mainmenu-guide" data-menu-action="tour" aria-label="Open first-game guide"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-info"></use></svg><span>Guide</span></button>
+        <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import" aria-label="My Library"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker">YOUR COMMANDER TABLE</span>
+        <span class="mainmenu-kicker">Commander Simulator</span>
         <h1 id="mainmenu-title">Your deck.<br><em>Your legend.</em></h1>
-        <p>Choose a ready-to-play deck, bring your own, or invite your friends.</p>
+        <p>Play Commander with friends or face up to three AI opponents. Choose from <span data-catalog-decks>180</span> decks or bring your own.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
-          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Commander Live Beta · 2–4 players</small></span><i class="mainmenu-action-arrow" aria-hidden="true">→</i></button>
-          <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>You + 1 to 3 AI opponents</small></span></button>
-          <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
+          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
+          <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
-        <ul class="mainmenu-trust" aria-label="What you need to play">
-          <li><span aria-hidden="true">✓</span>Account optional</li>
-          <li><span aria-hidden="true">✓</span>Runs in your browser</li>
-          <li><span aria-hidden="true">✓</span>Free to play</li>
-        </ul>
-      </div>
-      <div class="mainmenu-visual" role="group" aria-label="Featured Commander decks">
-        <div class="mainmenu-visual-head"><span>FIND YOUR NEXT COMMANDER</span><div class="mainmenu-mana" role="img" aria-label="White, blue, black, red, green, and colorless mana"><img src="./assets/mana/W.svg" alt=""><img src="./assets/mana/U.svg" alt=""><img src="./assets/mana/B.svg" alt=""><img src="./assets/mana/R.svg" alt=""><img src="./assets/mana/G.svg" alt=""><img src="./assets/mana/C.svg" alt=""></div></div>
-        <div class="mainmenu-cardfan">
-          <figure class="mainmenu-card card-1"><img src="./assets/menu/invisible-woman.webp" width="300" height="418" decoding="async" alt="The Fantastic Four led by Invisible Woman"></figure>
-          <figure class="mainmenu-card card-2"><img src="./assets/menu/galadriel-elven-queen.webp" width="300" height="418" decoding="async" alt="Elven Council led by Galadriel, Elven-Queen"></figure>
-          <figure class="mainmenu-card card-3"><img src="./assets/menu/zimone-infinite-analyst.webp" width="300" height="418" decoding="async" alt="Quandrix Unlimited led by Zimone, Infinite Analyst"></figure>
-        </div>
-        <div class="mainmenu-visual-foot"><div><b><span data-catalog-decks>180</span> ready-to-play decks</b><small>Decklists, guides &amp; strategies</small></div><button type="button" data-menu-action="solo" aria-label="Explore all 180 Commander decks">Browse decks <span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button></div>
+        <div class="mainmenu-trust"><span>Free to play</span><span>No account required</span></div>
       </div>
     </section>
   </main>

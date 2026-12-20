@@ -1,0 +1,54 @@
+body:has(dialog.pod-challenge[open]) { overflow: hidden; }
+dialog.pod-challenge {
+  --accent: var(--ds-accent-bright);
+  max-width: min(540px, 100vw - 24px); width: 100%; max-height: calc(100dvh - 32px);
+  background: #101318; color: #faf7f1; border: 1px solid #ffffff30; padding: 0; margin: auto;
+  border-radius: 22px; text-align: left; font: 500 15px/1.4 var(--ds-font-body);
+  box-shadow: 0 30px 120px #000b; overflow-y: auto; overscroll-behavior: contain;
+}
+dialog.pod-challenge::backdrop { background: #04070bcf; backdrop-filter: blur(6px); }
+.pod-challenge button {
+  color: inherit; background: #1a1e25; border: 1px solid #ffffff26; border-radius: 10px;
+  min-height: 44px; padding: 0 12px; font: 700 14px/1.25 var(--ds-font-body); letter-spacing: normal;
+  text-transform: none; cursor: pointer;
+}
+.pod-challenge button:hover { border-color: var(--accent); filter: brightness(1.1); }
+.pod-challenge button:focus-visible { outline: 2px solid white; outline-offset: 2px; }
+.pod-challenge .pod-dismiss {
+  position: absolute; right: 12px; top: 12px; width: 44px;
+  background: #08090bc9; font-size: 26px; border-radius: 50%;
+}
+.pod-challenge .pod-banner {
+  padding: 72px 24px 14px;
+  background: linear-gradient(0deg,#101318 0%,#101318b8 48%,#0001), var(--pod-art) center 30%/cover;
+}
+.pod-banner h2 { font: 750 clamp(26px,5vw,38px)/1.08 var(--ds-font-display); letter-spacing: -.04em; margin: 0 0 6px; }
+.pod-banner p { margin: 0; color: #ece2d6; font-size: 15px; }
+.pod-challenge :is(.pod-matchup, ul, footer, .pod-note, nav) { margin: 0 24px; }
+.pod-challenge .pod-matchup { display:flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.pod-matchup span,.pod-challenge li > span { color: var(--ds-accent-bright); font-size: 12px; font-weight: 700; }
+.pod-challenge ul { list-style: none; padding: 8px 0 16px; }
+.pod-challenge li { display: flex; gap: 12px; align-items: center; padding: 9px 0; border-bottom: 1px solid #ffffff17; }
+.pod-challenge li div { min-width: 0; flex: 1; }
+.pod-challenge li img { border-radius: 7px; width: 62px; height: 46px; object-fit: cover; }
+.pod-challenge li small { display: block; color: #c1c6cf; font-size: 12px; }
+.pod-challenge nav { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 6px; }
+.pod-days button { padding: 6px 0; min-height: 56px; background: transparent; }
+.pod-days button small { display: block; font-size: 11px; opacity: .8; margin-bottom: 4px; }
+.pod-days button[aria-pressed="true"] { border-color: var(--accent); background: #e9b36818; color: var(--ds-accent-bright); }
+.pod-days button[data-result="Won"] b { color: #7deac0; }
+.pod-days button[data-result="Played"] b { border-bottom: 2px solid var(--ds-accent-bright); }
+.pod-challenge .pod-note { color: #c7cbd4; margin-block: 14px 17px; font-size: 13px; line-height: 1.55; }
+.pod-challenge footer { display: flex; gap: 12px; padding-bottom: 22px; }
+.pod-challenge footer button { min-height: 50px; padding-inline: 20px; }
+.pod-challenge .pod-start { display: flex; flex: 1; align-items: center; gap: 12px; justify-content: center; color: #1b120c; background: var(--accent); }
+.pod-challenge .pod-start:disabled { opacity: .55; cursor: wait; }
+@media(max-width: 600px) {
+  .pod-challenge :is(.pod-matchup, ul, footer, .pod-note, nav) { margin-inline: 15px; }
+  .pod-challenge .pod-banner { padding: 60px 15px 12px; }
+  .pod-challenge li { font-size: 13px; gap: 9px; }
+  .pod-challenge li img { width: 46px; height: 44px; }
+  .pod-challenge li > span,.pod-matchup span { font-size: 11px; }
+  .pod-challenge nav { gap: 3px; }
+  .pod-challenge footer button { padding: 0 12px; }
+}

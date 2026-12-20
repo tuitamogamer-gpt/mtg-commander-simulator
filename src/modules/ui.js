@@ -1386,7 +1386,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (this.quickMenuOpen === 'report' && this.problemReportDraft && overlay._problemReportDraft !== this.problemReportDraft) return;
         const dialog = overlay.matches('.logpanel') ? overlay : overlay.querySelector('.modal, .sheet, .quickmenu, .reveal');
         if (dialog) U.enhanceDialog(overlay, dialog, {
-          initialFocus: overlay.matches('.revealwrap') ? dialog.querySelector('.pbtn.primary') : undefined,
+          initialFocus: overlay.matches('.revealwrap') || dialog.dataset.decisionType === 'mulligan'
+            ? dialog.querySelector('.pbtn.primary') : undefined,
         });
       });
       U.syncDialogOwnership?.(liveRoot);
@@ -3006,6 +3007,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       search.setAttribute('aria-label', 'Find a card or command');
       search.onclick = () => this.openCommandPalette();
       buttons.appendChild(search);
+      U.SoloCoach?.addControl(this, buttons);
       const hold = el('button', 'tbtn hudaction' + (this.holdNext ? ' armed' : ''), `${U.icon('hold')}<span>HOLD</span>`);
       hold.type = 'button';
       hold.title = this.holdNext
@@ -3054,6 +3056,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     renderQuickMenu(g) {
       if (!this.quickMenuOpen) return null;
+      if (this.quickMenuOpen === 'coach') return U.SoloCoach.panel(this);
       if (this.quickMenuOpen === 'report') return this.renderProblemReport(g);
       if (this.quickMenuOpen === 'backgrounds') return this.renderArenaBackgrounds();
       if (this.quickMenuOpen === 'playmats') return this.renderPlaymats();
@@ -5298,6 +5301,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
       if (q.type === 'mulligan') {
         m.appendChild(el('div', 'mtitle', `Opening hand (${q.free ? 'free mulligan' : 'mulligan #' + (q.mulls + 1)})`));
+        U.SoloCoach?.addOpening(this, m);
         m.appendChild(this.cardGrid(g, q.player.hand, null));
         const row = el('div', 'btnrow decision-footer');
         row.appendChild(btn('Keep ✓', () => this.resolvePending(false), 'primary'));

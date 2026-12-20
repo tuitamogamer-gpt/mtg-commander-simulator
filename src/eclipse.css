@@ -1,0 +1,223 @@
+@font-face {font-family:Spectral;src:url('../assets/fonts/spectral-latin-600-normal.woff2') format('woff2');font-weight:600;font-display:swap}
+@font-face {font-family:Spectral;src:url('../assets/fonts/spectral-latin-600-italic.woff2') format('woff2');font-weight:600;font-style:italic;font-display:swap}
+@font-face {font-family:Manrope;src:url('../assets/fonts/manrope-latin-wght-normal.woff2') format('woff2');font-weight:200 800;font-display:swap}
+@font-face {font-family:'Bricolage Grotesque';src:url('../assets/fonts/bricolage-grotesque-latin-standard-normal.woff2') format('woff2');font-weight:200 800;font-stretch:75% 100%;font-display:swap}
+@font-face {font-family:'JetBrains Mono';src:url('../assets/fonts/jetbrains-mono-latin-wght-normal.woff2') format('woff2');font-weight:100 800;font-display:swap}
+
+/* The painting spans the available width. The content, navigation and daily
+   table share an inset and keep their line lengths on ultrawide screens. */
+#setup[data-app-view="home"] .mainmenu {
+  --menu-width: min(calc(100% - 12 * var(--vwu)), 1280px);
+  --section-gap: 80px;
+  --serif: Spectral, Georgia, serif;
+  --rule: rgba(var(--ds-accent-rgb), .3);
+  background: var(--ds-table);
+  color: #fbf4e7;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-nav {
+  min-height: calc(76px + env(safe-area-inset-top)); grid-template-columns: 1fr auto 1fr; gap: 18px;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-nav::before { opacity: 1; border-color: var(--rule); background: rgba(8,15,19,.94); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-brand { gap: 9px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-brand b { font: 600 28px/1 var(--serif); letter-spacing: -.06em; }
+#setup[data-app-view="home"] .mainmenu-brand b span { color: var(--ds-accent-bright); margin-left: .11em; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { gap: clamp(18px,3 * var(--vwu),44px); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navlinks a { font: 650 14px/1.4 var(--ds-font-body); min-height: 48px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navlinks .is-current { color: var(--ds-accent-bright); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navlinks .is-current::after { transform: scaleX(1); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navtools { gap: 20px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navtools button {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 8px;
+  background: transparent; border: 0; border-radius: 7px; padding: 0 4px; color: var(--ds-text);
+  min-height: 42px; font: 650 14px/1 var(--ds-font-body); text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-navtools .mainmenu-account {
+  border: 1px solid var(--rule); padding: 0 16px; max-width: 145px;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-navtools button :is(b,span) {
+  font: inherit; color: inherit; letter-spacing: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+#setup[data-app-view="home"] .mainmenu-navtools .gameicon { color: var(--ds-accent-bright); width: 19px; height: 19px; flex-shrink: 0; }
+#setup[data-app-view="home"] .mainmenu-navtools button small { display: none; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-navtools button:hover { color: var(--ds-accent-bright); border-color: currentColor; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero {
+  width: 100%; margin: 0; isolation: isolate; display: flex; align-items: center; gap: 0;
+  min-height: clamp(525px, 43 * var(--vwu), 680px); padding: 54px calc((100% - var(--menu-width)) / 2) 72px;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero::before {
+  content: ''; display: block; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  opacity: 1; transform: none;
+  background: linear-gradient(0deg,var(--ds-table),transparent 25%),
+    linear-gradient(90deg,#07101594,transparent 67%),
+    url('../assets/menu/eclipse.webp') center 28% / cover no-repeat;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-hero-copy { width: min(49%,600px); opacity: 1; translate: none; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-kicker {
+  display: flex; align-items: center; gap: 14px; text-transform: uppercase;
+  color: var(--ds-accent-bright); font: 700 12px/1.5 var(--ds-font-body); letter-spacing: .22em;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-kicker::after {
+  content: ''; display: inline-block; height: 1px; width: 72px; background: linear-gradient(90deg,var(--ds-accent),transparent);
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 {
+  color: #fff9ef; font: 600 clamp(66px, 7 * var(--vwu), 106px)/.94 var(--serif);
+  margin: 26px 0 22px; letter-spacing: -.063em; text-transform: none;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 em {
+  font-style: italic; letter-spacing: -.07em; color: var(--ds-accent-bright); padding: 0;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero-copy > p {
+  color: #d8dfe0; max-width: 45ch; margin: 0; text-wrap: pretty; font: 500 clamp(15px,1.21 * var(--vwu),18px)/1.62 var(--ds-font-body);
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions {
+  grid-template-columns: 1.2fr 1fr; display: grid; width: min(100%, 436px); margin: 32px 0 0; gap: 14px;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] {
+  min-width: 0; margin:0; display: flex; align-items: center; justify-content: center; text-align: center;
+  gap: 10px; padding: 0 10px; min-height: 58px; grid-column: auto; color: #ffedd3;
+  border: 1px solid #d5b28099; background: #0b171ec9; border-radius: 8px;
+  box-shadow: inset 0 1px #fff1; transition: background .2s, border-color .2s, transform .2s;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > .mainmenu-primary {
+  color: #231608; border-color: #ffe1a8;
+  background: linear-gradient(110deg,#ffe1a2,#efb56a); box-shadow: inset 0 0 0 3px #f9d48e, inset 0 0 0 4px #a26b3277,0 6px 22px #10090736;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] b { font: 800 16px/1.25 var(--ds-font-body); color: inherit; letter-spacing: -.015em; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] small { display:none; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] > span { flex: 0 1 auto; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] .gameicon { display: block; width:22px; height:22px; color: inherit; flex-shrink: 0; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action]:hover { filter: brightness(1.1); transform: translateY(-2px); border-color: #fff3da; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action]:active { transform: scale(.98); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-trust {
+  display: flex; align-items: center; gap: 12px; margin: 20px 0 0; font: 500 12px/1.4 var(--ds-font-body); color: #bbc9cd;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-trust > span::before { content:'·'; margin-right: 12px; color: var(--ds-accent-bright); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-trust .mainmenu-livecheck { display: flex; align-items: center; gap: 9px; padding: 0; align-self: center; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-livecheck b { color: #bdd9cc; font: 650 12px/1.4 var(--ds-font-body); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-livecheck i { width:7px; height:7px; margin:0 0 0 3px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-livecheck small { display:none; }
+
+/* The daily feature uses the real four commanders for the current deal. */
+#setup .mainmenu .pod-today {
+  width: var(--menu-width); display:flex; align-items:center; gap:24px; padding:0 28px 0 0; margin: -16px auto 0;
+  border:1px solid var(--rule); background: linear-gradient(100deg, #1d3238, #101d22 53%, #122127);
+  border-radius: 12px; overflow:hidden; position:relative; text-align:left; text-transform:none;
+  color: #fbf4e7; cursor:pointer; font:600 15px/1.4 var(--ds-font-body); letter-spacing:0; transition:border-color .2s;
+}
+#setup .mainmenu .pod-today:hover { border-color: var(--ds-accent); }
+#setup .pod-today > img { width: 19%; height: 0; min-height:124px; align-self:center; object-fit: cover; object-position:center 30%; mask-image:linear-gradient(90deg,#000 54%,transparent); margin-right:-5%; }
+#setup .pod-today .pod-name { z-index:1; flex: 1; min-width:0; padding:16px 0; }
+#setup .pod-name small { color: var(--ds-accent-bright); font: 600 11px/1.4 var(--ds-font-mono); letter-spacing:.14em; text-transform:uppercase; display:block; margin-bottom:6px; }
+#setup .pod-name b { display:block; font: 600 clamp(22px,2.1 * var(--vwu),32px)/1.12 var(--serif); letter-spacing:-.035em; text-wrap:balance; }
+#setup .pod-rivals, #setup .pod-rivals > span:first-child { display:flex; align-items:center; }
+#setup .pod-rivals { gap:18px; padding-right:2%; }
+#setup .pod-rivals img { width:50px; height:50px; object-fit:cover; border-radius:50%; border:2px solid #1c2e34; margin-left:-12px; }
+#setup .pod-rivals small { display:block; color:var(--ds-copy); font-size:12px; margin-top:3px; }
+#setup .pod-today strong { display:flex; align-items:center; color: var(--ds-accent-bright); gap:12px; font-size:14px; padding:12px 18px; border:1px solid var(--rule); border-radius:7px; }
+#setup .pod-today:hover strong { color:#ffeacf; background:#ffffff08; }
+#setup .pod-today svg { flex-shrink:0; transition:transform .23s; }
+#setup .pod-today:hover svg { transform:translateX(3px); }
+#setup[data-app-view="home"] .mainmenu .returningplayer { width:var(--menu-width); margin: 8px auto 28px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-collection { margin: 60px auto 64px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-collection-head { margin-bottom:24px; align-items:center; }
+#setup[data-app-view="home"] .mainmenu :is(.mainmenu-collection-head,.mainmenu-section-head,.mainmenu-path-copy,.mainmenu-finale) h2 {
+  font:600 clamp(38px,3.6 * var(--vwu),56px)/1.06 var(--serif); letter-spacing:-.045em; color:#fff9ed;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-collection-head button { border:0; color: var(--ds-accent-bright); padding:0 6px; border-radius:6px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-collection-head button:hover { background:transparent; text-decoration:underline; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-featured-deck { border:1px solid var(--ds-line-soft); border-radius:12px; overflow:hidden; padding-bottom:24px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-featured-deck::before { display:none; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-deck-art { aspect-ratio: 16/9; margin-bottom:20px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-deck-art > img { scale:1.02; translate:none; object-position:50% 17%; }
+#setup[data-app-view="home"] .mainmenu :is(#featured-decks,#how-it-works) { scroll-margin-top:30px; }
+#setup[data-app-view="home"] .mainmenu-onboarding-panel header h2,
+#setup[data-app-view="home"] .mainmenu-load-panel h2, .pod-banner h2 {
+  font-family: Spectral, Georgia, serif; font-weight: 600; letter-spacing: -.04em;
+}
+#setup[data-app-view="home"] .mainmenu-onboarding-grid section p { color: var(--ds-copy); font-size: 14px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-featured-deck > b { font-family:var(--serif); font-weight:600; line-height:1.15; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-proof { grid-template-columns: repeat(3,minmax(0,1fr)); padding:36px 0; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-proof-stat { flex-direction:row; align-items:center; gap:20px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-proof-stat strong { font: 600 clamp(34px,3.6 * var(--vwu),54px)/1 var(--serif); color:var(--ds-accent-bright); }
+#setup[data-app-view="home"] .mainmenu .mainmenu-path-steps li { min-height:120px; padding:24px 0; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-path-steps b { font-size:24px; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-finale { padding:56px 0; }
+#setup[data-app-view="home"] .mainmenu .mainmenu-finale-actions button { border-radius:8px; }
+
+@media(max-width:1100px) {
+  #setup[data-app-view="home"] .mainmenu { --menu-width:calc(100% - 64px); }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-nav { grid-template-columns:auto 1fr auto; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools { gap:12px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero::before { background-position:center,center,58% top; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-hero-copy { width: 51%; }
+  #setup .pod-rivals > span:last-child { display:none; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-proof-stat { flex-direction:column; gap:12px; }
+}
+@media(max-width:900px) {
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { grid-column:auto; grid-row:auto; gap:18px; border:0; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks a { font-size:13px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero { min-height:460px; padding-block:44px 68px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-hero-copy { width: 54%; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero::before {
+    background-image: linear-gradient(0deg,var(--ds-table),transparent 28%),linear-gradient(90deg,#071015 4%,#071015bd 38%,transparent 75%), url('../assets/menu/eclipse.webp');
+    background-position:center,center,55% top;
+  }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] b { font-size:14px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] { gap:6px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-trust > span:first-of-type { display:none; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools .mainmenu-import-action span { display:none; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools .mainmenu-import-action { width:44px; }
+}
+@media(max-width:740px) {
+  #setup[data-app-view="home"] .mainmenu { --menu-width: calc(100% - 38px); --section-gap:48px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-nav { grid-template-columns:1fr auto; grid-template-rows:auto auto; gap:0; min-height:0; padding-bottom:0; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-brand { min-height:58px; gap:5px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-brand img { width:32px; height:32px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-brand b { font-size:23px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { display:flex; grid-column:1/-1; grid-row:2; justify-content:space-between; padding:0; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks a { min-height:40px; padding:0 4px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks .is-current::after { bottom:2px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools { gap:7px; grid-row:1; grid-column:2; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools .mainmenu-account { width:auto; max-width:110px; padding:0 10px; min-height:38px; font-size:12px; gap:6px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools .mainmenu-account span { display:block; position:static; width: auto; height:auto; clip:auto; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero { min-height:0; padding-block: min(51vw,260px) 30px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero::before {
+    height: min(80vw,390px); inset:0 0 auto;
+    background: linear-gradient(0deg,var(--ds-table) 1%,rgba(8,14,18,.92) 16%,transparent 48%), url('../assets/menu/eclipse.webp') 83% top / cover;
+  }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-hero-copy { width:100%; max-width:460px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-kicker { font-size:10px; gap:8px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 { font-size:clamp(50px,14.8vw,67px); margin:14px 0 16px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero-copy > p { font-size:14px; line-height:1.58; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions { gap:10px; margin-top:20px; grid-template-columns:1.26fr 1fr; max-width:none; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] { min-height:52px; padding:0 6px; gap:6px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] .gameicon { width:18px; height:18px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-trust { margin-top:14px; }
+  #setup .mainmenu .pod-today { margin-top:0; padding-right:14px; gap:12px; border-radius:9px; }
+  #setup .pod-today > img { width:26%; min-height:92px; mask-image:linear-gradient(90deg,#000 55%,transparent); }
+  #setup .pod-today strong { padding:0; border:0; font-size:0; gap:0; }
+  #setup .pod-rivals { display:none; }
+  #setup .pod-name b { font-size:21px; }
+  #setup .pod-name small { font-size:10px; letter-spacing:.1em; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-collection { margin:36px auto 40px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-collection-head { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:6px; margin-bottom:12px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-collection-head h2 { font-size:clamp(24px,6.9vw,34px); }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-collection-head button { min-height:42px; width:auto; font-size:12px; padding:0; gap:4px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-deck-grid { display:grid; grid-template-columns:1fr; gap:15px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-deck-art { aspect-ratio:2.2; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-featured-deck > b { font-size:28px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-proof { padding:20px 0; grid-template-columns:1fr .9fr 1.1fr; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-proof > div { padding:0 6px; text-align:center; align-items:center; gap:5px; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-proof-stat small { display:none; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-proof-stat strong { font-size:clamp(20px,6vw,32px); }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-proof-stat b { font-size:12px; text-wrap:balance; }
+}
+@media(max-width:359px) {
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] .gameicon { display:none; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { gap:0; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools { gap:0; }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-navtools .mainmenu-account { padding:0 6px; max-width:88px; }
+}
+@media(prefers-reduced-motion:reduce) {
+  #setup .pod-today, #setup .pod-today svg, #setup .mainmenu-actions button { transition:none !important; }
+}

@@ -1,0 +1,217 @@
+/* Shared visual treatment for the three steps before a game. */
+#setup[data-app-view="setup"] {
+  --setup-rule: rgba(var(--ds-accent-rgb), .24);
+  --setup-fill: linear-gradient(150deg, rgba(59, 154, 155, .075), transparent 70%), var(--ds-panel);
+}
+#setup[data-app-view="setup"][data-setup-stage] .setuphero .title {
+  font-family: 'Spectral', Georgia, serif !important;
+  font-weight: 600 !important;
+  line-height: 1.07 !important;
+  letter-spacing: -.035em !important;
+  text-wrap: balance;
+}
+#setup[data-app-view="setup"][data-setup-stage] .setuphero .subtitle {
+  color: var(--ds-copy) !important;
+  font-size: 15px;
+  margin-top: 8px;
+}
+#setup[data-app-view="setup"] .setupsteps {
+  border-color: var(--setup-rule);
+  background: rgba(var(--ds-table-rgb), .88);
+}
+#setup[data-app-view="setup"] .setupstep.on { color: var(--ds-accent-bright); }
+#setup[data-app-view="setup"] .setupstep > span { border-radius: 50%; }
+#setup[data-app-view="setup"] .setupstep:disabled { opacity: .76; }
+
+/* Deck library */
+#setup[data-app-view="setup"][data-setup-stage="deck"] .menuhead {
+  max-width: none;
+  padding-inline: max(32px, calc((100% - 1312px) / 2)) !important;
+  border-bottom-color: var(--setup-rule) !important;
+  background:
+    linear-gradient(95deg, var(--ds-table) 0%, rgba(var(--ds-table-rgb), .93) 35%, rgba(var(--ds-table-rgb), .35) 75%, rgba(var(--ds-table-rgb), .64)),
+    linear-gradient(to top, var(--ds-table), transparent 58%, rgba(var(--ds-table-rgb), .58)),
+    url('../assets/backgrounds/commander-war-room.webp') 70% 43% / cover !important;
+}
+#setup[data-app-view="setup"][data-setup-stage="deck"] .setuphero .title {
+  font-size: clamp(36px, calc(3.7 * var(--vwu)), 54px) !important;
+}
+#setup[data-setup-stage="deck"] .surprisedeck {
+  background: rgba(var(--ds-accent-rgb), .06);
+  border-color: var(--setup-rule);
+  color: var(--ds-accent-bright);
+}
+#setup[data-setup-stage="deck"] .surprisedeck:hover:not(:disabled) { border-color: var(--ds-accent); }
+#setup[data-setup-stage="deck"] .decktoolbar .deckbrowsebar { align-items: center; }
+#setup[data-setup-stage="deck"] .decktoolbar .deckresultcount { color: var(--ds-copy); }
+#setup[data-setup-stage="deck"] .decktoolbar .deckfilteroptions select:not(:has(option[value="all"]:checked)),
+#setup[data-setup-stage="deck"] .decktoolbar .deckviewchoices [aria-pressed="true"] {
+  color: var(--ds-accent-bright);
+  border-color: var(--setup-rule);
+  background: var(--ds-panel-raised);
+}
+#setup[data-setup-stage="deck"] .deckyeardivider b {
+  color: var(--ds-accent-bright);
+  font: 600 17px/1.25 var(--ds-font-mono);
+  letter-spacing: .01em;
+}
+#setup[data-setup-stage="deck"] .deckyeardivider {
+  align-items: center;
+  border-bottom: none;
+  margin-bottom: -6px;
+}
+#setup[data-setup-stage="deck"] .deckyeardivider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--setup-rule), var(--ds-line-soft));
+}
+#setup[data-setup-stage="deck"][data-deck-view] .deckcard {
+  background: var(--setup-fill) !important;
+  border-color: var(--ds-line-soft) !important;
+  border-radius: 12px !important;
+}
+#setup[data-setup-stage="deck"][data-deck-view] .deckcard:is(:hover, :focus-visible, .selected) {
+  border-color: var(--ds-accent) !important;
+}
+#setup[data-deck-view="gallery"] .decknew {
+  padding: 1px 5px;
+  margin: 0;
+  color: var(--ds-accent-bright);
+  border-radius: 4px;
+  background: rgba(var(--ds-accent-rgb), .11);
+  letter-spacing: .04em;
+  white-space: nowrap;
+}
+#setup[data-deck-view="gallery"] .deckedition { display: flex; align-items: center; gap: 4px 7px; flex-wrap: wrap; }
+#setup[data-deck-view="gallery"] .deckexperience { font-size: 11px; color: var(--ds-muted); }
+#setup[data-deck-view="gallery"] .deckcard .deckname {
+  min-height: 0;
+  font-size: 18px !important;
+  line-height: 1.2 !important;
+  letter-spacing: -.016em;
+}
+#setup[data-deck-view="gallery"] .deckcard .deckstyle { font-size: 12px !important; }
+#setup[data-deck-view="gallery"] .deckcardheading { gap: 6px; }
+#setup[data-deck-view="gallery"] .deckinfo { gap: 6px; }
+#setup[data-deck-view="gallery"] .deckcard .deckcmd b { color: var(--ds-copy); font-weight: 600; }
+
+/* Pod & review */
+#setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .menuhead {
+  min-height: clamp(232px, calc(32 * var(--vhu)), 340px);
+  padding-bottom: 32px !important;
+}
+#setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .setuphero .title {
+  margin-top: 10px;
+  font-size: clamp(42px, calc(4.8 * var(--vwu)), 72px) !important;
+}
+#setup[data-setup-stage="pod"] .podchapter { padding-block: 38px; }
+#setup[data-setup-stage="pod"] .podsectionhead { margin-bottom: 20px; }
+#setup[data-setup-stage="pod"] .podsectionhead h3,
+#setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary b {
+  font-size: clamp(28px, calc(2.8 * var(--vwu)), 42px);
+  letter-spacing: -.028em;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+  color: var(--ds-text);
+}
+#setup[data-setup-stage="pod"] .podsectionhead h3 { margin-block: 9px 6px; }
+#setup[data-setup-stage="pod"] .podsectionhead p { font-size: 15px; }
+#setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary { margin-bottom: 14px !important; }
+#setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary > span { gap: 7px; }
+#setup[data-setup-stage="pod"] .podseatintro .cmdbox > .pbtn { margin-top: 14px; min-height: 44px; border-radius: 10px; }
+#setup[data-setup-stage="pod"] .podseatintro .matchtypechoices { margin-top: 10px; }
+#setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn,
+#setup[data-setup-stage="pod"] .podseatintro .matchtypebtn {
+  min-height: 74px;
+  justify-content: center;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+#setup[data-setup-stage="pod"] .podstage .opponentcount b,
+#setup[data-setup-stage="pod"] .podstage :is(.difficultyrow, .liveplayerchoices) .pbtn { font-size: 19px; }
+#setup[data-setup-stage="pod"] .podstage .botconfig {
+  border-radius: 14px !important;
+  background: var(--setup-fill) !important;
+  gap: 14px;
+}
+#setup[data-setup-stage="pod"] .botdeckpreview { padding-top: 50%; }
+#setup[data-setup-stage="pod"] .botdeckpreview::after { inset: 20% 0 0; background: linear-gradient(transparent, rgba(var(--ds-table-rgb), .9)); }
+#setup[data-setup-stage="pod"] .podstage .podactions .pbtn,
+#setup[data-setup-stage="review"] .reviewactions .pbtn { border-radius: 10px; min-height: 48px; }
+#setup[data-setup-stage="review"] .ct-review-seat { background: var(--setup-fill); }
+#setup[data-setup-stage="review"] .ct-review-seat.is-human .ct-review-number { background: var(--ds-accent-bright); color: var(--ds-accent-ink); }
+#setup[data-setup-stage="review"] .ct-review-copy > b { overflow-wrap: anywhere; }
+#setup[data-setup-stage="review"] .ct-review-change { border-radius: 0; }
+#setup[data-setup-stage="review"] .ct-review-change:hover { background: rgba(var(--ds-accent-rgb), .08); }
+#setup[data-setup-stage="review"] .reviewrules dd { text-transform: none; }
+#setup[data-setup-stage="review"] .reviewrules dd::first-letter { text-transform: uppercase; }
+@media (min-width: 701px) and (max-width: 900px) {
+  #setup[data-app-view="setup"] .setupsteps { justify-content: center; }
+  #setup[data-app-view="setup"] .setupstep { flex: 1; justify-content: center; padding-inline: 6px; }
+}
+
+@media (max-width: 760px) {
+  #setup[data-app-view="setup"][data-setup-stage="deck"] .menuhead { padding-inline: 14px !important; }
+  #setup[data-app-view="setup"][data-setup-stage="deck"] .setuphero .title { font-size: clamp(23px, 7.7vw, 36px) !important; }
+  #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .menuhead {
+    min-height: 200px;
+    padding: 12px 16px 22px !important;
+  }
+  #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .setuphero .title {
+    font-size: clamp(29px, 8.5vw, 40px) !important;
+  }
+  #setup[data-app-view="setup"][data-setup-stage] .setuphero .subtitle { font-size: 13px !important; line-height: 1.45; }
+  #setup[data-setup-stage="deck"] .decktoolbar .deckbrowsebar { column-gap: 4px; }
+  #setup[data-setup-stage="deck"] .decktoolbar .deckpagination { align-items: center; }
+  #setup[data-setup-stage="deck"] .decktoolbar .deckpagination select { max-width: 106px; }
+  #setup[data-deck-view="gallery"] .deckcard .deckname { font-size: 16px !important; }
+  #setup[data-deck-view="gallery"] .deckcardheading { min-height: 0; padding-block-start: 10px; }
+  #setup[data-deck-view="gallery"] .deckcard .deckinfo { gap: 5px; padding-top: 6px !important; }
+  #setup[data-deck-view="gallery"] .deckcard .deckstyle { min-height: 0; }
+  #setup[data-deck-view="gallery"] .deckportraits,
+  #setup[data-deck-view="gallery"] .deckvisual.partners .deckportraits { height: clamp(96px, 30vw, 154px); }
+  #setup[data-setup-stage="pod"] .podchapter { padding-block: 26px; }
+  #setup[data-setup-stage="pod"] .podstage .podseatintro { gap: 18px; }
+  #setup[data-setup-stage="pod"] .podseatintro .cmdchip img { width: 52px !important; height: 52px !important; }
+  #setup[data-setup-stage="pod"] .podseatintro .cmdchipname { font-size: 16px; overflow-wrap: anywhere; }
+  #setup[data-setup-stage="pod"] .podseatintro .cmdchiptype { font-size: 12px; }
+  #setup[data-setup-stage="pod"] .podsectionhead { margin-bottom: 14px; }
+  #setup[data-setup-stage="pod"] .podsectionhead p { font-size: 14px; }
+  #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn,
+  #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn {
+    min-height: 66px;
+    padding: 10px;
+    gap: 4px;
+    border-radius: 10px;
+  }
+  #setup[data-setup-stage="pod"] .podstage .opponentcount b,
+  #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn strong,
+  #setup[data-setup-stage="pod"] .podstage :is(.difficultyrow, .liveplayerchoices) .pbtn { font-size: 16px; }
+  #setup[data-setup-stage="pod"] .podstage .botstyles:has(> .botconfig:nth-child(2):last-child),
+  #setup[data-setup-stage="pod"] .podstage .botstyles:has(> .botconfig) { grid-template-columns: minmax(0, 1fr); }
+  #setup[data-setup-stage="pod"] .botdeckpreview { padding-top: clamp(114px, 36vw, 180px); }
+  #setup[data-setup-stage="pod"] .botdeckcopy { left: 14px; right: 14px; }
+  #setup[data-setup-stage="pod"] .podstage .botconfig { gap: 12px; }
+  #setup[data-setup-stage="pod"] .podstage .botconfig > :is(.botstylerow, .botfields, .botstyleinfo, .styledesc) { margin-inline: 14px; }
+  #setup[data-setup-stage="pod"] .botfield select { min-height: 44px; width: 100%; min-width: 0; }
+  #setup[data-setup-stage="pod"] .podstage .podactions,
+  #setup[data-setup-stage="review"] .reviewactions { padding-block: 10px max(10px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 600px) {
+  #setup[data-setup-stage="review"] .ct-review-seat { grid-template-columns: 66px minmax(0, 1fr) 62px; min-height: 100px; }
+  #setup[data-setup-stage="review"] .ct-review-art { min-height: 100px; width: 66px; }
+  #setup[data-setup-stage="review"] .ct-review-copy { gap: 3px; padding-block: 8px; }
+  #setup[data-setup-stage="review"] .ct-review-copy > b { font-size: 16px; }
+  #setup[data-setup-stage="review"] .ct-review-change { padding-inline: 4px; }
+}
+@media (max-width: 370px) {
+  #setup[data-deck-view="gallery"] .deckcard .deckname { font-size: 15px !important; }
+  #setup[data-setup-stage="deck"] .decktoolbar .deckpagination { gap: 1px; }
+  #setup[data-setup-stage="deck"] .decktoolbar .deckpagination select { max-width: 87px; }
+  #setup[data-setup-stage="deck"] .decktoolbar .deckresultcount { font-size: 10px; }
+  #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn { padding-inline: 6px; }
+}
+@media (max-height: 600px) {
+  #setup[data-setup-stage="deck"] .decktoolbar:has(.filters-open) { position: static; }
+}

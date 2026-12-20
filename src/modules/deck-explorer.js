@@ -5,10 +5,39 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   MTG.deckSearchText = value => String(value || '').normalize('NFD')
     .replace(/\p{M}/gu, '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
+  // The lobby also uses browseDecks. Only index a list when a player
+  // explicitly switches to card search, and discard it with its deck.
+  const cardIndexes = new WeakMap();
+  function findCard(deck, query) {
+    if (!deck?.cards) return;
+    if (!cardIndexes.has(deck)) {
+      cardIndexes.set(deck, deck.cards.map(({ name }) => ({ name, key: MTG.deckSearchText(name) })));
+    }
+    const cards = cardIndexes.get(deck);
+    return (cards.find(card => card.key === query) || cards.find(card => card.key.includes(query)))?.name;
+  }
+
+  // Exhaust the current matches before repeating, across all results pages.
+  MTG.createDeckPicker = () => {
+    const seen = new Set();
+    return (matches, selected, random = Math.random) => {
+      const alternatives = matches.length > 1 ? matches.filter(deck => deck.name !== selected) : matches;
+      if (!alternatives.length) return;
+      let pool = alternatives.filter(deck => !seen.has(deck.name));
+      if (!pool.length) {
+        for (const deck of matches) seen.delete(deck.name);
+        pool = alternatives;
+      }
+      const next = pool[Math.floor(random() * pool.length)];
+      seen.add(next.name);
+      return next;
+    };
+  };
+
   MTG.deckExplorerRecord = (name, deck, meta = {}, commanders = [deck.commander]) => {
     const year = ((meta.set || '').match(/\b20\d{2}\b/) || [''])[0];
     return {
-      name, commanders, year,
+      name, commanders, year, deck,
       // Release order: the exact date where the catalog records one, else the year.
       released: deck.releaseDate || (year ? `${year}-00-00` : ''),
       preview: !!deck.preview,
@@ -19,16 +48,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
 
   MTG.browseDecks = (catalog, filters = {}, recents = [], pageSize = 24) => {
-    const words = MTG.deckSearchText(filters.search).split(/\s+/).filter(Boolean);
+    const query = MTG.deckSearchText(filters.search);
+    const words = query.split(/\s+/).filter(Boolean);
+    const cardMatches = new Map();
+    const matchesSearch = entry => {
+      if (!filters.searchCards || !query) return words.every(word => entry.searchText.includes(word));
+      const card = findCard(entry.deck, query);
+      if (card) cardMatches.set(entry, card);
+      return !!card;
+    };
     // Within one release, later catalog additions come first.
     const added = new Map(catalog.map((entry, index) => [entry, index]));
     const favorites = filters.favorites || new Set();
     const matches = catalog.filter(entry =>
-      words.every(word => entry.searchText.includes(word)) &&
       (!filters.color || filters.color === 'all' || (filters.color === 'C' ? !entry.colors.length : entry.colors.includes(filters.color))) &&
       (!filters.strategy || filters.strategy === 'all' || entry.strategy === filters.strategy) &&
       (!filters.year || filters.year === 'all' || entry.year === filters.year) &&
-      (!filters.favoritesOnly || favorites.has(entry.name))
+      (!filters.favoritesOnly || favorites.has(entry.name)) &&
+      matchesSearch(entry)
     ).sort((a, b) => {
       if (filters.deckSort === 'newest') return String(b.released || '').localeCompare(String(a.released || '')) ||
         Number(b.year) - Number(a.year) || added.get(b) - added.get(a);
@@ -41,7 +78,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const pages = Math.max(1, Math.ceil(matches.length / pageSize));
     const page = Math.max(1, Math.min(pages, Math.floor(Number(filters.deckPage) || 1)));
     const offset = (page - 1) * pageSize;
-    return { matches, page, pages, total: matches.length, start: matches.length ? offset + 1 : 0,
+    return { matches, cardMatches, page, pages, total: matches.length, start: matches.length ? offset + 1 : 0,
       end: Math.min(offset + pageSize, matches.length), entries: matches.slice(offset, offset + pageSize) };
   };
 })();

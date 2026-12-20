@@ -1,15 +1,18 @@
 {
-  "buildCommand": "npm run build",
-  "outputDirectory": ".",
+  "buildCommand": "npm run build:web",
+  "outputDirectory": "dist/web",
   "functions": {
     "api/ws.js": {
       "maxDuration": 300
     }
   },
-  "rewrites": [
-    { "source": "/api/account", "destination": "https://srv2181042.hstgr.cloud/api/account" }
-  ],
   "headers": [
+    {
+      "source": "/bundle/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    },
     {
       "source": "/(.*)",
       "headers": [

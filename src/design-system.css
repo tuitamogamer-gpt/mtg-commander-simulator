@@ -2,30 +2,30 @@
 
 @layer commander.tokens {
   :root {
-    /* Obsidian & ember (2026-09-02 refresh). One cool blue-black material,
-       one warm ember accent, mist text. Every stylesheet reads these tokens;
+    /* Eclipse (2026-12-20 refresh). One cool blue-black material,
+       one warm brass accent, mist text. Every stylesheet reads these tokens;
        no colour is hard-coded elsewhere. */
-    --ds-table: #07090c;
-    --ds-panel: #0e1319;
-    --ds-panel-raised: #18212b;
-    --ds-dialog: #111820;
-    --ds-table-rgb: 7, 9, 12;
-    --ds-panel-rgb: 14, 19, 25;
-    --ds-panel-raised-rgb: 24, 33, 43;
+    --ds-table: #080e12;
+    --ds-panel: #0e191e;
+    --ds-panel-raised: #19282f;
+    --ds-dialog: #121e25;
+    --ds-table-rgb: 8, 14, 18;
+    --ds-panel-rgb: 14, 25, 30;
+    --ds-panel-raised-rgb: 25, 40, 47;
     --ds-line: #374452;
     --ds-line-soft: #25303b;
     --ds-text: #f3f1ec;
     --ds-copy: #cbd2d9;
     --ds-muted: #a1adba;
-    --ds-accent: #e07a4a;
-    --ds-accent-bright: #ffa878;
-    --ds-accent-soft: #c99a86;
+    --ds-accent: #e9b368;
+    --ds-accent-bright: #ffd494;
+    --ds-accent-soft: #c8ac87;
     --ds-accent-ink: #1c0c05;
     --ds-accent-ink-rgb: 28, 12, 5;
-    --ds-accent-glow: #ffd9c4;
-    --ds-accent-rgb: 224, 122, 74;
-    --ds-accent-bright-rgb: 255, 168, 120;
-    --ds-accent-soft-rgb: 201, 154, 134;
+    --ds-accent-glow: #ffebc4;
+    --ds-accent-rgb: 233, 179, 104;
+    --ds-accent-bright-rgb: 255, 212, 148;
+    --ds-accent-soft-rgb: 200, 172, 135;
     /* Legacy names kept for older rules and inline styles. */
     --ds-brass: var(--ds-accent);
     --ds-brass-bright: var(--ds-accent-bright);
@@ -39,7 +39,7 @@
     --ds-spell: #9bceef;
     --ds-spell-rgb: 155, 206, 239;
     --ds-danger: #ef8b7b;
-    --ds-focus: #ffb58c;
+    --ds-focus: #ffce87;
     --ds-font-display: 'Bricolage Grotesque', 'Manrope', system-ui, sans-serif;
     --ds-font-body: 'Manrope', system-ui, -apple-system, 'Segoe UI', sans-serif;
     --ds-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;

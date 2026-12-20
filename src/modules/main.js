@@ -228,13 +228,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const root = $('#setup');
     const bootPage = root.querySelector('.mainmenu-boot');
     const nDecks = Object.keys(MTG.DECKS).filter(name => !MTG.DECKS[name].custom).length;
-    const featuredNames = ['The Fantastic Four', 'Elven Council', 'Quandrix Unlimited']
-      .filter(name => MTG.DECKS[name]);
-    const featuredMenuArt = {
-      'The Fantastic Four': './assets/menu/invisible-woman.webp',
-      'Elven Council': './assets/menu/galadriel-elven-queen.webp',
-      'Quandrix Unlimited': './assets/menu/zimone-infinite-analyst.webp',
-    };
     if (!bootPage) root.innerHTML = '';
     root.querySelector('.mainmenu-loadveil')?.remove();
     root.style.display = 'block';
@@ -256,13 +249,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       void refreshImportedDeckLibrary({ force: true }).then(announceImportedLibraryChange);
     }
 
-    const featuredCards = featuredNames.map((name, index) => {
-      const deck = MTG.DECKS[name];
-      return `<figure class="mainmenu-card card-${index + 1}">
-        <img src="${featuredMenuArt[name] || cardImg(deck.commander)}" width="300" height="418" decoding="async" alt="${esc(name)} led by ${esc(deck.commander)}" onerror="MTG.imgFail(this)">
-      </figure>`;
-    }).join('');
-
     const page = bootPage || el('main', 'mainmenu');
     page.id = 'landing-top';
     page.setAttribute('aria-label', 'Commander Simulator');
@@ -271,57 +257,39 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!bootPage) page.innerHTML = `
     <a class="mainmenu-skip" href="#primary-actions">Skip to play options</a>
     <header class="mainmenu-nav">
-      <a class="mainmenu-brand" href="#landing-top" aria-label="Commander Simulator home">
-        <span class="menumark" aria-hidden="true"></span>
-        <span><b>COMMANDER</b><small>SIMULATOR</small></span>
+      <a class="mainmenu-brand" href="#landing-top" aria-label="MTG Pod home">
+        <img src="./assets/menu/pod-mark.svg" alt="" width="44" height="44"><b>MTG<span>Pod</span></b>
       </a>
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
-        <a href="#primary-actions">Play</a>
-        <a href="#featured-decks">Browse decks</a>
-        <a href="#how-it-works">How to play</a>
+        <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
+        <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
+        <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
       </nav>
       <div class="mainmenu-navtools">
-        <button type="button" class="mainmenu-guide" data-menu-action="tour" aria-label="Open first-game guide"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-info"></use></svg><span>Guide</span></button>
+        <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import" aria-label="My Library"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker">YOUR COMMANDER TABLE</span>
+        <span class="mainmenu-kicker">Commander Simulator</span>
         <h1 id="mainmenu-title">Your deck.<br><em>Your legend.</em></h1>
-        <p>Choose a ready-to-play deck, bring your own, or invite your friends.</p>
+        <p>Play Commander with friends or face up to three AI opponents. Choose from <span data-catalog-decks>180</span> decks or bring your own.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
-          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Commander Live Beta · 2–4 players</small></span><i class="mainmenu-action-arrow" aria-hidden="true">→</i></button>
-          <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>You + 1 to 3 AI opponents</small></span></button>
-          <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
+          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
+          <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
-        <ul class="mainmenu-trust" aria-label="What you need to play">
-          <li><span aria-hidden="true">✓</span>Account optional</li>
-          <li><span aria-hidden="true">✓</span>Runs in your browser</li>
-          <li><span aria-hidden="true">✓</span>Free to play</li>
-        </ul>
-      </div>
-      <div class="mainmenu-visual" role="group" aria-label="Featured Commander decks">
-        <div class="mainmenu-visual-head"><span>FIND YOUR NEXT COMMANDER</span><div class="mainmenu-mana" role="img" aria-label="White, blue, black, red, green, and colorless mana"><img src="./assets/mana/W.svg" alt=""><img src="./assets/mana/U.svg" alt=""><img src="./assets/mana/B.svg" alt=""><img src="./assets/mana/R.svg" alt=""><img src="./assets/mana/G.svg" alt=""><img src="./assets/mana/C.svg" alt=""></div></div>
-        <div class="mainmenu-cardfan">${featuredCards}</div>
-        <div class="mainmenu-visual-foot"><div><b><span data-catalog-decks>${nDecks}</span> ready-to-play decks</b><small>Decklists, guides &amp; strategies</small></div><button type="button" data-menu-action="solo" aria-label="Explore all ${nDecks} Commander decks">Browse decks <span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button></div>
+        <div class="mainmenu-trust"><span>Free to play</span><span>No account required</span></div>
       </div>
     </section>`;
     if (bootPage) {
       page.classList.remove('mainmenu-boot');
       // The public entry disables these while loading the engine for import.
       page.querySelectorAll('[data-menu-action]').forEach(button => { button.disabled = false; });
-      const guide = page.querySelector('.mainmenu-guide');
-      if (guide && !guide.querySelector('.gameicon')) guide.insertAdjacentHTML('afterbegin', U.icon('info'));
-      const solo = page.querySelector('#primary-actions [data-menu-action="solo"]');
-      if (solo && !solo.querySelector('.gameicon')) solo.insertAdjacentHTML('afterbegin', U.icon('player'));
-      const live = page.querySelector('#primary-actions [data-menu-action="live"]');
-      if (live && !live.querySelector('.gameicon')) live.insertAdjacentHTML('afterbegin', U.icon('deals'));
-      const importDeck = page.querySelector('.mainmenu-import-action');
-      if (importDeck && !importDeck.querySelector('.gameicon')) importDeck.insertAdjacentHTML('afterbegin', U.icon('cards'));
     }
     if (!page.querySelector('.mainmenu-proof')) page.insertAdjacentHTML('beforeend', U.landingDetailsMarkup(nDecks));
     U.syncLandingCounts(page);
     U.bindLandingPreview(page);
+    U.bindDailyPod?.(page, date => MTG.startDailyPod(date));
     if (!bootPage) root.appendChild(page);
 
     const openGuide = (continueMode = null, deck = null) => {
@@ -332,12 +300,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       dialog.tabIndex = -1;
       dialog.innerHTML = `
         <button type="button" class="mainmenu-onboarding-close" aria-label="Close first-game guide">×</button>
-        <header><span>FIRST GAME GUIDE</span><h2 data-dialog-title>Four things before you sit down.</h2><p>You can reopen this guide from the main menu at any time.</p></header>
+        <header><span>FIRST GAME GUIDE</span><h2 data-dialog-title>Your first game</h2><p>Choose a deck, keep an opening hand and play your first turn.</p></header>
         <div class="mainmenu-onboarding-grid">
-          <section><i>${U.icon('cards')}</i><div><b>Your deck is complete</b><p>Every listed option is a fixed 100-card deck. Pick by feel first; the deck spotlight explains the plan.</p></div></section>
-          <section><i>${U.icon('player')}</i><div><b>You control one seat</b><p>The other seats never expose hidden cards. Local AI makes decisions without an external model API.</p></div></section>
+          <section><i>${U.icon('cards')}</i><div><b>Your deck is complete</b><p>Each deck has 100 cards. Open Decklist to try a sample hand before you play.</p></div></section>
+          <section><i>${U.icon('player')}</i><div><b>You control one seat</b><p>Solo Coach can check your hand and suggest plays. The AI runs in your browser.</p></div></section>
           <section><i>${U.icon('hold')}</i><div><b>HOLD opens priority</b><p>Arm HOLD when you want to respond. The game also stops automatically at the priority windows you choose.</p></div></section>
-          <section><i>${U.icon('stack')}</i><div><b>Proceed protects clarity</b><p>Important spells, triggers, targets, and combat reviews wait until the table state is clear.</p></div></section>
+          <section><i>${U.icon('stack')}</i><div><b>Review before you proceed</b><p>Read a spell or check the result of combat. Select Proceed when you are ready to continue.</p></div></section>
         </div>
         <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : 'Choose my first deck'}</button></footer>`;
       overlay.appendChild(dialog);
@@ -731,11 +699,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (localStaticHost && !liveOrigin) {
       liveStatus.dataset.liveState = 'hosted';
       liveStatus.querySelector('b').textContent = 'Solo mode ready';
-      liveStatus.querySelector('small').textContent = 'Live rooms require the hosted build';
+      liveStatus.querySelector('small').textContent = 'Live rooms are currently unavailable';
       window.scrollTo({ top: 0, behavior: 'instant' });
       return;
     }
-    const vercelHost = /(^|\.)vercel\.app$/i.test(location.hostname);
+    const vercelHost = /(^|\.)(vercel\.app|mtgpod\.xyz)$/i.test(location.hostname);
     if (!vercelHost && !liveOrigin) {
       liveStatus.dataset.liveState = 'hosted';
       liveStatus.querySelector('b').textContent = 'Solo mode ready';
@@ -756,7 +724,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       .catch(() => {
         liveStatus.dataset.liveState = 'hosted';
         liveStatus.querySelector('b').textContent = 'Solo mode ready';
-        liveStatus.querySelector('small').textContent = 'Live rooms require the hosted build';
+        liveStatus.querySelector('small').textContent = 'Live rooms are currently unavailable';
       })
       .finally(() => clearTimeout(liveTimeout));
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -773,6 +741,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     renderMainMenu();
   };
   MTG.showSetup = renderSetup;
+
+  MTG.startDailyPod = date => {
+    const pod = U.dailyPod(date);
+    const deck = U.DECKS[pod.deck];
+    return startGame({ ...pod, mode: 'solo', commanders: U.defaultCommanders(deck, U.DEFS) });
+  };
 
   function renderSetup(options = {}) {
     refreshSetupFavorites = null;
@@ -836,7 +810,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       arenaDragEnabled: localStorage.getItem('mtgArenaDrag') === '1',
       combatAnimationEnabled: U.combatAnimationPreference(),
       applyingReplay: false,
-      search: '', color: 'all', strategy: 'all', year: 'all', complexity: 'all', favoritesOnly: false,
+      search: '', searchCards: false, color: 'all', strategy: 'all', year: 'all', complexity: 'all', favoritesOnly: false,
       setupStage: 'deck', playstyle: 'all', deckPage: 1,
       favorites: new Set(savedFavorites),
       deckView: U.playerPreferences().deckView, deckSort: U.playerPreferences().deckOrder,
@@ -950,6 +924,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         </div>
         <nav class="deckspotlightnav" aria-label="Deck spotlight sections">
           <button type="button" data-spotlight-section="overview">Overview</button>
+          <button type="button" data-spotlight-section="list">Decklist</button>
           <button type="button" data-spotlight-section="cards">Key cards</button>
           <button type="button" data-spotlight-section="plan">Game plan</button>
           ${dungeonCards.length ? '<button type="button" data-spotlight-section="dungeons">Dungeons &amp; routes</button>' : ''}
@@ -979,6 +954,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             </div>
           </div>
         </header>
+        <section class="deck-collection" data-spotlight-target="list" aria-label="Decklist and sample hand"></section>
         <section class="deckspotlightsignatures" data-spotlight-target="cards" aria-labelledby="deckspotlight-signatures-title">
           <div class="deckspotlightsignaturehead">
             <div><span class="deckspotlighteyebrow">${deck.custom ? 'YOUR LIST' : 'SIGNATURE PIECES'}</span><h3 id="deckspotlight-signatures-title">${deck.custom ? 'Cards from your deck' : 'Cards that reveal the deck'}</h3><p>Open a card to read its rules.</p></div>
@@ -1058,8 +1034,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           gallery.scrollBy({ left: cards[next].getBoundingClientRect().left - cards[nearest].getBoundingClientRect().left, behavior: 'instant' });
         };
       });
-      const openCardPreview = (cardName, trigger) => {
-        let index = previewNames.indexOf(cardName);
+      const openCardPreview = (cardName, trigger, names = previewNames) => {
+        let index = names.indexOf(cardName);
         if (index < 0) return;
         const readerOverlay = el('div', 'deckcardreaderoverlay');
         const reader = el('article', 'deckcardreader', `
@@ -1067,7 +1043,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           <div class="deckcardreaderbody"><img class="deckcardreaderimage" onerror="MTG.imgFail(this)"><div class="deckcardreadertext"></div></div>
           <footer class="deckcardreaderactions"><button type="button" data-reader-step="-1" aria-label="Previous card">← Previous</button><span role="status" aria-live="polite"></span><button type="button" data-reader-step="1" aria-label="Next card">Next →</button></footer>`);
         const renderCard = () => {
-          const current = previewNames[index];
+          const current = names[index];
           const def = MTG.DEFS[current] || {};
           const image = el('img', 'deckcardreaderimage');
           image.alt = current;
@@ -1076,7 +1052,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           reader.querySelector('.deckcardreaderimage').replaceWith(image);
           reader.querySelector('h2').textContent = current;
           reader.querySelector('.deckcardreadertext').innerHTML = `<p class="deckcardreadertype">${esc(typeLine(def))}</p>${def.cost ? `<p class="deckcardreadercost">${esc(def.cost)}</p>` : ''}<div class="deckcardreaderrules">${esc(def.oracle || 'Rules text is shown on the card.')}</div>`;
-          reader.querySelector('[role="status"]').textContent = `${index + 1} / ${previewNames.length}`;
+          reader.querySelector('[role="status"]').textContent = `${index + 1} / ${names.length}`;
           reader.querySelector('.deckcardreaderbody').scrollTop = 0;
         };
         const closeReader = () => {
@@ -1085,7 +1061,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           dialog.removeAttribute('aria-hidden');
           trigger.focus({ preventScroll: true });
         };
-        const stepCard = step => { index = (index + step + previewNames.length) % previewNames.length; renderCard(); };
+        const stepCard = step => { index = (index + step + names.length) % names.length; renderCard(); };
         reader.querySelector('.deckcardreaderclose').onclick = closeReader;
         reader.querySelectorAll('[data-reader-step]').forEach(button => { button.onclick = () => stepCard(Number(button.dataset.readerStep)); });
         readerOverlay.onclick = event => { if (event.target === readerOverlay) closeReader(); };
@@ -1102,6 +1078,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         dialog.setAttribute('aria-hidden', 'true');
       };
       dialog.querySelectorAll('[data-card-preview]').forEach(button => { button.onclick = () => openCardPreview(button.dataset.cardPreview, button); });
+      U.renderDeckCollection(dialog.querySelector('.deck-collection'), {
+        name, deck, commanders, openCardPreview,
+        query: state.searchCards && browseResult.matches.some(record => record.name === name) ? state.search : '',
+      });
       const close = nextStage => {
         const video = dialog.querySelector('video');
         if (video) video.pause();
@@ -1173,7 +1153,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     left.appendChild(deckToolbar);
     const deckTools = el('div', 'decktools');
     deckTools.innerHTML = `
-      <div class="decksearch"><label class="sr-only" for="deck-search">Search decks, commanders, sets or themes</label><span aria-hidden="true">⌕</span><input id="deck-search" type="search" placeholder="A deck, commander, or playstyle…" aria-label="Search decks, commanders, sets or themes" aria-describedby="deck-search-hint" autocomplete="off"><button type="button" class="decksearchclear" aria-label="Clear deck search" hidden>×</button><small id="deck-search-hint" class="sr-only">Search by deck, either partner commander, release set, or theme.</small></div>
+      <div class="decksearch">
+        <select class="deck-search-scope" aria-label="Search by"><option value="decks">Decks</option><option value="cards">Cards</option></select>
+        <input id="deck-search" type="search" aria-label="Search decks, commanders, sets or themes" autocomplete="off">
+        <button type="button" class="decksearchclear" aria-label="Clear deck search" hidden>×</button>
+      </div>
       <button type="button" class="deckfiltertoggle" aria-expanded="false" aria-controls="deck-filter-options">Filters</button>
       <div class="deckfilteroptions" id="deck-filter-options">
       <label><span class="sr-only">Colors</span><select data-filter="color" aria-label="Filter by color"><option value="all">All colors</option>${Object.entries({ W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green', C: 'Colorless' }).map(([color, label]) => `<option value="${color}">${label}</option>`).join('')}</select></label>
@@ -1184,6 +1168,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </div>`;
     deckToolbar.appendChild(deckTools);
     const filterToggle = deckTools.querySelector('.deckfiltertoggle');
+    const searchScope = deckTools.querySelector('.deck-search-scope');
+    const searchInput = deckTools.querySelector('#deck-search');
+    const setSearchScope = cards => {
+      state.searchCards = cards;
+      searchScope.value = cards ? 'cards' : 'decks';
+      searchInput.placeholder = cards ? 'Card name…' : window.innerWidth < 640 ? 'Search decks…' : 'Deck, commander, or theme…';
+      searchInput.setAttribute('aria-label', cards ? 'Find decks containing a card' : 'Search decks, commanders, sets or themes');
+    };
+    setSearchScope(false);
+    searchScope.onchange = () => {
+      setSearchScope(searchScope.value === 'cards');
+      filterDecks();
+      searchInput.focus();
+    };
     filterToggle.onclick = () => {
       const open = filterToggle.getAttribute('aria-expanded') !== 'true';
       filterToggle.setAttribute('aria-expanded', String(open));
@@ -1345,7 +1343,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     const activeFilterText = () => {
       const parts = [];
-      if (state.search) parts.push(`search “${state.search}”`);
+      if (state.search) parts.push(`${state.searchCards ? 'card' : 'search'} “${state.search}”`);
       if (state.color !== 'all') parts.push(deckTools.querySelector('[data-filter="color"]').selectedOptions[0].textContent);
       if (state.strategy !== 'all') parts.push(`${state.strategy} strategy`);
       if (state.year !== 'all') parts.push(`release year ${state.year}`);
@@ -1393,9 +1391,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       filterToggle.textContent = filterCount ? `Filters (${filterCount})` : 'Filters';
       deckTools.querySelector('.decksearchclear').hidden = !state.search;
       const visible = browseResult.total;
+      explorerHead.querySelector('.surprisedeck').disabled = !visible;
       const pageEntries = new Set(browseResult.entries);
       deckCatalog.forEach(record => { record.element.hidden = !pageEntries.has(record); });
-      browseResult.entries.forEach(record => deckList.appendChild(record.element));
+      browseResult.entries.forEach(record => {
+        const match = browseResult.cardMatches.get(record);
+        const style = record.element.querySelector('.deckstyle');
+        if (match || style.classList.contains('deck-card-match')) {
+          style.textContent = match ? `Includes ${match}` : MTG.DECK_META[record.name]?.style || 'Your imported deck';
+          style.classList.toggle('deck-card-match', !!match);
+          const button = record.element.querySelector('.deckcard');
+          if (match) button.setAttribute('aria-description', style.textContent);
+          else button.removeAttribute('aria-description');
+        }
+        deckList.appendChild(record.element);
+      });
       // Hidden entries follow the visible page, so the list's first item is always a visible deck.
       deckCatalog.forEach(record => { if (record.element.hidden) deckList.appendChild(record.element); });
       // Newest first reads as release years. The dividers are visual only:
@@ -1491,10 +1501,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       U.savePlayerPreferences({ deckOrder: state.deckSort });
       filterDecks();
     };
+    const pickDeck = U.createDeckPicker();
     explorerHead.querySelector('.surprisedeck').onclick = () => {
-      const choices = browseResult.matches;
-      if (choices.length) choices[Math.floor(Math.random() * choices.length)].element.querySelector('.deckcard').click();
-      else { clearFilters(); explorerHead.querySelector('.surprisedeck').click(); }
+      pickDeck(browseResult.matches, state.deck)?.element.querySelector('.deckcard').click();
     };
     recentShelf.querySelectorAll('[data-recent-deck]').forEach(button => {
       button.onclick = () => deckList.querySelector(`.deckentry[data-deck="${CSS.escape(button.dataset.recentDeck)}"] .deckcard`)?.click();
@@ -1522,6 +1531,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     const clearFilters = () => {
       state.search = ''; state.color = 'all'; state.strategy = 'all'; state.year = 'all'; state.complexity = 'all'; state.favoritesOnly = false;
+      setSearchScope(false);
       deckTools.querySelector('input').value = '';
       deckTools.querySelector('[data-filter="color"]').value = 'all';
       deckTools.querySelector('[data-filter="strategy"]').value = 'all';
@@ -2886,6 +2896,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let matchRecorded = false;
     let matchCompletionInFlight = null;
     completeAccountMatch = () => {
+      if (!state.diagnosticReplay && saveSetup && (g.gameOver || ui.me?.lost)) {
+        MTG.recordDailyResult?.(saveSetup, g.winner === ui.me, g.turnNo);
+      }
       if (accountCheckpointEnabled && !gameAccountOwnerId) {
         globalThis.MTGAccount?.clearLocalRecovery?.('guest', { matchId });
         recoveryDiscarded = true;

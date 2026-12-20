@@ -101,7 +101,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     'permanent-entry-replacement': { mechanics: ['entry', 'discard', 'sacrifice'], path: 'pre-entry replacement → discard the controller’s hand or simultaneously sacrifice their lands → enter and publish ETB events' },
     'unblockable-static': { mechanics: ['combat'], path: 'continuous evasion → blocker eligibility' },
     'flying-blocker-only-static': { mechanics: ['combat'], path: 'continuous blocker restriction → blocker eligibility' },
-    'protection-static': { mechanics: ['protection'], path: 'source quality → damage, targeting, blocking, attachment restrictions' },
     'cycling-ability': { mechanics: ['cycling'], path: 'hand ability → mana payment → discard → draw' },
     'mechanic-persist': { mechanics: ['persist'], path: 'dies event → return with -1/-1 counter' },
     'mechanic-undying': { mechanics: ['undying'], path: 'dies event → return with +1/+1 counter' },

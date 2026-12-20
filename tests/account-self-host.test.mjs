@@ -122,19 +122,11 @@ test('the package keeps the account database private and its password off every 
   assert.match(await read('../scripts/account-smoke.mjs'), /@example\.invalid/);
 });
 
-test('the page reaches accounts through its own origin, proxied to the server that also holds the rooms', async () => {
+test('Vercel deploys accounts and rooms on the same origin without a proxy', async () => {
   const [vercel, ignore, liveConfig] = await Promise.all([read('../vercel.json'), read('../.vercelignore'), read('../src/live-config.js')]);
-  const rewrites = JSON.parse(vercel).rewrites;
-  assert.equal(rewrites.length, 1);
-  const [{ source, destination }] = rewrites;
-  assert.equal(source, '/api/account');
-  const target = new URL(destination);
-  assert.equal(target.protocol, 'https:');
-  assert.equal(target.pathname, '/api/account');
-  assert.equal(target.search, '', 'the query string is passed through as it arrives');
-  const liveOrigin = /^MTG\.LIVE_ORIGIN = "([^"]*)";$/m.exec(liveConfig)[1];
-  assert.equal(target.origin, liveOrigin, 'accounts and rooms are on the same server');
-  // The proxy only applies while no function answers the path on the page's host.
-  assert.match(ignore, /^api\/account\.js$/m);
-  assert.doesNotMatch(ignore, /^api\/ws\.js$/m, 'the room function stays as the fallback origin');
+  assert.ok(!(JSON.parse(vercel).rewrites || []).some(rule => rule.source.startsWith('/api')));
+  assert.match(liveConfig, /^MTG\.LIVE_ORIGIN = "";$/m);
+  assert.doesNotMatch(ignore, /^api(?:\/|$)/m);
+  assert.match(await read('../api/account.js'), /export default createAccountHandler\(\)/);
+  assert.match(await read('../api/ws.js'), /export default server/);
 });

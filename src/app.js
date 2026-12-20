@@ -722,4 +722,8 @@ import './modules/landing.js';
 import './modules/multiplayer-presentation.js';
 import './modules/multiplayer-arena.js';
 import './modules/deck-explorer.js';
+import './modules/deck-collection.js';
+import './modules/practice.js';
+import './modules/daily-decks.js';
+import './modules/daily-pod.js';
 import './modules/main.js';

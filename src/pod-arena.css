@@ -1,0 +1,221 @@
+/* Arena finish. The game still owns lane geometry, card measurements,
+   combat highlights and every custom playmat. */
+body.game-active #game.command-table {
+  --pod-edge: rgba(146, 199, 198, .19);
+  --pod-light: rgba(112, 197, 191, .085);
+  --pod-bar: linear-gradient(108deg, #12262c, #0c171f 56%, #0b141b);
+  --pod-fine: #b4c6c9;
+  --v3-line: var(--pod-edge);
+  --v3-muted: var(--pod-fine);
+  font-variant-numeric: tabular-nums;
+}
+
+body.game-active:not(.high-contrast) #game.command-table[data-playmat="felt"] {
+  --playmat-art:
+    repeating-linear-gradient(48deg, transparent 0 2px, rgba(171, 227, 214, .12) 2px 3px),
+    repeating-linear-gradient(-48deg, transparent 0 2px, rgba(8, 14, 18, .13) 2px 3px),
+    radial-gradient(ellipse at 42% 35%, #45978e, #215767 63%, #0a1621);
+}
+
+body.game-active:not(.high-contrast) #game.command-table .arenaheader {
+  background: linear-gradient(105deg, #10212a, var(--ds-table) 60%) !important;
+  border-bottom: 1px solid var(--pod-edge);
+}
+#game.command-table .arenaheader .phase {
+  color: var(--pod-fine);
+  font-family: var(--ds-font-body);
+}
+body.game-active #game.command-table .arenaheader .stepper .step.done {
+  color: var(--pod-fine);
+}
+body.game-active #game.command-table .arenaheader .phase b {
+  font-weight: 750 !important;
+  letter-spacing: -.025em !important;
+}
+body.game-active #game.command-table .arenaheader .phase :is(span, em)::before {
+  content: '·';
+  color: var(--ds-muted);
+}
+body.game-active:not(.high-contrast) #game.command-table .arenaheader .hudaction:not(.on, .armed, :hover, .solo-coach) {
+  border-color: var(--pod-edge) !important;
+  color: var(--ds-copy) !important;
+}
+#game.command-table .arenaheader :is(.hudaction, .ct-view-button) {
+  font-family: var(--ds-font-body);
+  font-weight: 700;
+  letter-spacing: .03em;
+}
+body.game-active #game.command-table .ticker {
+  color: var(--pod-fine);
+  background: rgba(var(--ds-table-rgb), .92);
+  line-height: 1.1;
+}
+
+/* A quieter frame around the art and a warm edge for the active seat. */
+body.game-active:not(.high-contrast) #game.command-table.ct-desktop-lands :is(.opphead, .ct-player-head):not(.ct-combat-selected) {
+  background: var(--pod-bar) !important;
+  border-color: var(--pod-edge);
+}
+body.game-active:not(.high-contrast) #game.command-table.ct-desktop-lands .opprow.active .opphead:not(.ct-combat-selected),
+body.game-active:not(.high-contrast) #game.command-table.ct-desktop-lands.human-turn .myboard .ct-player-head {
+  background: linear-gradient(100deg, rgba(var(--ds-accent-rgb), .15), transparent 66%), var(--pod-bar) !important;
+  box-shadow: inset 3px 0 var(--ds-accent);
+}
+#game.command-table.ct-desktop-lands :is(.opphead, .ct-player-head) .ct-portrait {
+  box-shadow: 0 0 0 1px rgba(var(--ds-accent-rgb), .35);
+  border-radius: 6px;
+}
+body.game-active #game.command-table.ct-desktop-lands .opphead .oppname {
+  font-family: var(--ds-font-body);
+  font-weight: 750;
+  color: var(--ds-text);
+}
+#game.command-table .opphead .ct-commander-name {
+  color: var(--pod-fine);
+  font-weight: 550;
+  letter-spacing: 0;
+}
+#game.command-table .ct-player-name > small,
+#game.command-table .handtools .handtoolstitle {
+  color: var(--pod-fine);
+}
+#game.command-table.ct-desktop-lands :is(.ct-player-head,.opphead) .zonecounter:not(.targetzone, :hover) {
+  background: rgba(var(--ds-table-rgb), .45);
+  border-color: var(--pod-edge);
+}
+body.game-active #game.command-table.ct-desktop-lands .ct-resource-dock {
+  background: rgba(var(--ds-table-rgb), .56);
+  border-color: var(--pod-edge);
+}
+body.game-active #game.command-table.ct-desktop-lands :is(.ct-resource-dock, .resourcezone) > .boardlanelabel {
+  color: var(--pod-fine);
+  letter-spacing: .06em !important;
+  font-size: 9px !important;
+}
+@media (min-width: 901px) and (min-height: 761px) {
+  /* Retain the card outlines on empty lanes, with the site's diamond mark. */
+  body.game-active:not(.high-contrast) #game.command-table :is(.oppstrip > .emptystrip, .mybattlefieldmain > .emptyrow)::before,
+  body.game-active:not(.high-contrast) #game.command-table .oppstrip:not(:has(.boardlane, .emptystrip))::after {
+    border: 1px solid var(--pod-edge);
+    background:
+      linear-gradient(-45deg, transparent 33%, currentColor 33% 37%, transparent 37%) left top / 50% 50%,
+      linear-gradient(45deg, transparent 33%, currentColor 33% 37%, transparent 37%) right top / 50% 50%,
+      linear-gradient(45deg, transparent 63%, currentColor 63% 67%, transparent 67%) left bottom / 50% 50%,
+      linear-gradient(-45deg, transparent 63%, currentColor 63% 67%, transparent 67%) right bottom / 50% 50%,
+      radial-gradient(circle, var(--pod-edge) 3px, transparent 4px 12px, var(--pod-edge) 12px 13px, transparent 14px);
+    background-repeat: no-repeat;
+    color: rgba(175, 223, 213, .12);
+    box-shadow: inset 0 0 0 4px rgba(8, 14, 18, .15);
+  }
+  body.game-active #game.command-table :is(.oppstrip > .emptystrip, .mybattlefieldmain > .emptyrow) {
+    letter-spacing: .085em;
+    font-weight: 600;
+    color: var(--pod-fine);
+  }
+}
+
+body.game-active:not(.high-contrast) #game.command-table .handwrap,
+body.game-active:not(.high-contrast) #game.command-table:not(.ct-expanded-decision) .ct-decision-rail {
+  background: var(--pod-bar);
+  border-color: var(--pod-edge);
+}
+body.game-active #game.command-table .pbtn.primary:not(:disabled) {
+  font-family: var(--ds-font-body);
+  font-weight: 750;
+  color: var(--ds-accent-ink);
+}
+body.game-active #game.command-table .modal[data-decision-type="mulligan"] {
+  border-color: rgba(var(--ds-accent-rgb), .34);
+  background-image: linear-gradient(150deg, var(--pod-light), transparent 50%);
+}
+#game.command-table .modal[data-decision-type="mulligan"] .bigcard {
+  border-color: var(--pod-edge);
+}
+#game.command-table .modal[data-decision-type="mulligan"] .bcname {
+  background: linear-gradient(0deg, #070f15 12%, rgba(7,15,21,.9) 66%, transparent);
+  color: var(--ds-text);
+  font-weight: 700;
+  line-height: 1.3;
+}
+#game.command-table .modal[data-decision-type="mulligan"] .decision-footer .pbtn.danger {
+  color: var(--ds-copy);
+  background: var(--ds-panel-raised);
+  border: 1px solid var(--ds-line);
+}
+#game.command-table .modal[data-decision-type="mulligan"] .decision-footer .pbtn.danger:hover {
+  border-color: var(--ds-accent-bright);
+  color: var(--ds-text);
+}
+@media (min-width: 901px) {
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar .ptext { font-size: 13px !important; }
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar .btnrow > .pbtn.primary:only-child {
+    min-height: 38px;
+    font-size: 13px;
+    padding-inline: 16px;
+  }
+  #game.command-table .ct-decision-rail .utilitybutton {
+    color: var(--ds-accent-bright);
+  }
+}
+/* The Coach button shares the existing toolbar. At laptop widths give its
+   space back to the tracker without shrinking button hit targets. */
+@media (min-width: 1251px) and (max-width: 1450px) {
+  body.game-active #game.command-table .arenaheader:has(.solo-coach) .phase {
+    flex-basis: 270px;
+  }
+}
+@media (max-width: 480px) {
+  body.game-active #game.command-table.ct-phone .arenaheader .phase {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+  }
+  body.game-active #game.command-table.ct-phone .arenaheader .phase em::before { content: none; }
+  body.game-active #game.command-table.ct-phone .arenaheader .phase em {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 10px;
+    line-height: 1.2;
+    letter-spacing: .045em;
+  }
+}
+@media (max-width: 900px) {
+  #game.command-table.ct-phone .ct-seat-ribbon {
+    background: var(--ds-table);
+  }
+  #game.command-table.ct-phone .ct-seat {
+    background: var(--pod-bar);
+    border-color: var(--pod-edge);
+    border-radius: 12px;
+    gap: 5px;
+    padding-right: 4px;
+  }
+  #game.command-table.ct-phone .ct-seat .ct-portrait {
+    width: 36px; height: 36px; border-radius: 9px;
+  }
+  #game.command-table.ct-phone .ct-seat:is(.active, .across, .selected) {
+    border-color: rgba(var(--ds-accent-rgb), .62);
+  }
+  #game.command-table.ct-phone .ct-seat .ct-seat-copy > b { color: var(--ds-text); }
+  #game.command-table.ct-phone .ct-seat .ct-seat-life > b {
+    font: inherit;
+    color: inherit;
+  }
+  #game.command-table.ct-phone .ct-seat.active .ct-seat-life > b::before { content: none; }
+  #game.command-table.ct-phone .ct-seat-copy:has(small) .ct-seat-life { font-size: 13px; }
+  #game.command-table.ct-phone .mobileviewtabs { background: var(--ds-table); }
+  #game.command-table.ct-phone .mobileviewtab:not(.on) { color: var(--pod-fine); }
+  #game.command-table.ct-phone .mobileviewtab.on { color: var(--ds-accent-bright); }
+  body.game-active #game.command-table.ct-phone .ct-player-head.ct-hero,
+  body.game-active #game.command-table.ct-phone[data-mobile-view='mine'] .handwrap {
+    background: var(--pod-bar);
+  }
+  body.game-active #game.command-table.ct-phone .ct-mobile-combat {
+    background: rgba(var(--ds-table-rgb), .84);
+  }
+}
+@media (max-width: 355px) {
+  #game.command-table.ct-phone .ct-seat .ct-portrait { width: 29px; height: 32px; }
+}

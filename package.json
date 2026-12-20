@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build-info.mjs && node scripts/build-live-config.mjs",
+    "build:web": "npm run build && node scripts/build-web.mjs",
     "build:startup": "node scripts/build-startup-catalog.mjs --write",
     "check:startup": "node scripts/build-startup-catalog.mjs --check",
     "db:migrate": "node scripts/migrate-postgres.mjs",
@@ -52,7 +53,8 @@
     "ws": "^8.21.3"
   },
   "devDependencies": {
-    "@capacitor/cli": "8.5.2"
+    "@capacitor/cli": "8.5.2",
+    "esbuild": "0.28.2"
   },
   "overrides": {
     "xcode": {

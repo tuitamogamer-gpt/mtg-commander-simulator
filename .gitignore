@@ -3,6 +3,7 @@
 node_modules/
 *.log
 output/
+dist/web/
 .claude/
 .gstack/
 .env*

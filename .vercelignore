@@ -18,4 +18,4 @@ dist/ios-web/
 dist/commander-ios-mac.zip
 deploy/
 .dockerignore
-api/account.js
+dist/web/

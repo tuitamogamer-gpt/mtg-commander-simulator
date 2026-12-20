@@ -6,6 +6,8 @@ import './account.js';
 import './catalog-summary.js';
 import './modules/player-tools.js';
 import './modules/landing.js';
+import './modules/daily-decks.js';
+import './modules/daily-pod.js';
 
 const root = document.querySelector('#setup');
 const page = root && root.querySelector('.mainmenu');
@@ -15,6 +17,9 @@ if (!root || !page) throw new Error('Commander Simulator entry shell is missing.
 if (!page.querySelector('.mainmenu-proof')) page.insertAdjacentHTML('beforeend', MTG.landingDetailsMarkup());
 MTG.syncLandingCounts(page);
 MTG.bindLandingPreview(page);
+MTG.bindDailyPod(page, async date => {
+  if (await loadGame('daily')) MTG.startDailyPod(date);
+});
 MTG.renderRecentShelf(page, async deck => {
   await loadGame('solo');
   MTG.showSetup?.({ mode: 'solo', deck });
@@ -83,7 +88,7 @@ function showLoading(mode) {
   veil.className = 'mainmenu-loadveil';
   veil.setAttribute('role', 'status');
   veil.setAttribute('aria-live', 'polite');
-  veil.innerHTML = `<div class="mainmenu-load-panel"><i aria-hidden="true"></i><span>OPENING THE TABLE</span><h2>${mode === 'online' ? 'Preparing Commander Live.' : mode === 'import' ? 'Opening your deck library.' : `Your next deck is waiting.`}</h2><p>This first visit may take a moment. Your decks and settings stay in place.</p><ol class="mainmenu-load-steps" aria-label="Loading steps"><li data-load-step="catalog"><b aria-hidden="true">1</b><span>Card collection<small>${MTG.landingCounts().decks} ready-to-play decks</small></span></li><li data-load-step="table"><b aria-hidden="true">2</b><span>Your table<small>Controls, rules and saved choices</small></span></li></ol><p class="mainmenu-load-status"></p></div>`;
+  veil.innerHTML = `<div class="mainmenu-load-panel"><i aria-hidden="true"></i><span>OPENING THE TABLE</span><h2>${mode === 'daily' ? 'Dealing the daily pod…' : mode === 'online' ? 'Preparing Commander Live.' : mode === 'import' ? 'Opening your deck library.' : `Your next deck is waiting.`}</h2><p>This first visit may take a moment. Your decks and settings stay in place.</p><ol class="mainmenu-load-steps" aria-label="Loading steps"><li data-load-step="catalog"><b aria-hidden="true">1</b><span>Card collection<small>${MTG.landingCounts().decks} ready-to-play decks</small></span></li><li data-load-step="table"><b aria-hidden="true">2</b><span>Your table<small>Controls, rules and saved choices</small></span></li></ol><p class="mainmenu-load-status"></p></div>`;
   root.appendChild(veil);
   updateLoadPhase(loadPhase);
   page.inert = true;
@@ -126,6 +131,13 @@ async function loadGame(mode = null) {
   try {
     if (!gameLoad) {
       gameLoad = (async () => {
+        const rules = document.querySelector('meta[name="rules-chunk"]')?.content;
+        if (rules) {
+          const preload = document.createElement('link');
+          preload.rel = 'modulepreload';
+          preload.href = rules;
+          document.head.append(preload);
+        }
         await import('./data.js');
         updateLoadPhase('table');
         // main.js leaves the entry to this page, which first decides whether
@@ -193,12 +205,12 @@ function openGuide(continueMode = null, deck = null) {
   dialog.setAttribute('tabindex', '-1');
   dialog.innerHTML = `
     <button type="button" class="mainmenu-onboarding-close" aria-label="Close first-game guide">×</button>
-    <header><span>FIRST GAME GUIDE</span><h2 id="public-guide-title">Four things before you sit down.</h2><p>You can reopen this guide from the main menu at any time.</p></header>
+    <header><span>FIRST GAME GUIDE</span><h2 id="public-guide-title">Your first game</h2><p>Choose a deck, keep an opening hand and play your first turn.</p></header>
     <div class="mainmenu-onboarding-grid">
-      <section><i aria-hidden="true">01</i><div><b>Your deck is complete</b><p>Every listed option is a fixed 100-card deck. Pick by feel first; the deck spotlight explains the plan.</p></div></section>
-      <section><i aria-hidden="true">02</i><div><b>You control one seat</b><p>The other seats never expose hidden cards. Local AI makes decisions without an external model API.</p></div></section>
+      <section><i aria-hidden="true">01</i><div><b>Your deck is complete</b><p>Each deck has 100 cards. Open Decklist to try a sample hand before you play.</p></div></section>
+      <section><i aria-hidden="true">02</i><div><b>You control one seat</b><p>Solo Coach can check your hand and suggest plays. The AI runs in your browser.</p></div></section>
       <section><i aria-hidden="true">03</i><div><b>HOLD opens priority</b><p>Arm HOLD when you want to respond. The game also stops automatically at the priority windows you choose.</p></div></section>
-      <section><i aria-hidden="true">04</i><div><b>Proceed protects clarity</b><p>Important spells, triggers, targets, and combat reviews wait until the table state is clear.</p></div></section>
+      <section><i aria-hidden="true">04</i><div><b>Review before you proceed</b><p>Read a spell or check the result of combat. Select Proceed when you are ready to continue.</p></div></section>
     </div>
     <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : 'Choose my first deck'}</button></footer>`;
   overlay.appendChild(dialog);
@@ -271,8 +283,8 @@ const liveOrigin = MTG.liveOrigin?.() || '';
 if (localStaticHost && !liveOrigin) {
   liveStatus.dataset.liveState = 'hosted';
   liveStatus.querySelector('b').textContent = 'Solo mode ready';
-  liveStatus.querySelector('small').textContent = 'Live rooms require the hosted build';
-} else if (!liveOrigin && !/(^|\.)vercel\.app$/i.test(location.hostname)) {
+  liveStatus.querySelector('small').textContent = 'Live rooms are currently unavailable';
+} else if (!liveOrigin && !/(^|\.)(vercel\.app|mtgpod\.xyz)$/i.test(location.hostname)) {
   liveStatus.dataset.liveState = 'hosted';
   liveStatus.querySelector('b').textContent = 'Solo mode ready';
   liveStatus.querySelector('small').textContent = 'Live support is checked when a room opens';
@@ -290,7 +302,7 @@ if (localStaticHost && !liveOrigin) {
     .catch(() => {
       liveStatus.dataset.liveState = 'hosted';
       liveStatus.querySelector('b').textContent = 'Solo mode ready';
-      liveStatus.querySelector('small').textContent = 'Live rooms require the hosted build';
+      liveStatus.querySelector('small').textContent = 'Live rooms are currently unavailable';
     })
     .finally(() => clearTimeout(timeout));
 }
