@@ -8,6 +8,12 @@ Choose a ready-to-play precon or import your own supported deck. Build a pod, pi
 
 **Daily pod** gives everyone the same four decks, AI styles and opening deal for a UTC date. Select a recent day, copy a challenge link or try to win in fewer turns. Results stay on this browser. Starting a challenge uses the normal solo save slot.
 
+**[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck or swap two seats. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview and waits for Start match. Starting a game uses your Solo save slot.
+
+Use **Compare** in the gallery or deck spotlight to check two lists side by side. Compare their mana curves, opening land odds and shared cards, then take either deck into the pod. The gallery keeps your search and page.
+
+During a game, open **Menu → Table → Match timeline** for life, creature and land totals across the turns seen in this session. Select a player to highlight their line. The chart keeps up to 400 turns locally in memory. A reconnect or restored checkpoint starts a new observation window. **Quick-play lands** in the same menu adds a Play button for an unambiguous land drop. It starts off and leaves card details available.
+
 Use **Cards** in deck search to find a list containing a particular card. In **Decklist**, inspect cards, export the list or try a sample hand. During a solo game, **Solo Coach** explains your opening hand and the moves available at your current decision. Its draw estimates use public deck counts and your hand.
 
 ![Commander Simulator Command Table showing the battlefield, player seats, hand, and action controls](assets/menu/command-table-preview.jpg)
@@ -65,7 +71,7 @@ Browse the [supported-card CSV](docs/catalog/imported-cards.csv), [remaining-car
 
 ### Recent additions
 
-- **Star Trek Commander:** all four official 100-card precons, 137 new native definitions, local card art and deck guides. These are previews for the 13 November release. [Import report](reports/decks/precon-trc-2026-10-29/README.md)
+- **Star Trek Commander** includes all four official 100-card precons, 137 new native definitions, local card art and deck guides. [Import report](reports/decks/precon-trc-2026-10-29/README.md)
 
 - **20 November bots attack before a board wipe, and the wipe's sounds:** a bot with a board wipe in hand cast it in its first main phase and then had nothing left to attack with. It now attacks first with everything the wipe would take anyway, for whatever damage gets through, and casts the wipe in its second main phase; nothing before the wipe may spend the mana it needs. A wipe that spares the bot's creatures (one-sided, or its hardest hitters survive it) still goes first, so they attack into an empty table; a creature that taps for mana pays for the wipe instead of attacking. In thirty-four whole bot games bots cast eight sweeps after attacking first; before the change it was none in ten. A sweep whose cost the table is reducing (Blasphemous Act) waits only when the bot can still pay for it if its attackers die. **The three sounds of a staged wipe** (build-up, impact, each card breaking) are now cut from sound effects generated with Fish Audio, edited the way a sound editor works with raw recordings: layered, sped up and slowed down, filtered and shaped, then held to the pack's loudness and tone. They were measured, not listened to. **The phone's hand** is a row of cards side by side again: the fan of overlapping cards from the day before is gone, the larger cards and the rest of the phone table stay. [Report](reports/releases/2026-11-20-attack-before-wipe.md)
 

@@ -1,0 +1,60 @@
+/* A separate action leaves the art available for inspection and dragging. */
+body.game-active #game.command-table .hand > .hcard:has(> .quick-land-actions)::after {
+  display: none;
+}
+#game.command-table .hand > .hcard > .quick-land-actions {
+  container: quick-land / size;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  border-radius: inherit;
+  overflow: hidden;
+}
+body.game-active #game.command-table .hand > .hcard .quick-land-actions > button {
+  all: unset;
+  display: flex;
+  box-sizing: border-box;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex: 1;
+  color: #edfff7;
+  font: 750 13px/1 var(--ds-font-body);
+}
+body.game-active #game.command-table .hand > .hcard .quick-land-actions > .quick-land-play {
+  flex: 0 0 34px;
+  border-top: 1px solid #92f7d3;
+  background: linear-gradient(180deg, #18594ff5, #073831);
+  box-shadow: 0 -4px 8px #03171355;
+  letter-spacing: .035em;
+  touch-action: manipulation;
+}
+body.game-active #game.command-table .hand > .hcard .quick-land-actions > .quick-land-play:is(:hover,:focus-visible) {
+  background: #216b5c;
+}
+body.game-active #game.command-table .hand > .hcard .quick-land-actions > button:focus-visible {
+  outline: 2px solid var(--ds-accent-bright, #ffd494);
+  outline-offset: -3px;
+}
+body.game-active #game.command-table .hand > .hcard:has(> .quick-land-actions):focus-within {
+  z-index: 6;
+}
+@media (pointer: coarse) {
+  body.game-active #game.command-table .hand > .hcard .quick-land-actions > .quick-land-play {
+    flex-basis: 44px;
+  }
+  /* In the compact dock the whole card still opens details. Expanding
+     the hand makes room for two separate thumb-sized controls. */
+  @container quick-land (height < 96px) or (width < 44px) {
+    body.game-active #game.command-table .hand > .hcard .quick-land-actions > .quick-land-play {
+      display: none;
+    }
+  }
+  @supports not (container-type: size) {
+    body.game-active #game.command-table .hand > .hcard .quick-land-actions > .quick-land-play {
+      display: none;
+    }
+  }
+}

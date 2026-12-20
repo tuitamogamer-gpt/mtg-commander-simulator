@@ -1902,6 +1902,45 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return weight(b) - weight(a) || a.iid - b.iid;
   }
 
+  const availableToBlock = card => (!card.tapped || card.cur.tappedCanBlockV43) && !card.cur.cantBlock;
+
+  // A weight-only cut can discard the only creature that can block a flyer,
+  // a shadow creature or a skulk attacker. Keep the search width unchanged,
+  // but reserve legal answers to the most restricted attackers first. This
+  // only selects candidates. The planner still decides the actual blocks.
+  function defensiveOptions(game, potential, attackers, limit) {
+    const ranked = potential.length > limit ? potential.slice().sort(byBlockingWeight) : potential;
+    const blockers = ranked.slice(0, limit);
+    // A pair's legality is stable throughout this one declaration. Reuse it
+    // across beam branches and greedy rounds, never across game decisions.
+    const legal = new Map(attackers.map(attacker =>
+      [attacker, new Set(blockers.filter(card => game.canBlock(card, attacker)))]));
+    if (ranked.length <= limit) return { blockers, legal };
+
+    const restricted = attackers.filter(card => legal.get(card).size < limit)
+      .sort((a, b) => legal.get(a).size - legal.get(b).size);
+    const reserved = new Set();
+    for (const attacker of restricted) {
+      const { min, max } = game.blockerBounds(attacker);
+      if (min > max || reserved.size + min > limit) continue;
+      const group = [...legal.get(attacker)].filter(card => !reserved.has(card)).slice(0, min);
+      for (let i = limit; group.length < min && i < ranked.length; i++) {
+        const card = ranked[i];
+        if (!reserved.has(card) && game.canBlock(card, attacker)) group.push(card);
+      }
+      // Never sacrifice a slot for half a menace block.
+      if (group.length === min) for (const card of group) reserved.add(card);
+    }
+    let last = blockers.length - 1;
+    for (const card of reserved) {
+      if (blockers.includes(card)) continue;
+      while (reserved.has(blockers[last])) last--;
+      blockers[last--] = card;
+      for (const attacker of attackers) if (game.canBlock(card, attacker)) legal.get(attacker).add(card);
+    }
+    return { blockers, legal };
+  }
+
   // Consider joint blocks atomically: one or two 1/1s can each be a bad block,
   // while three or four together kill a valuable commander. Cheap-damage and
   // durable-first prefixes cover those trades without an exponential subset
@@ -2115,6 +2154,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let assignments = [];
     let outcome = forecastCombat(game, player, attackers, assignments, initial);
     let score = scoreOutcome(outcome);
+    if (!attackers.length || !potential.length) return { assignments, outcome, score };
     // A token wall of 1/1s adds nothing but search cost: the greedy pass keeps
     // the bodies that can actually change a forecast. Without this cap the
     // declaration search grew with the square of the board and locked the tab.
@@ -2123,15 +2163,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const wide = attackers.length > FORECAST_ATTACKER_LIMIT || potential.length > WIDE_BOARD_SHIELDS;
     const shieldLimit = wide ? WIDE_BOARD_SWARM_SHIELDS : WIDE_BOARD_SHIELDS;
     const targetLimit = wide ? WIDE_BOARD_SWARM_BLOCK_TARGETS : WIDE_BOARD_BLOCK_TARGETS;
-    const available = potential.length > shieldLimit
-      ? potential.slice().sort(byBlockingWeight).slice(0, shieldLimit)
-      : potential.slice();
     const blockCandidates = blockTargets(game, player, attackers, targetLimit, initial);
+    const { blockers: available, legal: options } = defensiveOptions(game, potential, blockCandidates, shieldLimit);
     let rounds = 0;
     while (available.length && rounds++ < shieldLimit) {
       let best = null;
       for (const attacker of blockCandidates) {
-        const legal = available.filter(card => game.canBlock(card, attacker) && !assignments.some(pair => pair.blocker === card && pair.attacker === attacker));
+        const eligible = options.get(attacker);
+        const legal = available.filter(card => eligible.has(card) && !assignments.some(pair => pair.blocker === card && pair.attacker === attacker));
         const already = assignments.filter(pair => pair.attacker === attacker).length;
         const bounds = game.blockerBounds(attacker);
         if (already >= bounds.max) continue;
@@ -2190,7 +2229,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // between opponents. In particular, an early opponent's end step is not the
   // last opponent's end step. Cache only within this immutable decision window.
   function tapDefense(game, player) {
-    const blockers = game.creatures(player).filter(card => !card.tapped && !card.cur.cantBlock);
+    const blockers = game.creatures(player).filter(availableToBlock);
     const windows = [];
     const active = game.players.indexOf(game.turnPlayer);
     for (let offset = game.turnPlayer === player ? 1 : 0; offset < game.players.length; offset++) {
@@ -2215,7 +2254,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const removed = new Set(taps);
       const key = taps.map(card => card.iid).sort((a, b) => a - b).join(',') + ':' + lifeLoss;
       if (cache.has(key)) return cache.get(key);
-      let remaining = blockers.filter(card => !removed.has(card));
+      let remaining = blockers.filter(card => !removed.has(card) || card.cur.tappedCanBlockV43);
       let position = { life: player.life - lifeLoss, poison: player.poison || 0,
         commanderDamage: { ...player.commanderDamage } };
       let danger = combatDanger({ ...position, lethal: position.life <= 0 });
@@ -2438,7 +2477,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         game.canAttackAtAll(card);
       const lethalAttack = attackReady && player.opponents(game).some(opponent => {
         if (!game.canAttackTarget(card, opponent)) return false;
-        const blockers = game.creatures(opponent).filter(c => !c.tapped);
+        const blockers = game.creatures(opponent).filter(availableToBlock);
         return survivalBlocks(game, opponent, [card], blockers).outcome.lethal;
       });
       const cost = 0.6 + Math.max(0, card.power) * (attackReady ? 0.9 : 0.12) +
@@ -2462,7 +2501,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         .sort((a, b) => (a.cost - a.gain * 0.6) - (b.cost - b.gain * 0.6))
         .slice(0, 32);
     }
-    const blockers = game.creatures(player).filter(card => !card.tapped && !card.cur.cantBlock);
+    const blockers = game.creatures(player).filter(availableToBlock);
     const before = stationDefense(game, player, blockers);
     const plans = complete.length ? complete : game.phase === 'main2'
       ? ranked.map(card => ({ picks: [card], gain: gain(card), cost: tapCost(card) })) : [];
@@ -2470,7 +2509,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const cheapPlans = plans.sort((a, b) => a.cost - b.cost ||
       Math.max(0, a.gain - need) - Math.max(0, b.gain - need)).slice(0, 12);
     for (const plan of cheapPlans) {
-      let remaining = blockers.filter(card => !plan.picks.includes(card));
+      let remaining = blockers.filter(card => !plan.picks.includes(card) || card.cur.tappedCanBlockV43);
       if (charge + plan.gain >= finalTier && !source.is('Creature') && !source.tapped && !source.cur.cantBlock) {
         // A read-only projected body credits the blocker Station unlocks.
         // Do not recalc/mutate the live board while evaluating an AI choice.
@@ -2507,7 +2546,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     for (const target of new Set(assignments.map(item => item.target))) {
       const defender = MTG.defendingPlayerV92(target);
       const attackers = assignments.filter(item => item.target === target).map(item => item.card);
-      const potential = game.creatures(defender).filter(card => !card.tapped && !dead.has(card));
+      const potential = game.creatures(defender).filter(card => availableToBlock(card) && !dead.has(card));
       const defense = survivalBlocks(game, defender, attackers, potential);
       for (const card of defense.outcome.dead) {
         dead.add(card);
@@ -2524,8 +2563,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     if (opponents.length && eliminated.size === opponents.length && life > 0) return 1000000;
     const tradeBalance = killedValue * 0.45 - lostValue * 0.7;
-    let blockers = game.creatures(player).filter(card => !card.tapped && !card.cur.cantBlock && !dead.has(card) && !removed.has(card) && !gone(card) &&
-      !assignments.some(item => item.card === card && !card.kw('vigilance')));
+    let blockers = game.creatures(player).filter(card => availableToBlock(card) && !dead.has(card) && !removed.has(card) && !gone(card) &&
+      !assignments.some(item => item.card === card && !card.kw('vigilance') && !card.cur.tappedCanBlockV43));
     let position = { life, poison: player.poison || 0, commanderDamage: Object.assign({}, player.commanderDamage), freshTurn: true };
     let danger = 0;
     // Every surviving rival gets a turn before our next untap. Currently
@@ -2589,10 +2628,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // search for every partial declaration multiplied the cost on wide boards.
     // Full first/normal damage forecasts are reserved for the final candidates.
     const reserve = assignments => {
-      const key = assignments.filter(item => !item.card.kw('vigilance')).map(item => item.card.iid).join(',');
+      const committed = assignments.filter(item => !item.card.kw('vigilance') && !item.card.cur.tappedCanBlockV43);
+      const key = committed.map(item => item.card.iid).join(',');
       if (reserveCache.has(key)) return reserveCache.get(key);
-      const attacking = new Set(assignments.filter(item => !item.card.kw('vigilance')).map(item => item.card));
-      const shields = ownCreatures.filter(card => !card.tapped && !card.cur.cantBlock && !attacking.has(card) && !(swept && swept(card)))
+      const attacking = new Set(committed.map(item => item.card));
+      const shields = ownCreatures.filter(card => availableToBlock(card) && !attacking.has(card) && !(swept && swept(card)))
         .sort((a, b) => b.toughness - a.toughness || a.iid - b.iid).slice(0, WIDE_BOARD_SHIELDS);
       let incoming = 0;
       for (const rival of player.opponents(game)) {
@@ -2725,10 +2765,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const attackers = (q.attackers || []).slice();
     // Sto blokera je isto što i sto poteza u beamu: cijena raste linearno po
     // kandidatu, a razlika u odbrani ne. Traže se najkorisnija tijela.
-    const potential = allPotential.length > WIDE_BOARD_SHIELDS
-      ? allPotential.slice().sort(byBlockingWeight).slice(0, WIDE_BOARD_SHIELDS).sort((a, b) => a.iid - b.iid)
-      : allPotential;
     const blockCandidates = blockTargets(game, player, attackers, WIDE_BOARD_BLOCK_TARGETS);
+    const { blockers: potential, legal: options } = defensiveOptions(game, allPotential, blockCandidates, WIDE_BOARD_SHIELDS);
+    if (allPotential.length > WIDE_BOARD_SHIELDS) potential.sort((a, b) => a.iid - b.iid);
     const initial = { baseDamage: new Map(), partnerGroups: partnerGroups(game) };
     const score = assignments => defenseScore(game, player, forecastCombat(game, player, attackers, assignments, initial));
     // Ključ plana je determinističan tie-break, ali njegovo građenje iz stotinu
@@ -2737,10 +2776,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       : (plan._key = actionKey({ kind: 'declareBlockers', assignments: plan.assignments }));
     let beam = [{ assignments: [], score: 0 }];
     for (const blocker of potential) {
+      const eligible = blockCandidates.filter(attacker => options.get(attacker).has(blocker));
       const next = [];
       for (const node of beam) {
         next.push({ assignments: node.assignments.slice(), score: score(node.assignments) });
-        const legal = blockCandidates.filter(attacker => game.canBlock(blocker, attacker) && node.assignments.filter(pair => pair.attacker === attacker).length < game.blockerBounds(attacker).max);
+        const legal = eligible.filter(attacker => node.assignments.filter(pair => pair.attacker === attacker).length < game.blockerBounds(attacker).max);
         const capacity = Math.min(legal.length, game.blockerCapacity(blocker));
         const groups = capacity === 1 ? legal.map(attacker => [attacker]) : combinations(legal, 1, capacity, Math.max(config.beamWidth * 2, 12));
         if (capacity > 1) groups.push(legal.slice(0, capacity));
@@ -4108,7 +4148,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   function wipeCombatLoss(game, player, removes) {
-    let blockers = game.creatures(player).filter(card => !removes(card) && !card.tapped && !card.cur.cantBlock);
+    let blockers = game.creatures(player).filter(card => !removes(card) && availableToBlock(card));
     let position = { life: player.life, poison: player.poison || 0, commanderDamage: { ...player.commanderDamage }, freshTurn: true };
     const seat = game.players.indexOf(player);
     const ordered = game.players.slice(seat + 1).concat(game.players.slice(0, seat));
@@ -6368,7 +6408,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // guaranteed finish. Leave mana and sequencing choices to the planner.
       const attackers = eligible.filter(card => legal.get(card).includes(opponent) && game.attackTargetIsFree(card, opponent));
       if (!attackers.length || !game.attackGroupLegal(attackers)) continue;
-      const blockers = game.creatures(opponent).filter(card => !card.tapped && !card.cur.cantBlock);
+      const blockers = game.creatures(opponent).filter(availableToBlock);
       const defense = survivalBlocks(game, opponent, attackers, blockers);
       if (defense.outcome.lethal) return opponent;
     }

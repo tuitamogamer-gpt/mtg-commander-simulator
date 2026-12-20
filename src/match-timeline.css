@@ -1,0 +1,69 @@
+#game .trends-link {
+  display:inline-flex; align-items:center; justify-content:center; min-height:42px; flex:none;
+  color:var(--ds-accent-bright); border:1px solid var(--ds-line); background:#eeb75c0b;
+  cursor:pointer;border-radius:8px;padding:7px 12px; font:700 13px/1.3 var(--ds-font-body);
+}
+#game .trends-link:hover { border-color:var(--ds-accent) }
+#game .activitylog .trends-link { margin-left:auto }
+.match-trends {
+  width:min(770px,calc(100% - 20px));max-width:none;margin:auto;max-height:calc(100dvh - 24px);
+  padding:0;color:#f7f6ef;background:linear-gradient(145deg,#122b32,#0c1921 52%,#08151a);
+  border:1px solid #627c7c;border-radius:17px;box-shadow:0 30px 90px #000c;
+  font:600 14px/1.35 var(--ds-font-body);overscroll-behavior:contain;scrollbar-width:thin;
+}
+.match-trends[open] { display:flex;flex-direction:column }
+.match-trends::backdrop { background:#00070cce;backdrop-filter:blur(7px) }
+.match-trends, .match-trends * {box-sizing:border-box}
+.match-trends header {display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 26px 14px}
+.match-trends header small {color:#ffcf80;font-size:11px;letter-spacing:.13em}
+.match-trends h2 {margin:5px 0 0;color:#fff6e6;font:600 35px/1.12 Spectral,Georgia,serif;letter-spacing:-.035em}
+.match-trends section {padding:4px 26px 24px;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.match-trends button { color:inherit;background:#06141c77;border:1px solid #8ecacc42;font:inherit;padding:6px 14px;min-width:44px;min-height:44px;cursor:pointer;border-radius:8px }
+.match-trends button:disabled { opacity:.4;cursor:default }
+.match-trends button:not(:disabled):hover { border-color:#e8c183 }
+.match-trends :focus-visible { outline:2px solid #ffdfab;outline-offset:-2px }
+.match-trends .trends-x {font:400 24px/1 Arial;border-radius:50%;padding:3px}
+.trends-tabs,.trends-nav { display:flex;gap:7px;align-items:center }
+.trends-tabs button {flex:1}
+.trends-tabs button[aria-pressed="true"] { color:#ffdc9b;border-color:#ffc573a1;background:#ab73212b }
+.trends-chart {position:relative;background:#06121982;border:1px solid #b6efe51c;margin:12px 0 4px;padding:0 8px 0 35px;border-radius:10px}
+.trends-chart svg { display:block;width:100%;height:clamp(95px,18vh,165px);cursor:crosshair }
+.trends-chart::before,.trends-chart::after { position:absolute;pointer-events:none;left:10px;font:600 11px/1.4 var(--ds-font-mono);color:#aed0cd;text-shadow:0 1px 3px #000 }
+.trends-chart::before {content:attr(data-high);top:2px}
+.trends-chart::after {content:attr(data-low);bottom:2px}
+.trends-nav input {width:100%;min-width:0;height:44px;cursor:pointer;accent-color:#ffd187}
+.trends-nav button {border-color:transparent;background:transparent;font-size:18px}
+.trends-turn {margin:10px 0;font-size:17px;font-weight:750;color:#fff0ce}
+.trends-seats { display:grid; grid-template-columns:repeat(auto-fit,minmax(133px,1fr));gap:9px }
+.match-trends .trends-player {display:grid;grid-template-columns:30px 1fr auto;gap:4px 9px;padding:11px;border-radius:8px;background:#05121992;border-top:2px solid var(--seat-color);align-items:center;text-align:left;min-width:0}
+.match-trends .trends-player[aria-pressed=true] {border-color:var(--seat-color);background:#253a45}
+.trends-player img { width:30px;height:30px;object-fit:cover;border-radius:50% }
+.trends-player span { grid-column:2/4;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--seat-color) }
+.trends-player strong {grid-column:1/3;font-size:24px;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.trends-player small {color:#a8b6bb;font-size:13px}
+.trends-player small.up {color:#8ce3ba}
+.trends-player small.down {color:#ff9785}
+.trends-info { margin:18px 0 8px;color:#adbfc2;font-size:12px }
+.trends-log {list-style:none;padding:0;margin:0;max-height:155px;overflow:auto;scrollbar-width:thin;border-top:1px solid #9dc6c232}
+.trends-log li {padding:8px 0;border-bottom:1px solid #a9dfe016;overflow-wrap:anywhere;line-height:1.5;font-weight:500}
+@media(max-width:580px) {
+  .match-trends h2 {font-size:28px}
+  .match-trends header { padding:12px 13px 8px }
+  .match-trends section { padding:4px 12px 14px }
+  .trends-tabs button {padding-inline:5px;font-size:13px}
+  .trends-seats { grid-template-columns:1fr 1fr;gap:6px }
+  .match-trends .trends-player {min-width:0;grid-template-columns:24px 1fr auto;padding:7px;gap:1px 5px}
+  .trends-player img {width:24px;height:24px}
+  .trends-player span,.trends-player small {font-size:12px}
+  .trends-player strong {font-size:21px}
+  .trends-log { max-height:none;overflow:visible }
+  #game .activitylog .cardinspectionlabel {display:none}
+  #game .activitylog .mtitle {font-size:19px;white-space:nowrap}
+  #game .activitylog .zonebrowserhead {gap:6px}
+  #game .activitylog .trends-link {padding-inline:7px}
+}
+@media(max-height:490px) {
+  .match-trends header {padding:6px 15px}
+  .match-trends header small {display:none}
+  .match-trends h2 {font-size:24px}
+}

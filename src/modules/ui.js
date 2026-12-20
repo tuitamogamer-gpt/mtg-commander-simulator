@@ -154,6 +154,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const preferences = MTG.playerPreferences?.() || { handSort: 'draw', handSize: 'standard', speed: 'normal' };
       this.handSort = preferences.handSort;
       this.handSize = preferences.handSize;
+      this.quickPlayLands = preferences.quickPlayLands === true;
       this.speed = preferences.speed;
       this.combatAnimationEnabled = MTG.combatAnimationPreference?.() ?? (preferences.combatAnimationEnabled !== false);
       this.arenaBackground = preferences.arenaBackground || 'table';
@@ -1112,6 +1113,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this._queuedRender = null;
       try {
         this.liveSession?.prepareRender();
+        U.trackTableTurn?.(this.game);
         if (this.game) this.bindDecisionWaits(this.game);
         this.renderArena();
         this.liveSession?.renderControls();
@@ -2207,6 +2209,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     renderSidebarLog(g) {
       const lp = el('div', 'sidelog diplomacylog');
       lp.appendChild(el('div', 'sidetitle', 'GAME LOG'));
+      const timeline = el('button', 'trends-link', 'Match timeline');
+      timeline.type = 'button';
+      timeline.onclick = () => U.openMatchTimeline(this);
+      lp.appendChild(timeline);
       const list = el('div', 'sideloglist');
       for (const entry of g.log.slice(-120)) list.appendChild(el('div', 'll k-' + (entry.cls || entry.kind || 'x'), esc(entry.msg)));
       lp.appendChild(list);
@@ -3174,6 +3180,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
       action('Table information', 'Stack, damage and threat', () => this.openUtility('table'));
       action('Game log', `${g.log.length} events`, () => this.openUtility('log'));
+      action('Match timeline', 'Life, creatures and lands by turn', () => U.openMatchTimeline(this));
       const account = globalThis.MTGAccount;
       const soloSaveAvailable = !!MTG.activeAccountMatch?.setup;
       if (soloSaveAvailable && account?.user) {
@@ -4235,6 +4242,53 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return this.makeKeyboardButton(d, `${accessibleName}. Open card details.`);
     }
 
+    canQuickPlayLand(g, card, q) {
+      const me = this.me;
+      if (!this.quickPlayLands || this.game !== g || !q || this.pending?.q !== q || q.type !== 'main' ||
+          me !== g.turnPlayer || (q.player && q.player !== me) || me.lost || g.gameOver || g.lastResortPaused ||
+          this.accountReplay || g.stack.length ||
+          !['main1', 'main2'].includes(g.phase) || (q.phase && q.phase !== g.phase)) return false;
+      const live = this.liveSession;
+      if (live && (live.sending || live.room?.phase !== 'running' || live.room.protocolMismatch)) return false;
+      // Never guess a face, cost or alternative hand ability. Only offer a
+      // shortcut for the same unambiguous land action as the card sheet.
+      if (card.zone !== 'hand' || card.owner !== me || !me.hand.includes(card) || !card.is('Land') ||
+          card.faceDown || card.oracleFaces || card.def.oracleFaces || card.def.oracleFace ||
+          card.name.includes(' // ') || card.def.backFace ||
+          card.def.adventure || card.def.modal || card.def.plotFace) return false;
+      return q.lands?.filter(land => land === card).length === 1 &&
+        !q.casts?.some(entry => entry.card === card) && !q.acts?.some(entry => entry.card === card);
+    }
+
+    addQuickLandActions(node, g, card, question) {
+      const version = card.zoneVersion;
+      const actions = el('span', 'quick-land-actions');
+      const inspect = el('button', 'quick-land-inspect');
+      inspect.type = 'button';
+      inspect.title = `Inspect ${card.name}`;
+      inspect.setAttribute('aria-label', inspect.title);
+      inspect.onclick = node.onclick;
+      node.onclick = null;
+      const play = el('button', 'quick-land-play', 'Play');
+      play.type = 'button';
+      play.title = `Play ${card.name} now`;
+      play.setAttribute('aria-label', play.title);
+      // Keep the art draggable and the explicit play target independent.
+      play.onpointerdown = event => event.stopPropagation();
+      play.onclick = event => {
+        event.stopPropagation();
+        if (!play.isConnected || card.zoneVersion !== version || this.sheet || this.quickMenuOpen ||
+            this.arenaDragState || !this.canQuickPlayLand(g, card, question)) return;
+        // A local effect can change the remaining land drops. Live clients
+        // only have the host's offered actions and projected public data.
+        if (!g.onlinePresentation && !g.playableLands(this.me).includes(card)) return;
+        this.submitAction({ kind: 'land', card }, question);
+      };
+      actions.appendChild(inspect);
+      actions.appendChild(play);
+      node.appendChild(actions);
+    }
+
     renderHand(g) {
       const me = this.me;
       const wrap = el('div', 'handwrap');
@@ -4252,7 +4306,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         event.preventDefault();
         event.stopPropagation();
         if (next) {
-          next.focus({ preventScroll: true });
+          (next.querySelector('.quick-land-inspect') || next).focus({ preventScroll: true });
           next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         }
       };
@@ -4421,6 +4475,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         } else {
           if (castable.has(c)) d.classList.add('castable');
           d.onclick = () => { this.sheet = { card: c }; this.render(); };
+        }
+        if (d.classList.contains('castable') && this.canQuickPlayLand(g, c, actionQ)) {
+          this.addQuickLandActions(d, g, c, actionQ);
+          row.appendChild(d);
+          continue;
         }
         const handAction = d.classList.contains('targetable')
           ? 'Legal target. Select this card.'
@@ -6947,6 +7006,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const head = el('header', 'zonebrowserhead');
       head.appendChild(el('div', '', '<span class="cardinspectionlabel">Public table history</span><h2 class="mtitle">Game log</h2>'));
       const dismiss = () => { this.showLog = false; this.render(); };
+      const timeline = el('button', 'trends-link', 'Timeline');
+      timeline.type = 'button'; timeline.onclick = () => U.openMatchTimeline(this);
+      head.appendChild(timeline);
       const topClose = el('button', 'cardinspectionclose', '×'); topClose.type = 'button';
       topClose.setAttribute('aria-label', 'Close game log'); topClose.onclick = dismiss; head.appendChild(topClose);
       ov.appendChild(head);
@@ -7338,6 +7400,9 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const log = el('button', 'pbtn', 'View full log');
       log.onclick = () => { this.showLog = true; ov.remove(); this.render(); };
       actions.appendChild(log);
+      const timeline = el('button', 'pbtn', 'Match timeline');
+      timeline.onclick = () => U.openMatchTimeline(this);
+      actions.appendChild(timeline);
       m.appendChild(actions);
       ov.appendChild(m);
       return ov;
@@ -7426,6 +7491,9 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const log = el('button', 'pbtn', 'View full log');
       log.onclick = () => { this.showLog = true; ov.remove(); this.render(); };
       actions.appendChild(log);
+      const timeline = el('button', 'pbtn', 'Match timeline');
+      timeline.onclick = () => U.openMatchTimeline(this);
+      actions.appendChild(timeline);
       if (globalThis.MTGAccount?.user) {
         const profile = el('button', 'pbtn', 'Profile & stats');
         profile.onclick = () => globalThis.MTGAccount.open('profile');

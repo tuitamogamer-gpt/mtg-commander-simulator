@@ -1,0 +1,179 @@
+/* The same entry point is available in the gallery and in a deck spotlight. */
+#setup[data-setup-stage="deck"] .deckexploreractions { flex-direction: row; gap: 8px; align-items: center; }
+#setup .deckcompare-open {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  padding: 0 15px; min-height: 44px; background: #12272c; color: #b2ece4;
+  border: 1px solid #315456; border-radius: 9px; cursor: pointer; font: 650 13px var(--ds-font-body);
+}
+#setup .deckcompare-open .gameicon { width: 17px; height: 17px; }
+#setup .deckcompare-open:hover { border-color: #77cfc6; }
+#setup .deckspotlighttoolbar .deckcompare-open { margin-left: auto; }
+#setup .deckexplorerhead .deckdiscovery[open] > summary { padding-right: 285px; }
+#setup .deckcompare-open:focus-visible,
+#setup .deckcompare :is(button, summary, input, .dcp-body):focus-visible,
+#setup .deckcompare .dcp-slot:focus-within { outline: 2px solid #ffdb97; outline-offset: -3px; }
+html:has(.deckcompare[open]) { overflow: hidden; }
+
+#setup .deckcompare {
+  --a: #ffcc83; --b: #87e1d4; --muted: #afc4c8; --line: #283c42; --pad: 24px;
+  padding: 0; margin: auto; color: #f4f6f5; color-scheme: dark;
+  width: min(820px, calc(100% - 32px)); max-width: none;
+  height: min(832px, calc(100dvh - 36px)); max-height: calc(100% - 24px);
+  border-radius: 18px; border: 1px solid #52605b; background: #0b151b;
+  box-shadow: 0 26px 96px #000b; overflow: hidden;
+  font: 500 14px/1.4 var(--ds-font-body);
+}
+#setup .deckcompare[open] { display: grid; grid-template-rows: auto auto auto minmax(0, 1fr) auto; }
+#setup .deckcompare::backdrop { background: #02070bcc; backdrop-filter: blur(8px); }
+#setup .deckcompare [hidden] { display: none !important; }
+#setup .deckcompare :is(button, input, select, summary) { font-family: inherit; }
+#setup .deckcompare button { cursor: pointer; }
+#setup .dcp-top {
+  display: flex; align-items: center; justify-content: space-between; padding: 10px var(--pad);
+}
+#setup .dcp-top h2 { color: #f4efe6; font: 600 29px/1.15 Spectral, Georgia, serif; letter-spacing: -.035em; margin: 0; }
+#setup .dcp-close {
+  border: 1px solid #30444b; color: #e1edec; background: #14232a; border-radius: 50%; width: 44px; height: 44px;
+  padding: 0; font-size: 24px; line-height: 1;
+}
+#setup .dcp-pair, #setup .dcp-foot { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding-inline: var(--pad); }
+#setup .dcp-pair > :first-child, #setup .dcp-foot > :first-child { --side: var(--a); }
+#setup .dcp-pair > :last-child, #setup .dcp-foot > :last-child { --side: var(--b); }
+#setup .dcp-slot {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; justify-content: flex-end;
+  min-height: clamp(130px, 19dvh, 164px); padding: 48px 16px 12px; border-radius: 11px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--side), transparent 56%);
+}
+#setup .dcp-slot:is(:hover,:focus-within) { border-color: var(--side); }
+#setup .dcp-art, #setup .dcp-art::after, #setup .dcp-slot .dcp-select { position: absolute; inset: 0; width: 100%; height: 100%; }
+#setup .dcp-slot .dcp-select { cursor: pointer; color: #f4f6f5; background: #0b151b; opacity: 0; font-size: 16px; }
+#setup .dcp-art { display: flex; z-index: -1; }
+#setup .dcp-art img { min-width: 0; flex: 1; object-fit: cover; object-position: 50% 34%; }
+#setup .dcp-art::after { content: ""; background: linear-gradient(#02071135, #08121b22 20%, #050d15cf 70%, #050d15fd); }
+#setup .dcp-letter, #setup .dcp-colors {
+  position: absolute; top: 10px; padding: 5px; display: flex; align-items: center; justify-content: center;
+  line-height: 1; color: var(--side); background: #030b10d9; border-radius: 6px;
+}
+#setup .dcp-letter { left: 12px; width: 28px; height: 28px; border: 1px solid currentColor; font-weight: 800; }
+#setup .dcp-colors { right: 12px; gap: 3px; }
+#setup .dcp-colors img { width: 18px; height: 18px; }
+#setup .dcp-name {
+  position: relative; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; padding-right: 18px; font: 720 20px/1.15 var(--ds-font-body);
+  letter-spacing: -.02em; color: #fff; text-shadow: 0 1px 4px #000; overflow-wrap: anywhere;
+}
+#setup .dcp-name::after {
+  content: ""; width: 8px; height: 8px; flex: none; border: solid var(--side); border-width: 0 2px 2px 0;
+  position: absolute; right: 3px; top: 50%; transform: translateY(-65%) rotate(45deg);
+}
+#setup .dcp-commander { font-size: 13px; color: var(--side); margin-top: 5px; overflow-wrap: anywhere; }
+#setup .dcp-tabs {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 10px var(--pad) 0; border-bottom: 1px solid var(--line);
+}
+#setup .dcp-tabs button {
+  min-height: 46px; background: transparent; color: var(--muted); font-size: 13px; padding: 4px;
+  border: 0; border-bottom: 2px solid transparent; border-radius: 6px 6px 0 0; font-weight: 650;
+}
+#setup .dcp-tabs button b { margin-left: 4px; font-variant-numeric: tabular-nums; }
+#setup .dcp-tabs button[data-view="a"] b { color: var(--a); }
+#setup .dcp-tabs button[data-view="b"] b { color: var(--b); }
+#setup .dcp-tabs button[aria-pressed="true"] { border-color: var(--a); background: #15272d; color: #fff; }
+#setup .dcp-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding-inline: var(--pad); scrollbar-width: thin; }
+#setup .dcp-overview { padding-block: 10px 16px; }
+#setup .dcp-metric {
+  display: grid; grid-template-columns: 1fr minmax(140px, 32%) 1fr; align-items: center; min-height: 37px;
+  border-bottom: 1px solid var(--line); text-align: center;
+}
+#setup .dcp-metric span { font-size: 13px; }
+#setup .dcp-metric b { font: 700 16px/1.25 var(--ds-font-body); font-variant-numeric: tabular-nums; }
+#setup :is(.dcp-metric, .dcp-bin) > :first-child, #setup .dcp-cards summary > b:first-of-type { color: var(--a); }
+#setup .dcp-metric > b:last-child, #setup .dcp-bin > :nth-child(2), #setup .dcp-cards summary > b:last-of-type { color: var(--b); }
+#setup .dcp-note { font-size: 12px; margin: 9px 0 0; color: var(--muted); text-align: center; }
+#setup .dcp-overview h3 { margin: 22px 0 8px; font: 700 16px/1.2 var(--ds-font-body); }
+#setup .dcp-chart { display: grid; grid-template-columns: repeat(8, 1fr); padding-top: 16px; }
+#setup .dcp-bin {
+  display: grid; justify-content: center; grid-template-columns: repeat(2, minmax(0, 26px));
+  grid-template-rows: clamp(60px, 9dvh, 85px) auto; column-gap: 3px; text-align: center;
+}
+#setup .dcp-bin > span { grid-column: 1 / -1; font: 650 13px/1.2 var(--ds-font-body); padding-top: 7px; color: var(--muted); }
+#setup .dcp-bar {
+  position: relative; height: max(1px, var(--height)); align-self: end; border-radius: 3px 3px 0 0; background: currentColor;
+}
+#setup .dcp-bar b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); font-size: 12px; font-variant-numeric: tabular-nums; }
+#setup .dcp-filter { display: flex; align-items: center; gap: 12px; padding-block: 12px; background: #0b151b; position: sticky; top: 0; z-index: 1; }
+#setup .dcp-filter input { background: #112127; border: 1px solid #36515b; border-radius: 8px; font-size: 16px; color: #fff; padding: 8px 12px; min-height: 44px; min-width: 0; flex: 1; }
+#setup .dcp-filter small, #setup .dcp-empty { color: var(--muted); }
+#setup .dcp-cards details { border-top: 1px solid var(--line); }
+#setup .dcp-cards summary {
+  cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto auto 16px; align-items: center; gap: 14px;
+  min-height: 52px; padding: 8px; font-size: 13px; scroll-margin-top: 70px; font-variant-numeric: tabular-nums;
+}
+#setup .dcp-cards summary::-webkit-details-marker { display: none; }
+#setup .dcp-cards summary::after { content: "+"; text-align: center; font-size: 20px; color: var(--muted); }
+#setup .dcp-cards details[open] summary::after { content: "−"; }
+#setup .dcp-card-name { display: grid; gap: 3px; overflow-wrap: anywhere; }
+#setup .dcp-card-name small { color: var(--muted); font-size: 12px; }
+#setup .dcp-rules { font-size: 14px; padding: 4px 8px 16px; margin: 0; white-space: pre-line; color: #c3d6da; line-height: 1.55; }
+#setup .dcp-foot { padding-block: 13px; border-top: 1px solid var(--line); background: #0e1b21; }
+#setup .dcp-use {
+  border-radius: 9px; min-height: 46px; color: #0d1b20; font-weight: 760; font-size: 14px; background: var(--side);
+  border: 1px solid #fff5; box-shadow: inset 0 1px #fff5, inset 0 -2px #0002;
+}
+#setup :is(.dcp-use, .dcp-close):hover { filter: brightness(1.1); }
+#setup .dcp-tabs button:hover, #setup .dcp-cards summary:hover { background-color: #182e34; }
+
+@media (max-width: 600px) {
+  #setup[data-setup-stage="deck"] .deckexplorerhead { gap: 6px; align-items: center; }
+  #setup .deckexplorerhead .deckdiscovery[open] > summary { padding-right: 200px; }
+  #setup .deckexplorerhead .deckdiscovery > summary span, #setup .deckexploreractions .gameicon { display: none; }
+  #setup .deckexplorerhead .deckdiscovery > summary { line-height: 1.3; }
+  #setup[data-setup-stage="deck"] .deckexploreractions { gap: 5px; align-self: center; }
+  #setup .deckspotlight .deckspotlighttoolbar { gap: 8px; }
+  #setup .deckcompare-open, #setup[data-setup-stage="deck"] .surprisedeck { font-size: 12px; padding-inline: 9px; }
+  #setup .deckcompare {
+    --pad: 14px; width: 100%; height: 100dvh; max-height: 100%; border: 0; border-radius: 0;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  }
+  #setup .dcp-top { padding-block: 7px; }
+  #setup .dcp-top h2 { font-size: 25px; }
+  #setup .dcp-pair, #setup .dcp-foot { gap: 8px; }
+  #setup .dcp-slot { min-height: 128px; padding: 48px 9px 10px; }
+  #setup .dcp-name { font-size: 15px; }
+  #setup .dcp-commander { font-size: 12px; line-height: 1.3; }
+  #setup .dcp-letter { left: 7px; top: 8px; width: 24px; height: 24px; font-size: 12px; }
+  #setup .dcp-colors { right: 7px; top: 8px; padding: 4px; gap: 2px; }
+  #setup .dcp-colors img { width: 15px; height: 15px; }
+  #setup .dcp-tabs { padding-top: 6px; gap: 1px; }
+  #setup .dcp-tabs button { font-size: 12px; padding: 4px 1px; }
+  #setup .dcp-tabs button b { display: block; margin-left: 0; }
+  #setup .dcp-bin { margin-inline: 3px; }
+  #setup .dcp-bar b { font-size: 10px; }
+  #setup .dcp-note { font-size: 11px; }
+  #setup .dcp-cards summary { gap: 8px; font-size: 12px; padding-inline: 3px; }
+  #setup .dcp-foot { padding-block: 10px; }
+}
+@media (max-width: 370px) {
+  #setup .deckcompare { --pad: 9px; }
+  #setup .deckcompare-open, #setup[data-setup-stage="deck"] .surprisedeck { padding-inline: 6px; }
+  #setup .deckexplorerhead .deckdiscovery[open] > summary { padding-right: 164px; }
+  #setup .dcp-colors img { width: 13px; height: 13px; }
+  #setup .dcp-bin { margin-inline: 2px; }
+}
+@media (max-height: 650px) {
+  #setup .dcp-slot { min-height: 102px; padding: 38px 9px 8px; }
+  #setup .dcp-commander { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  #setup .dcp-top, #setup .dcp-foot { padding-block: 5px; }
+  #setup .dcp-overview { padding-top: 4px; }
+  #setup .dcp-metric { min-height: 31px; }
+  #setup .dcp-overview h3 { margin: 11px 0 4px; }
+}
+@media (max-height: 480px) {
+  #setup .deckcompare { --pad: 14px; height: 100dvh; max-height: 100%; border: 0; border-radius: 0; }
+  #setup .dcp-slot { min-height: 48px; padding: 6px 10px 6px 52px; }
+  #setup .dcp-name { font-size: 14px; text-shadow: 0 0 4px #000; }
+  #setup .dcp-art::after { background: #051114a8; }
+  #setup .dcp-commander, #setup .dcp-colors { display: none; }
+  #setup .dcp-top h2 { font-size: 21px; }
+  #setup .dcp-tabs { padding-top: 2px; }
+  #setup .dcp-filter { padding-block: 4px; }
+}

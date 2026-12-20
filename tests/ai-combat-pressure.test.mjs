@@ -145,6 +145,101 @@ test('the AI only shortcuts the first main phase for a legal, unprevented finish
   assert.ok(attacks.every(action => action._survivalScore < 1_000_000));
 });
 
+test('a small reach blocker behind sixteen ground creatures still stops a flying finisher', async () => {
+  const { game, a, b, put } = duel();
+  const attacker = put(a, 5, ['flying']);
+  b.life = 5;
+  const potential = Array.from({ length: 16 }, () => put(b, 3));
+  const reach = put(b, 1, ['reach']);
+  potential.push(reach);
+  game.recalc();
+  game.phase = 'combat';
+  game.step = 'blockers';
+  attacker.attacking = b;
+  game.combat = { attackers: [attacker] };
+  const blocks = await b.controller.decide(game, { type: 'blockers', player: b, attackers: [attacker], potential });
+  assert.equal(game.aiDecisionLog.at(-1).fallback, false);
+  assert.deepEqual(Array.from(blocks, pair => pair.blocker.iid), [reach.iid]);
+  assert.ok(game.blockDeclarationLegal([attacker], blocks));
+  reach.blocking = attacker.iid;
+  attacker.blockedBy = [reach];
+  attacker.wasBlocked = true;
+  await game.combatDamage(a, 'normal');
+  assert.equal(b.life, 5);
+  assert.equal(b.lost, false);
+});
+
+test('the attack forecast respects a legal pair of small blockers for evasive menace', () => {
+  const { game, a, b, put } = duel();
+  const attacker = put(a, 5, ['shadow', 'menace']);
+  b.life = 5;
+  for (let i = 0; i < 18; i++) put(b, 4);
+  put(b, 1, ['shadow']);
+  game.recalc();
+  assert.equal(MTG.botLethalAttackReady(game, a), b, 'one blocker cannot stop menace');
+  const second = put(b, 1, ['shadow']);
+  game.recalc();
+  assert.equal(MTG.botLethalAttackReady(game, a), null, 'joint block prevents lethal');
+  const plans = MTG.generateLegalActions(MTG.createBotPlayerView(game, a.idx,
+    { type: 'attackers', player: a, eligible: [attacker], opponents: [b], forced: [] }));
+  assert.ok(plans.some(plan => plan.assignments.length));
+  assert.ok(plans.every(plan => plan._survivalScore < 1_000_000));
+  second.tapped = true;
+  assert.equal(MTG.botLethalAttackReady(game, a), b, 'block eligibility is reevaluated each decision');
+});
+
+test('a small skulk blocker is kept even when all stronger blockers can cover another attacker', async () => {
+  const { game, a, b, put } = duel();
+  const ground = put(a, 3);
+  const infector = put(a, 1, ['infect', 'skulk']);
+  const attackers = [ground, infector];
+  const potential = Array.from({ length: 18 }, () => put(b, 5));
+  const small = put(b, 1);
+  potential.push(small);
+  b.poison = 9;
+  game.recalc();
+  game.phase = 'combat';
+  game.step = 'blockers';
+  game.combat = { attackers };
+  for (const card of attackers) card.attacking = b;
+  const blocks = await b.controller.decide(game, { type: 'blockers', player: b, attackers, potential });
+  assert.ok(blocks.some(pair => pair.blocker === small && pair.attacker === infector));
+  assert.ok(game.blockDeclarationLegal(attackers, blocks));
+  assert.equal(game.aiDecisionLog.at(-1).fallback, false);
+});
+
+test('a tapped blocker with an active blocking permission prevents false lethal', () => {
+  const { game, a, b, put } = duel();
+  const attacker = put(a, 5);
+  const blocker = put(b, 1);
+  b.life = 5;
+  blocker.tapped = true;
+  game.recalc();
+  assert.equal(MTG.botLethalAttackReady(game, a), b);
+  blocker.cur.tappedCanBlockV43 = true;
+  assert.ok(game.canBlock(blocker, attacker));
+  assert.equal(MTG.botLethalAttackReady(game, a), null);
+});
+
+test('block eligibility stays local to the declaration and is reused across beam branches', t => {
+  const { game, a, b, put } = duel();
+  const attackers = Array.from({ length: 4 }, () => put(a, 3));
+  const potential = Array.from({ length: 24 }, () => put(b, 3));
+  game.phase = 'combat';
+  game.step = 'blockers';
+  game.combat = { attackers };
+  for (const card of attackers) card.attacking = b;
+  game.recalc();
+  const canBlock = t.mock.method(game, 'canBlock');
+  const plans = () => MTG.generateLegalActions(MTG.createBotPlayerView(game, b.idx,
+    { type: 'blockers', player: b, attackers, potential }), { difficulty: 'hard' });
+  assert.ok(plans().some(plan => plan.assignments.length));
+  assert.ok(canBlock.mock.callCount() <= 4 * potential.length * attackers.length,
+    'legality should not be recomputed for every branch of the plan search');
+  for (const card of attackers) card.cur.kw.add('flying');
+  assert.ok(plans().every(plan => plan.assignments.length === 0), 'a later decision sees the new evasion');
+});
+
 test('named AI styles recognize separate poison, life and commander finishes', () => {
   const { game, a, b, put, view } = duel();
   a.deck = MTG.DECKS['Quick Draw'];

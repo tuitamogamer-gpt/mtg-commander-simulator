@@ -263,6 +263,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ['playmats', 'Playmats', 'Choose your battlefield material', 'playmat', 'play mats appearance table felt', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
       ['cardbacks', 'Card backs', 'Choose a sleeve for concealed cards', 'cards', 'cardbacks sleeves appearance deck', () => { ui.quickMenuOpen = 'cardbacks'; ui.render(); }],
       ['log', 'Game log', 'Review every public event', 'log', 'history timeline activity', () => ui.openUtility('log')],
+      ['timeline', 'Match timeline', 'Life, creatures and lands by turn', 'log', 'graph history chart board', () => U.openMatchTimeline(ui)],
       ['table', 'Stack and table', 'Stack, commander damage, and threat', 'stack', 'battlefield information', () => ui.openUtility('table')],
       ['stops', 'Priority stops', 'Choose when the game waits for you', 'hold', 'pause response combat timing', () => { ui.showStops = true; ui.render(); }],
       ['help', 'Help and shortcuts', 'Controls and a quick rules guide', 'info', 'keyboard how play instructions', () => { ui.showHelp = true; ui.render(); }],

@@ -57,7 +57,8 @@ let html = (await read('index.html')).replace('./src/public-entry.js', entry('pu
 
 // Start the rules download alongside data after the player chooses to play.
 // modulepreload fetches and parses but never executes the module early.
-html = html.replace('</head>', '<meta name="rules-chunk" content="' + entry('app-startup.js') + '">\n</head>');
+html = html.replace('</head>', '<meta name="rules-chunk" content="' + entry('app-startup.js') + '">\n' +
+  '<meta name="data-chunk" content="' + entry('data.js') + '">\n</head>');
 
 // Respect the cascade and the runtime version check on the spotlight sheet.
 const [head] = html.split('<noscript>', 1);

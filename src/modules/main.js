@@ -291,6 +291,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     U.syncLandingCounts(page);
     U.bindLandingPreview(page);
     U.bindDailyPod?.(page, date => MTG.startDailyPod(date));
+    U.bindQuickMatch?.(page, code => MTG.startQuickMatch(code));
     if (!bootPage) root.appendChild(page);
 
     const openGuide = (continueMode = null, deck = null) => {
@@ -806,6 +807,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   MTG.showSetup = renderSetup;
 
+  MTG.startQuickMatch = code => {
+    const pod = U.decodeQuickMatch(code);
+    if (!pod || [pod.deck, ...pod.aiDecks].some(name => !U.DECKS[name] || U.DECKS[name].custom)) {
+      renderSetup({ mode: 'solo' });
+      return;
+    }
+    return startGame({ ...pod, mode: 'solo', commanders: U.defaultCommanders(U.DECKS[pod.deck], U.DEFS) });
+  };
+
   MTG.startDailyPod = date => {
     const pod = U.dailyPod(date);
     const deck = U.DECKS[pod.deck];
@@ -984,6 +994,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       dialog.innerHTML = `
         <div class="deckspotlighttoolbar">
           <div><span>DECK SPOTLIGHT</span><b>${esc(name)}</b></div>
+          <button type="button" class="deckcompare-open" aria-haspopup="dialog">Compare</button>
           <button type="button" class="deckspotlightclose" aria-label="Close deck spotlight">×</button>
         </div>
         <nav class="deckspotlightnav" aria-label="Deck spotlight sections">
@@ -1157,6 +1168,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         } else if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
       };
       dialog.querySelector('.deckspotlightclose').onclick = () => close('deck');
+      dialog.querySelector('.deckcompare-open').onclick = event => {
+        openComparison(event.currentTarget, name, () => close('deck'));
+      };
       dialog.querySelector('.deckspotlightbrowse').onclick = () => close('deck');
       dialog.querySelector('.deckspotlightcontinue').onclick = () => close('pod');
       overlay.onclick = event => { if (event.target === overlay) close('deck'); };
@@ -1186,6 +1200,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const explorerHead = el('div', 'deckexplorerhead', `
       <h2 class="sr-only">Find your next deck</h2>
       <div class="deckexploreractions">
+        <button type="button" class="deckcompare-open" aria-haspopup="dialog">${U.icon('stack')} Compare</button>
         <button type="button" class="surprisedeck">${U.icon('cards')} Surprise me</button>
       </div>`);
     left.appendChild(explorerHead);
@@ -1269,6 +1284,25 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // The decks of the most recent dated release are marked as new.
     const newestRelease = deckCatalog.map(record => record.released).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && !date.endsWith('-00-00')).sort().at(-1);
     let browseResult = U.browseDecks(pilotCatalog(), state, U.recentDecks(), deckPageSize);
+    let comparison = [];
+    const openComparison = (trigger, anchor, closeSpotlight) => {
+      const first = deckCatalog.find(record => record.name === anchor) || comparison[0] ||
+        deckCatalog.find(record => record.name === state.deck) || browseResult.entries[0] || deckCatalog[0];
+      const second = [comparison, browseResult.entries, browseResult.matches, deckCatalog]
+        .flat().find(record => record !== first);
+      if (!second) return;
+      comparison = [first, second];
+      U.openDeckComparison({
+        root, trigger, catalog: deckCatalog, matches: browseResult.matches, pair: comparison,
+        commandersFor: record => state.deck === record.name ? state.commanders : record.commanders,
+        choose: record => {
+          closeSpotlight?.();
+          if (record.name === state.deck) setSetupStage('pod');
+          else record.selectForPod();
+        },
+      });
+    };
+    explorerHead.querySelector('.deckcompare-open').onclick = event => openComparison(event.currentTarget);
     const deckList = el('div', 'decklist');
     deckList.id = 'deck-results';
     deckList.setAttribute('role', 'list');
@@ -1324,7 +1358,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         void globalThis.MTGAccount?.syncLocalFavorites?.();
         filterDecks({ resetPage: false });
       };
-      card.onclick = () => {
+      const selectDeck = (fromComparison = false) => {
         if (!state.applyingReplay) {
           importStatus.hidden = true;
           replayNotice.hidden = true;
@@ -1334,7 +1368,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         state.importedLibraryOwner = libraryEntry ? currentImportedLibraryOwner() : null;
         state.commanders = libraryEntry ? libraryEntry.commanders.slice() : MTG.defaultCommanders(deck, MTG.DEFS);
         // Shortcuts can select a deck on another page, including a saved pod.
-        if (entry.hidden) {
+        if (entry.hidden && !fromComparison) {
           if (!browseResult.matches.includes(record)) clearFilters();
           state.deckPage = Math.floor(browseResult.matches.indexOf(record) / deckPageSize) + 1;
           filterDecks({ resetPage: false });
@@ -1362,9 +1396,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           step.removeAttribute('aria-disabled');
           step.removeAttribute('title');
         });
-        setSetupStage('deck');
-        if (!state.applyingReplay) openDeckSpotlight(name, card);
+        setSetupStage(fromComparison ? 'pod' : 'deck');
+        if (!fromComparison && !state.applyingReplay) openDeckSpotlight(name, card);
       };
+      card.onclick = () => selectDeck();
+      record.selectForPod = () => selectDeck(true);
       entry.appendChild(card);
       entry.appendChild(favorite);
       deckList.appendChild(entry);
@@ -2795,6 +2831,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         // right after it had crashed. The restored board is the result.
         try {
           const restoring = replayingSave || !!ui.accountReplay;
+          if (e.type === 'turn') MTG.trackTableTurn?.(gameRef, true);
           MTG.audio?.handle(e, gameRef, { replay: restoring });
           ui.showActionEffect?.(e, { replay: restoring });
           if (e.type === 'combatReplay' && !restoring) ui.showCombatReplay?.(e.replay);

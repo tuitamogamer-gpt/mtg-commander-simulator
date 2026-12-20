@@ -14,6 +14,20 @@ function tools() {
 }
 const plain = value => JSON.parse(JSON.stringify(value));
 
+test('quick-play lands requires explicit opt-in and survives other hand settings', () => {
+  const { U, values } = tools();
+  for (const invalid of [undefined, null, 'true', 1, {}]) {
+    values.set('mtgPlayerPreferences', JSON.stringify({ quickPlayLands: invalid }));
+    assert.equal(U.playerPreferences().quickPlayLands, false);
+  }
+  assert.equal(U.savePlayerPreferences({ quickPlayLands: true }), true);
+  U.savePlayerPreferences({ handSize: 'large' });
+  assert.equal(U.playerPreferences().quickPlayLands, true);
+  U.savePlayerPreferences({ quickPlayLands: false });
+  assert.equal(U.playerPreferences().quickPlayLands, false);
+  assert.equal(U.playerPreferences().handSize, 'large');
+});
+
 test('combat animation defaults on, remembers explicit off and survives unrelated display settings', () => {
   const { U, values, sandbox } = tools();
   assert.equal(U.playerPreferences().combatAnimationEnabled, true);

@@ -9,6 +9,7 @@ import './modules/landing.js';
 import './modules/combat-lab.js';
 import './modules/daily-decks.js';
 import './modules/daily-pod.js';
+import './modules/quick-match.js';
 
 const root = document.querySelector('#setup');
 const page = root && root.querySelector('.mainmenu');
@@ -20,6 +21,11 @@ MTG.syncLandingCounts(page);
 MTG.bindLandingPreview(page);
 MTG.bindDailyPod(page, async date => {
   if (await loadGame('daily')) MTG.startDailyPod(date);
+});
+MTG.bindQuickMatch(page, async code => {
+  if (await loadGame('quick')) MTG.startQuickMatch(code);
+}, () => {
+  if (!navigator.connection?.saveData) preloadTable();
 });
 MTG.renderRecentShelf(page, async deck => {
   await loadGame('solo');
@@ -126,19 +132,27 @@ function showLoadError(veil) {
   reload.focus();
 }
 
+// Compile without running the rules while the player chooses seats.
+// Only explicit interaction starts a preload. Shared links stay lightweight.
+function preloadTable() {
+  for (const name of ['rules-chunk', 'data-chunk']) {
+    const source = document.querySelector(`meta[name="${name}"]`)?.content;
+    if (!source || document.head.querySelector(`link[data-table-preload="${name}"]`)) continue;
+    const link = document.createElement('link');
+    link.rel = 'modulepreload';
+    link.href = source;
+    link.dataset.tablePreload = name;
+    document.head.append(link);
+  }
+}
+
 async function loadGame(mode = null) {
   if (mode === 'solo' || mode === 'online') window.__mtgPendingSetupMode = mode;
   const veil = showLoading(mode);
   try {
     if (!gameLoad) {
       gameLoad = (async () => {
-        const rules = document.querySelector('meta[name="rules-chunk"]')?.content;
-        if (rules) {
-          const preload = document.createElement('link');
-          preload.rel = 'modulepreload';
-          preload.href = rules;
-          document.head.append(preload);
-        }
+        preloadTable();
         await import('./data.js');
         updateLoadPhase('table');
         // main.js leaves the entry to this page, which first decides whether

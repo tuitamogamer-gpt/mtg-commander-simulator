@@ -729,4 +729,6 @@ import './modules/deck-collection.js';
 import './modules/practice.js';
 import './modules/daily-decks.js';
 import './modules/daily-pod.js';
+import './modules/quick-match.js';
+import './modules/match-timeline.js';
 import './modules/main.js';

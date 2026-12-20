@@ -43,9 +43,11 @@ function fixture() {
 
 test('Station generation and ranking reuse one plan with identical decisions and history', async t => {
   const f = fixture(), stationPlan = M.stationPlan, attackReady = f.game.canAttackAtAll;
-  let checks = 0;
+  // The public view independently checks attack readiness. Count only the
+  // pilot checks performed inside Station planning in both comparison arms.
+  let checks = 0, planning = false;
   f.game.canAttackAtAll = function(card, ...args) {
-    if (f.pilots.includes(card)) checks++;
+    if (planning && f.pilots.includes(card)) checks++;
     return attackReady.call(this, card, ...args);
   };
   const initialHistory = [{turn: 9, playerId: f.bot.idx, chosen: 'Earlier decision'}];
@@ -54,17 +56,24 @@ test('Station generation and ranking reuse one plan with identical decisions and
   const before = f.state();
   // Explicit pools deliberately bypass reuse while preserving exactly the
   // same candidate list as the ordinary default-pool Station calculation.
-  M.stationPlan = (g, s, p, pool) => stationPlan(g, s, p, pool ?? g.creatures(p));
-  let baseline;
-  try {baseline = await f.choose();} finally {M.stationPlan = stationPlan;}
+  const choose = async reuse => {
+    M.stationPlan = (g, s, p, pool) => {
+      planning = true;
+      try { return stationPlan(g, s, p, reuse ? pool : (pool ?? g.creatures(p))); }
+      finally { planning = false; }
+    };
+    try { return await f.choose(); } finally { M.stationPlan = stationPlan; }
+  };
+  const baseline = await choose(false);
   const baselineChecks = checks, baselineHistory = f.game.aiDecisionLog.map(logValue);
   assert.equal(baseline.action.kind, 'activate');
   assert.ok(baselineChecks > 0);
   checks = 0; f.game.aiDecisionLog = plain(initialHistory);
-  const optimized = await f.choose();
+  const optimized = await choose(true);
   assert.deepEqual(decisionValue(optimized), decisionValue(baseline));
   assert.deepEqual(f.game.aiDecisionLog.map(logValue), baselineHistory);
   assert.deepEqual(f.state(), before);
+  assert.equal(checks, f.pilots.length, 'each pilot is checked once');
   assert.equal(checks * 2, baselineChecks, 'one computation replaces generation plus scoring');
   t.diagnostic(`${checks} pilot readiness checks vs ${baselineChecks} without reuse`);
 });

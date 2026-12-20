@@ -47,6 +47,48 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
   };
 
+  // Chance of two through four lands in a fresh seven, before mulligans.
+  // The command zone is outside the library, including partner commanders.
+  function openingOdds(library, lands) {
+    if (library < 7) return null;
+    const choose = (n, k) => {
+      if (k > n) return 0;
+      let value = 1;
+      for (let i = 1; i <= k; i++) value = value * (n - i + 1) / i;
+      return value;
+    };
+    return [2, 3, 4].reduce((sum, k) => sum + choose(lands, k) * choose(library - lands, 7 - k), 0) / choose(library, 7);
+  }
+
+  MTG.compareDecks = (first, second) => {
+    const rows = new Map();
+    const sides = [first, second].map(({deck, commanders}, side) => {
+      const types = new Map();
+      let library = 0, libraryLands = 0;
+      const {cards} = MTG.deckCollection(deck, commanders);
+      for (const {name, n, commander} of cards) {
+        const def = MTG.DEFS[name];
+        const cardTypes = def.types || [];
+        if (!rows.has(name)) rows.set(name, {name, counts: [0, 0]});
+        rows.get(name).counts[side] += n;
+        for (const type of cardTypes) types.set(type, (types.get(type) || 0) + n);
+        if (!commander) {
+          library += n;
+          if (cardTypes.includes('Land')) libraryLands += n;
+        }
+      }
+      return {curve: MTG.deckManaCurve(deck), types, library, opening: openingOdds(library, libraryLands)};
+    });
+    // Compare names, keeping each list's physical quantity. A Forest with
+    // ten copies on one side and three on the other is one shared name.
+    const shared = [], only = [[], []];
+    for (const row of [...rows.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+      if (row.counts.every(Boolean)) shared.push(row);
+      else only[row.counts[0] ? 0 : 1].push(row);
+    }
+    return {sides, shared, only};
+  };
+
   MTG.browseDecks = (catalog, filters = {}, recents = [], pageSize = 24) => {
     const query = MTG.deckSearchText(filters.search);
     const words = query.split(/\s+/).filter(Boolean);

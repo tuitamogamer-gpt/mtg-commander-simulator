@@ -182,11 +182,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         seats.append(seat);
       }
       body.append(seats);
+      toggle(body, 'quick-play-lands', 'Quick-play lands',
+        'Use Play when a land has just one action. Tap the art to inspect. On small screens, expand your hand.',
+        ui.quickPlayLands, value => {
+          ui.quickPlayLands = value;
+          return U.savePlayerPreferences({ quickPlayLands: value });
+        });
       const tools = section();
       action(tools, 'Find a card or command', 'cards', 'Hand, battlefield and public zones');
       action(tools, 'Replay last combat', 'attack', 'Review strikes and damage');
       action(tools, 'Table information', 'stack');
       action(tools, 'Game log', 'log');
+      action(tools, 'Match timeline', 'log');
       action(tools, 'Dungeons & routes', 'library', 'Rooms, effects and progress');
       action(tools, 'Diplomacy & Politics', 'deals');
       const session = section('Your session');
