@@ -1,0 +1,132 @@
+/* In the showcase, put playback in the table's header and decision rows.
+   Keep the normal board and stack anchors for the real presentation code. */
+body.effects-preview-open #game { interactivity: inert; }
+body.effects-preview-open #game,
+body.effects-preview-open #game * { pointer-events: none !important; }
+body.effects-preview-open #game.command-table :is(.arenaheader,.mobileviewtabs,.ticker,.ct-decision-rail:not(.has-stack)) {
+  visibility: hidden;
+}
+body.effects-preview-open #game.command-table.ct-phone {
+  --ph-top: calc(52px + env(safe-area-inset-top));
+  --ct-tabs: calc(58px + env(safe-area-inset-bottom));
+}
+body.effects-preview-open #game.command-table.ct-phone .ct-decision-rail:not(.has-stack) { display: none !important; }
+.effects-preview {
+  position: fixed;
+  inset: 0;
+  z-index: 460;
+  pointer-events: none;
+  font: 600 14px/1.25 var(--ds-font-body);
+  color: #f2f5f7;
+}
+.effects-preview :is(header,footer) {
+  position: absolute;
+  inset-inline: 0;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: linear-gradient(105deg,#11232a,#070f15 45%,#0c191f);
+  padding-inline: max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));
+}
+.effects-preview header {
+  top: 0; min-height: 49px;
+  padding-top: env(safe-area-inset-top);
+  border-bottom: 1px solid #31464a;
+}
+.effects-preview header > strong {
+  display: flex; align-items: center; gap: 8px;
+  font: 600 19px/1.1 Spectral,Georgia,serif;
+  color: #ffe0ae;
+}
+.effects-preview .ep-scenes {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+.effects-preview button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 39px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  padding: 4px 12px;
+  color: #cedce0;
+  background: transparent;
+  font: 650 13px/1.1 var(--ds-font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.effects-preview button[hidden], .effects-preview .ep-scenes :is(small,.gameicon) { display: none; }
+.effects-preview kbd {
+  font: 600 11px/1.45 var(--ds-font-body); text-align: center;
+  min-width: 18px; border: 1px solid #96bbb947; border-radius: 4px;
+  color: #9cbabb;
+}
+.effects-preview .ep-scenes button[aria-pressed=true] {
+  color: #ffda9e;
+  background: linear-gradient(#403622,#291f15);
+  border-color: #af8650;
+}
+.effects-preview .ep-scenes button[aria-pressed=true] kbd { border-color: #b28951; color: inherit; }
+.effects-preview .ep-exit { border-color: #7799974d; }
+.effects-preview .ep-audio { width: 42px; padding: 0; }
+.effects-preview .ep-audio[aria-pressed=true] { color: #7de1ce; }
+.effects-preview button > span[aria-hidden] { font: 500 22px/1 Arial,sans-serif; }
+.effects-preview footer {
+  bottom: 0;
+  min-height: calc(58px + env(safe-area-inset-bottom));
+  padding-bottom: env(safe-area-inset-bottom);
+  justify-content: center;
+  gap: 28px;
+  border-top: 1px solid #50655e;
+}
+.effects-preview footer [role=status] { display: grid; gap: 2px; }
+.effects-preview footer [role=status] span { font-size: 12px; color: #8ce3d3; }
+.effects-preview .ep-replay {
+  min-height: 42px;
+  background: linear-gradient(#ffe2ac,#e5ad61);
+  color: #231b10;
+  font-size: 14px;
+  font-weight: 750;
+  border-color: #ffda98;
+}
+.effects-preview .ep-replay kbd { color: #45311d; border-color: #7958257a; }
+.effects-preview button:focus-visible { outline: 2px solid #89e7d2; outline-offset: 1px; }
+@media (hover:hover) {
+  .effects-preview button:hover { background-color: #183038; color: #fff1d5; }
+  .effects-preview .ep-replay:hover { color: #080f15; filter: brightness(1.1); }
+}
+@media (max-width: 1000px) {
+  .effects-preview header > strong, .effects-preview kbd { display: none; }
+  .effects-preview .ep-scenes { justify-content: start; }
+  .effects-preview button { min-height: 44px; padding-inline: 8px; }
+}
+@media (max-width: 710px) {
+  .effects-preview :is(header,footer) {
+    gap: 2px;
+    padding-inline: max(4px,env(safe-area-inset-left)) max(4px,env(safe-area-inset-right));
+  }
+  .effects-preview header { height: calc(52px + env(safe-area-inset-top)); }
+  .effects-preview .ep-scenes { gap: 1px; }
+  .effects-preview .ep-scenes button {
+    flex: 1;
+    flex-direction: column; gap: 3px;
+    padding: 1px;
+    min-width: 0;
+  }
+  .effects-preview .ep-scenes :is(small,.gameicon) { display: block; }
+  .effects-preview .ep-scenes small { font-size: clamp(10px,2.9vw,12px); font-weight: 680; }
+  .effects-preview .ep-scenes button:last-child { flex-grow: 1.25; }
+  .effects-preview .ep-scenes .gameicon { width: 18px; height: 18px; }
+  .effects-preview .ep-scenes span, .effects-preview .ep-exit b { display: none; }
+  .effects-preview :is(.ep-audio,.ep-exit) { width: clamp(36px,10.8vw,44px); padding: 0; }
+  .effects-preview footer { justify-content: space-between; font-size: 13px; }
+  .effects-preview footer [role=status] { padding-inline-start: 5px; }
+  .effects-preview footer [role=status] span { font-size: 11px; }
+  .effects-preview .ep-replay { gap: 4px; min-height: 44px; font-size: 13px; }
+}

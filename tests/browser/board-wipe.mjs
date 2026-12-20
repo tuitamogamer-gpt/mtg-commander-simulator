@@ -30,7 +30,7 @@ async function open(width, height, {phone = false, reduced = false} = {}) {
   const page = await context.newPage();
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => { localStorage.setItem('mtgOnboardingComplete', '1'); localStorage.setItem('mtgReducedMotion', '0'); });
-  await page.goto(`http://127.0.0.1:${server.address().port}`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/?catalog=startup`);
   await page.locator('[data-menu-action="solo"]').first().click();
   await page.locator('.deckentry').first().waitFor({timeout: 120000});
   return {context, page};
@@ -44,6 +44,18 @@ async function table(page, speed = NORMAL) {
     document.querySelectorAll('.gamefxlayer').forEach(node => node.remove());
     const g = _game;
     g.paced = true; g.speedFactor = speed;
+    // Observe the optional video adapter, including builds without video.
+    if (!window.__eclipseCalls) {
+      window.__eclipseCalls = [];
+      const original = MTG.playEclipse;
+      MTG.playEclipse = (host, delay) => {
+        const call = {delay, connected: host.isConnected, ended: false};
+        window.__eclipseCalls.push(call);
+        const cleanup = original?.(host, delay);
+        return () => { call.ended = true; if (typeof cleanup === 'function') cleanup(); };
+      };
+    }
+    window.__eclipseCalls.length = 0;
     window.__events = [];
     g.onEvent = event => {
       if (event.type === 'gameEffect') { window.__events.push({kind: event.kind, at: performance.now()}); _ui.showGameEffect(event); }
@@ -59,6 +71,7 @@ async function table(page, speed = NORMAL) {
       const run = async () => {
         if (mode === 'exile') await g.exileMany(creatures());
         else if (mode === 'bounce') await g.bounceMany(creatures());
+        else if (mode === 'damage') await g.damageBatch(creatures().map(target => ({src: source, target, n: 13})));
         else if (mode === 'wither') {
           g.untilEffects.push({expires: 'eot', apply: () => { for (const card of creatures()) card.cur.toughness -= 13; }});
           g.recalc(); await g.checkSBA();
@@ -96,6 +109,7 @@ async function table(page, speed = NORMAL) {
       const layer = document.querySelector('.gamefxlayer'), fx = layer?.querySelector('.wipefx'), plate = fx?.querySelector('.wipefx-plate');
       return fx && {
         cls: fx.className, hidden: layer.getAttribute('aria-hidden'),
+        seal: !!fx.querySelector('canvas.wipefx-seal'), eclipse: !!fx.querySelector('.wipefx-eclipse'),
         clickThrough: getComputedStyle(layer).pointerEvents === 'none' && [...fx.querySelectorAll('*')].every(part => getComputedStyle(part).pointerEvents === 'none'),
         plain: !fx.querySelector('[data-iid], [id], [tabindex], [role], button, a[href], input, select'),
         plate: plate && {box: plate.getBoundingClientRect().toJSON(), cls: plate.className,
@@ -139,6 +153,8 @@ try {
     assert.ok(build.layer.plain, 'the effect carries no card identity, focus stop or control');
     assert.equal(build.layer.clones, 0, 'the real cards are marked: no copy of a card is drawn');
     assert.ok(build.layer.veil);
+    assert.ok(build.layer.seal && build.layer.eclipse, 'seal and background under the announcement');
+    assert.deepEqual(await page.evaluate(() => window.__eclipseCalls), [{delay: timing.build, connected: true, ended: false}]);
     assert.equal(build.layer.marks, 20, 'a frame on every doomed card');
     assert.equal(build.doomed, 20);
     assert.match(build.layer.plate.cls, /stage/, 'said in the middle of the table during the build-up');
@@ -154,6 +170,7 @@ try {
     const order = build.state.units.map(unit => unit.player);
     assert.equal(order.length, 20);
     assert.equal(order.filter((player, index) => index && player !== order[index - 1]).length, 3, `four boards, one after another: ${order.join('')}`);
+    await page.waitForTimeout(timing.build * .38);
     await page.screenshot({path: `${output}/desktop-build.png`});
 
     // The impact, read in the frame it lands.
@@ -211,6 +228,7 @@ try {
     assert.deepEqual(end.graveyards.map((n, index) => n - before.graveyards[index]), [8, 5, 4, 4], 'every creature is in its owner’s graveyard (and the spell in its caster’s)');
     assert.equal(end.left, 0, 'nothing of the effect stays on the table');
     assert.equal(end.camera, false);
+    assert.equal(await page.evaluate(() => window.__eclipseCalls[0].ended), true, 'the video adapter was released');
     check('desktop: announced on the cards, played board by board while the engine waits, then the cards leave together');
     await context.close();
   }
@@ -220,10 +238,20 @@ try {
     const {context, page} = await open(1440, 900);
     for (const [mode, name, cls, kicker, done] of [['exile', 'Merciless Eviction', /mode-exile.*hit-void/, /void sweep/i, /20 creatures exiled/],
       ['bounce', 'Evacuation', /mode-bounce.*hit-lift/, /mass return/i, /20 creatures returned to hand/],
+      ['damage', 'Blasphemous Act', /mode-damage.*hit-cut/, /damage storm/i, /20 creatures destroyed/],
       ['wither', 'Toxic Deluge', /mode-wither.*hit-cut/, /board wipe/i, /20 creatures died/]]) {
       // A faster game: the same beats, shorter.
       await table(page, .9375);
       await page.evaluate(([mode, name]) => window.__wipe(mode, name), [mode, name]);
+      await until(page, () => document.querySelector('.wipefx.impact .wipefx-strike'));
+      const hit = await page.evaluate(() => ({
+        seal: !!document.querySelector('canvas.wipefx-seal'),
+        eclipse: window.__eclipseCalls.length,
+        death: getComputedStyle(document.querySelector('.wipe-dead')).animationName,
+      }));
+      assert.ok(hit.seal);
+      assert.equal(hit.eclipse, mode === 'damage' ? 1 : 0);
+      assert.equal(hit.death, {exile: 'wipeDeadVoid', bounce: 'wipeDeadLift', wither: 'wipeDeadWither', damage: 'wipeDeadBurn'}[mode]);
       await until(page, () => MTG.boardWipeState()?.settled && document.querySelector('.wipefx-losses:not([hidden])'));
       const result = await page.evaluate(() => ({layer: window.__layer(), creatures: _game.bf().filter(card => card.is('Creature')).length}));
       assert.match(result.layer.cls, cls, mode);
@@ -234,7 +262,7 @@ try {
       await until(page, () => !MTG.boardWipeState() && !document.querySelector('.wipefx'));
       assert.equal(await page.evaluate(() => _game.bf().filter(card => card.is('Creature')).length), 0, mode);
     }
-    check('exile, a mass return and a toughness wipe: their own colour, hit and words, and each board’s loss');
+    check('exile, mass return, lethal damage and toughness wipes use individual effects and count each board’s loss');
 
     // An instant game has already moved the cards: one plate, nothing else.
     await table(page, 0);
@@ -242,6 +270,7 @@ try {
     await until(page, () => document.querySelector('.wipefx'));
     const instant = await page.evaluate(() => ({layer: window.__layer(), creatures: _game.bf().filter(card => card.is('Creature')).length}));
     assert.match(instant.layer.cls, /unstaged/);
+    assert.ok(!instant.layer.seal && !instant.layer.eclipse);
     assert.equal(instant.layer.veil, false); assert.equal(instant.layer.marks, 0); assert.equal(instant.layer.flash, false);
     assert.match(instant.layer.plate.line, /20 creatures destroyed/);
     assert.equal(instant.creatures, 0);
@@ -258,6 +287,7 @@ try {
     const calm = await page.evaluate(() => ({layer: window.__layer(),
       outline: getComputedStyle(document.querySelector('#game .wipe-doomed')).outlineStyle}));
     assert.match(calm.layer.cls, /calm/);
+    assert.ok(!calm.layer.seal && !calm.layer.eclipse);
     assert.equal(calm.layer.veil, false); assert.equal(calm.layer.marks, 0);
     assert.equal(calm.outline, 'solid', 'a still outline marks what is leaving');
     assert.doesNotMatch(calm.layer.plate.cls, /stage/, 'the plate does not travel');
@@ -295,6 +325,11 @@ try {
     assert.ok(phone.layer.plate.box.top >= 90, 'the plate stands under the header and the seats');
     assert.equal(phone.layer.rings, 1, 'one shockwave'); assert.equal(phone.layer.sparks, 0); assert.equal(phone.layer.camera, 'none');
     assert.equal(phone.layer.clones, 0);
+    assert.ok(phone.layer.seal);
+    assert.ok(await page.evaluate(() => {
+      const c = document.querySelector('canvas.wipefx-seal');
+      return c.width * c.height <= 501000;
+    }), 'phone uses one bounded canvas');
     // The phone shows one board: the other players' cards are counted without a picture.
     const shown = phone.state.units.filter(unit => unit.shown), unseen = phone.state.units.filter(unit => !unit.shown);
     assert.ok(shown.length >= 1 && unseen.length >= 1, JSON.stringify(phone.state.units));

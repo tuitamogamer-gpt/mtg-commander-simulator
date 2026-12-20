@@ -1100,6 +1100,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     clearGameOverTransients() {
+      U.clearSpellStage?.();
       this.clearPersonaReactions();
       document.querySelectorAll([
         '.battlefieldarrival', '.turnbanner', '.monarchannouncement',
@@ -7681,6 +7682,8 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
     }
 
     showDamageEffect(event) {
+      const amount = Number(event.amount);
+      if (!(amount > 0) || !Number.isFinite(amount) || this.accountReplay || this.game?._simulation || document.hidden) return;
       const target = event.targetCard || event.targetPlayer || event.target;
       const targetNode = event.targetKind === 'player'
         ? this.gameEffectPlayerAnchor(target)
@@ -7690,19 +7693,21 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       // shows the marked damage.
       if (event.combat && event.targetKind !== 'player' && !targetNode) return;
       const layer = this.gameEffectLayer();
-      const rect = this.fxRect(targetNode);
+      const rect = this.fxShown(targetNode) ? this.fxRect(targetNode) : null;
       const vp = this.fxViewport();
       const x = rect ? rect.left + rect.width / 2 : vp.width / 2;
       const y = rect ? rect.top + rect.height / 2 : vp.height / 2;
       const combatStep = event.combatStep === 'first' ? 'FIRST STRIKE' : 'COMBAT';
-      const amount = Math.max(0, Number(event.amount) || 0);
+      const calm = this.reducedMotion || document.body.classList.contains('reduced-motion') ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches || this.game?.speedFactor === 0 ||
+        (!!event.combat && this.combatAnimationEnabled === false);
       // Combat damage is one simultaneous event; its hits are shown one after
       // another so each attacker and blocker can be followed.
       // While attackers charge on the table (action-effects.js) the hits land
       // with them, closer together, and the charging copy is the motion.
       const charging = event.combat && !!document.querySelector('.actionfx-charge');
       const spacing = charging ? 40 : 110;
-      const delay = event.combat ? Math.min(spacing * 6, Math.max(0, Number(event.combatIndex) || 0) * spacing) : 0;
+      const delay = event.combat && !calm ? Math.min(spacing * 6, Math.max(0, Number(event.combatIndex) || 0) * spacing) : 0;
       const later = (callback, ms = 0) => setTimeout(callback, delay + ms);
       // Several hits on one player land close together: fan their numbers out
       // around the life total instead of stacking them on one spot.
@@ -7711,7 +7716,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         const at = performance.now() + delay, last = (this.playerHitFan ||= new Map()).get(target.idx);
         fan = last && Math.abs(at - last.at) < 700 ? last.n + 1 : 0;
         this.playerHitFan.set(target.idx, {at, n: fan});
-        if (amount > 0) {
+        if (!calm && !event.infect) {
           const hit = (this.lifeHits ||= new Map()).get(target.idx);
           this.lifeHits.set(target.idx, {at, amount: hit && at - hit.at < 1200 ? hit.amount + amount : amount});
         }
@@ -7727,8 +7732,20 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       impact.style.left = `${hitX}px`;
       impact.style.top = `${hitY}px`;
       impact.style.setProperty('--combat-delay', `${delay}ms`);
+      if (event.infect && event.targetKind === 'player') {
+        impact.querySelector('strong').textContent = String(amount);
+        impact.querySelector('small').textContent = 'INFECT';
+      }
+      const heavy = tier === 'big' || tier === 'huge' || lethal;
+      const sourceNode = !calm && this.gameEffectCardArt(this.gameEffectCardAnchor(event.source));
+      const sourceRect = this.fxRect(sourceNode);
+      const staged = (heavy || calm) && U.stageDamageImpact?.(this, event, impact,
+        { vp, rect, sourceRect, x, y, hitX, hitY, amount, delay, charging, calm, lethal, fan });
       layer.appendChild(impact);
-      if (tier === 'big' || tier === 'huge' || lethal) {
+      later(() => impact.remove(), staged || 940);
+      later(() => { if (layer && !layer.children.length) layer.remove(); }, (staged || 940) + 80);
+      if (calm) return;
+      if (heavy && !staged) {
         const gameRoot = document.querySelector('#game');
         if (gameRoot) later(() => {
           gameRoot.classList.remove('fx-hit-big', 'fx-hit-huge');
@@ -7758,9 +7775,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         targetNode.classList.add('fx-damage-target');
         setTimeout(() => targetNode.classList.remove('fx-damage-target'), 620);
       });
-      const sourceNode = this.gameEffectCardArt(this.gameEffectCardAnchor(event.source));
-      const sourceRect = this.fxRect(sourceNode);
-      if (sourceRect && !charging) {
+      if (sourceRect && !charging && !staged) {
         const sx = sourceRect.left + sourceRect.width / 2, sy = sourceRect.top + sourceRect.height / 2;
         const dx = x - sx, dy = y - sy;
         const line = el('div', event.combat ? `gamefx-combattrail step-${event.combatStep || 'normal'}` : 'gamefx-damageline');
@@ -7793,8 +7808,6 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         }
         later(() => line.remove(), event.combat ? 640 : 520);
       }
-      later(() => impact.remove(), 940);
-      later(() => { if (layer && !layer.children.length) layer.remove(); }, 1020);
     }
 
     // A player's recent combat hit, kept across renders: the life total flashes
@@ -7947,13 +7960,20 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
 
     showCounterspellEffect(event) {
       const card = event.card || event.stackObject && event.stackObject.card;
+      const concealed = card?.hidden || card?.faceDown || event.stackObject?.castOpts?.faceDownCast;
+      const value = event.audioFacts?.counteredSpellManaValue;
+      if (!concealed && Number.isFinite(value) && value >= 6 && U.breakSpell?.(this, event, card)) return;
+      U.clearSpellStage?.();
       const stackLabel = event.stackObject && event.stackObject.kind !== 'spell' ? 'ABILITY COUNTERED' : 'SPELL COUNTERED';
       const layer = this.gameEffectLayer();
+      layer.querySelectorAll('.gamefx-counterspell').forEach(node => node.remove());
       const fx = el('div', 'gamefx-counterspell', `
         <div class="counterspell-rings" aria-hidden="true"><i></i><i></i><i></i></div>
-        ${card && card.name ? `${cardArtHTML(card)}` : ''}
+        ${card && card.name ? cardArtHTML(card, '', concealed) : ''}
         <div class="counterspell-seal">${U.icon('counterspell')}</div>
-        <div class="counterspell-copy"><small>STACK UPDATE</small><b>${stackLabel}</b><span>${esc(card && card.name || event.stackObject && event.stackObject.name || 'Stack object')}${event.source && event.source.name ? ` · by ${esc(event.source.name)}` : ''}</span></div>`);
+        <div class="counterspell-copy"><small>STACK UPDATE</small><b>${stackLabel}</b><span>${esc(concealed ? 'Face-down spell' : card && card.name || event.stackObject && event.stackObject.name || 'Stack object')}${event.source && !event.source.faceDown && event.source.name ? ` · by ${esc(event.source.name)}` : ''}</span></div>`);
+      if (this.reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+          this.game?.speedFactor === 0 || this.speed === 'turbo') fx.classList.add('compact');
       layer.appendChild(fx);
       setTimeout(() => fx.remove(), 1480);
       setTimeout(() => { if (layer && !layer.children.length) layer.remove(); }, 1540);
@@ -8068,7 +8088,10 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       if (event.kind === 'damage') this.showDamageEffect(event);
       else if (event.kind === 'zoneMove') this.showZoneMoveEffect(event);
       // A board wipe is staged in three beats (board-wipe.js).
-      else if (event.kind === 'boardWipe') this.showBoardWipeEffect?.(event);
+      else if (event.kind === 'boardWipe') {
+        U.clearSpellStage?.();
+        this.showBoardWipeEffect?.(event);
+      }
       else if (event.kind === 'boardWipeImpact' || event.kind === 'boardWipeResolved') this.showBoardWipeBeat?.(event);
       else if (event.kind === 'counterspell') this.showCounterspellEffect(event);
       else if (event.kind === 'keyword') this.showKeywordGameEffect(event);
@@ -8139,61 +8162,43 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
     }
 
     showBattlefieldArrival(event) {
-      const card = event && event.card;
-      if (!card || !card.name) return;
-      const previous = document.querySelector('.battlefieldarrival');
-      if (previous) previous.remove();
+      const card = event?.card;
+      if (!card?.name || card.hidden || card.faceDown || card.meta?.faceDownDef || this.accountReplay || this.game?._simulation || document.hidden) return;
       const commander = event.kind === 'commander';
-      const commanderIntro = commander && MTG.commanderIntroForDeck?.(card.owner && card.owner.deck, card.name);
-      const highlightedCard = () => document.querySelector(`.mini[data-iid="${card.iid}"]`);
-      requestAnimationFrame(() => highlightedCard()?.classList.add('arrival-highlight'));
-      if (commander && !commanderIntro) {
-        // Imported commanders get only the battlefield card highlight, with
-        // no video element, download or empty cinematic frame.
-        setTimeout(() => highlightedCard()?.classList.remove('arrival-highlight'), 3200);
+      const deck = card.owner?.deck || MTG.DECKS?.[card.owner?.deckName];
+      const reducedMotion = this.reducedMotion || document.body.classList.contains('reduced-motion') ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const compact = reducedMotion || this.game?.speedFactor === 0 || this.speed === 'turbo';
+      const introURL = commander && !compact && !navigator.connection?.saveData && MTG.commanderIntroForDeck?.(deck, card.name);
+      // A custom list never inherits a predefined deck's media. Keep its
+      // commander on the battlefield and light that slot in place.
+      if (commander && (!deck || deck.custom || deck.imported || !MTG.DECKS?.[deck.name] || MTG.DECKS[deck.name].custom)) {
+        U.lightArrival?.(card);
         return;
       }
-      const reducedMotion = this.reducedMotion || window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const introURL = !reducedMotion && commanderIntro;
-      const introLabel = MTG.COMMANDER_INTRO_LABELS && MTG.COMMANDER_INTRO_LABELS[card.name] || card.name;
       const splash = el('div', `battlefieldarrival ${commander ? 'commander' : 'powerhouse'}`);
       splash.dataset.iid = String(card.iid);
-      splash.setAttribute('role', 'status');
-      splash.setAttribute('aria-live', 'polite');
+      const label = MTG.COMMANDER_INTRO_LABELS?.[card.name] || card.name;
       const media = introURL
-        ? `<div class="arrivalmedia"><video class="arrivalvideo" autoplay muted playsinline preload="metadata" poster="${imgURL(card.name, true)}"><source src="${introURL}" type="video/mp4"></video><img class="arrivalfallback" hidden src="${imgURL(card.name, true)}" onerror="MTG.imgFail(this)"><div class="arrivalscan" aria-hidden="true"></div></div>`
-        : `${cardArtHTML(card)}`;
-      splash.innerHTML = `
-        <div class="arrivalflare" aria-hidden="true"></div>
-        ${media}
-        <div class="arrivalcopy">
-          <small>${commander ? `${U.icon('crown')} COMMANDER ENTERS` : `${U.icon('effects')} POWERHOUSE ENTERS`}</small>
-          <b>${esc(introLabel)}</b>
-          <span>${esc(event.player ? event.player.name : '')}${event.power !== null && event.power !== undefined ? ` · ${event.power}/${event.toughness}` : ''}</span>
+        ? `<div class="arrivalmedia"><video class="arrivalvideo" autoplay muted playsinline preload="metadata" poster="${escAttr(U.cardImageURL(card.name, 'art'))}"><source src="${introURL}" type="video/mp4"></video><img class="arrivalfallback" hidden src="${escAttr(U.cardImageURL(card.name, 'art'))}" onerror="MTG.imgFail(this)"></div>`
+        : cardArtHTML(card, 'stage-card').replace('loading="lazy"', 'loading="eager"');
+      splash.innerHTML = `${media}
+        <div class="stage-title" role="status">
+          <small>${U.icon(commander ? 'crown' : 'effects')} ${commander ? 'Commander' : 'Powerhouse'} enters</small>
+          <b>${esc(label)}</b>
+          <span>${esc(event.player?.name || '')}${event.power != null && event.toughness != null ? ` <em>${esc(event.power)}/${esc(event.toughness)}</em>` : ''}</span>
         </div>
         <button type="button" class="arrivalskip">Skip</button>`;
-      document.body.appendChild(splash);
+      U.stageArrival(this, splash, card, compact);
       const video = splash.querySelector('.arrivalvideo');
-      if (video) {
+      if (video && splash.isConnected) {
         const fallback = () => {
           video.hidden = true;
-          const image = splash.querySelector('.arrivalfallback');
-          if (image) image.hidden = false;
+          splash.querySelector('.arrivalfallback').hidden = false;
         };
         video.addEventListener('error', fallback, { once: true });
-        const playback = video.play();
-        if (playback && typeof playback.catch === 'function') playback.catch(fallback);
+        video.play()?.catch(fallback);
       }
-      let dismissed = false;
-      const dismiss = () => {
-        if (dismissed) return;
-        dismissed = true;
-        splash.classList.add('leaving');
-        highlightedCard()?.classList.remove('arrival-highlight');
-        setTimeout(() => splash.remove(), 320);
-      };
-      splash.querySelector('.arrivalskip').onclick = dismiss;
-      setTimeout(dismiss, introURL ? 4300 : 3200);
     }
 
     // The turn announcement. Your turn is said across the middle of the

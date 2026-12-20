@@ -585,61 +585,6 @@ img { -webkit-user-drag: none; }
 .effectreviewmodal.lifeloss .effectreviewkicker,.effectreviewmodal.lifeloss .effectreviewamount strong { color:#d3a2f0; }
 
 /* Kratak, neblokirajući signal za Commandera i velike creature ulaske. */
-.battlefieldarrival { position:fixed; top:26px; left:50%; z-index:165; width:min(620px,calc(100 * var(--vwu) - 80px)); min-height:116px; transform:translateX(-50%); display:grid; grid-template-columns:86px minmax(0,1fr); align-items:center; gap:16px; overflow:hidden; pointer-events:none; padding:10px 22px 10px 12px; color:#fff6df; background:linear-gradient(100deg,rgba(16,13,8,.98),rgba(72,48,16,.96),rgba(10,13,11,.98)); border:1px solid rgba(239,190,91,.72); box-shadow:0 26px 75px #000d,0 0 48px rgba(232,173,70,.2); animation:arrivalIn .46s cubic-bezier(.16,.82,.2,1); }
-.battlefieldarrival.powerhouse { background:linear-gradient(100deg,rgba(8,14,16,.98),rgba(22,59,64,.96),rgba(8,12,13,.98)); border-color:rgba(92,186,196,.65); }
-.battlefieldarrival > img { position:relative; z-index:1; width:86px; height:96px; object-fit:cover; object-position:center 18%; border:1px solid rgba(255,231,174,.55); box-shadow:0 8px 24px #000c; }
-.arrivalcopy { position:relative; z-index:1; min-width:0; }
-.arrivalcopy small,.arrivalcopy b,.arrivalcopy span { display:block; }
-.arrivalcopy small { color:var(--ds-accent-bright); font:700 10px/1 var(--tbl-cond,inherit); letter-spacing:.28em; }
-.arrivalcopy small .gameicon { width:14px; height:14px; margin-right:6px; vertical-align:-.25em; }
-.arrivalcopy b { overflow:hidden; color:#fff8e9; font:700 27px/1.05 var(--tbl-serif,serif); text-overflow:ellipsis; white-space:nowrap; margin:8px 0 6px; text-shadow:0 4px 24px #000; }
-.arrivalcopy span { color:#d1c5ad; font-size:12px; letter-spacing:.08em; text-transform:uppercase; }
-.arrivalflare { position:absolute; inset:-60% -20%; background:radial-gradient(circle,rgba(255,203,104,.25),transparent 26%),linear-gradient(110deg,transparent 38%,rgba(255,238,188,.18) 49%,transparent 59%); animation:arrivalFlare 1.25s ease-out; }
-.battlefieldarrival.leaving { opacity:0; transform:translateX(-50%) translateY(-18px) scale(.97); transition:.3s ease; }
-.battlefieldarrival.commander {
-  top: 50%;
-  width: min(720px, calc(100 * var(--vwu) - 32px));
-  min-height: 0;
-  aspect-ratio: 4 / 3;
-  display: block;
-  padding: 0;
-  transform: translate(-50%, -50%);
-  background: var(--ds-table);
-  border-color: rgba(var(--ds-accent-bright-rgb), .86);
-  box-shadow: 0 42px 110px rgba(0,0,0,.9), 0 0 0 1px rgba(255,225,170,.16), 0 0 70px rgba(226,158,65,.22);
-  animation: commanderArrivalIn .42s cubic-bezier(.16,.82,.2,1);
-}
-.battlefieldarrival.commander::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  border: 1px solid rgba(255, 230, 184, .18);
-  box-shadow: inset 0 0 54px rgba(0,0,0,.42);
-}
-.arrivalmedia { position: absolute; inset: 0; z-index: 1; overflow: hidden; background: var(--ds-table); }
-.arrivalvideo,.arrivalfallback { width: 100%; height: 100%; display: block; object-fit: cover; object-position: center; }
-.arrivalfallback[hidden],.arrivalvideo[hidden] { display: none; }
-.arrivalscan { position:absolute; inset:0; background:linear-gradient(115deg,transparent 36%,rgba(255,226,174,.12) 49%,transparent 61%); transform:translateX(-110%); animation:arrivalScan 1.6s .18s ease-out; mix-blend-mode:screen; }
-.battlefieldarrival.commander .arrivalflare { z-index: 2; inset: -30%; opacity: .7; }
-.battlefieldarrival.commander .arrivalcopy { position:absolute; left:0; right:0; bottom:0; z-index:4; padding:86px 28px 24px; background:linear-gradient(180deg,transparent,rgba(4,6,7,.82) 46%,rgba(4,6,7,.98)); }
-.battlefieldarrival.commander .arrivalcopy b { max-width: 90%; font-size: 34px; }
-.battlefieldarrival.commander .arrivalcopy span { color:#d8d0c1; }
-.battlefieldarrival.commander.leaving { transform:translate(-50%,-53%) scale(.97); }
-.mini.arrival-highlight { z-index:8; animation:permanentArrival 1.05s ease-in-out 3; }
-@keyframes arrivalIn { from { opacity:0; transform:translateX(-50%) translateY(-24px) scale(.94); filter:blur(5px); } to { opacity:1; transform:translateX(-50%); filter:none; } }
-@keyframes commanderArrivalIn { from { opacity:0; transform:translate(-50%,-46%) scale(.88); filter:blur(7px); } to { opacity:1; transform:translate(-50%,-50%); filter:none; } }
-@keyframes arrivalFlare { from { transform:translateX(-35%); opacity:0; } 35% { opacity:1; } to { transform:translateX(35%); opacity:0; } }
-@keyframes arrivalScan { to { transform:translateX(110%); } }
-@keyframes permanentArrival { 0%,100% { box-shadow:0 0 8px rgba(226,174,64,.45); } 50% { box-shadow:0 0 0 3px var(--ds-accent-bright),0 0 34px 12px rgba(240,189,118,.8); transform:translateY(-8px) scale(1.08); } }
-
-@media (max-width: 767px) {
-  .battlefieldarrival.commander { width: calc(100 * var(--vwu) - 16px); }
-  .battlefieldarrival.commander .arrivalcopy { padding: 58px 16px 15px; }
-  .battlefieldarrival.commander .arrivalcopy small { font-size: 8px; letter-spacing: .2em; }
-  .battlefieldarrival.commander .arrivalcopy b { max-width: 100%; margin: 6px 0 4px; font-size: 21px; }
-  .battlefieldarrival.commander .arrivalcopy span { font-size: 9px; }
-}
 
 .mini.facedown { background: radial-gradient(circle at 35% 30%, #493d63, #171522 62%); border-color: #9c84c5; }
 .mini.facedown > img { opacity: .28; filter: grayscale(1) contrast(1.2); }

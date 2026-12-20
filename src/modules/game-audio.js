@@ -142,11 +142,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (event.kind === 'boardWipeImpact' && event.count >= 3) return [{ id: 'wipe-impact', priority: 4 }];
     return [];
   };
+  // The ice breaks when the public spell's face comes apart. Reuse the
+  // table's local shatter sound for the hit and lighter trailing fragments.
+  U.spellBreakTiming = game => {
+    const speed = game?.speedFactor ?? 1;
+    const duration = speed < .6 ? 0 : speed < 1 ? 1520 : 1980;
+    return {duration, impact: Math.round(duration * .32)};
+  };
   // The cards of a staged wipe go one after another; each one breaks. One
   // sound, repeated at the table's own times and falling a little in pitch.
   // The times come from the event, so the table and the sound agree without
   // knowing of each other.
-  U.audioSequenceForEvent = event => {
+  U.audioSequenceForEvent = (event, game) => {
+    if (event?.type === 'gameEffect' && event.kind === 'counterspell') {
+      const value = publicAudioFacts(event)?.counteredSpellManaValue;
+      const {impact} = U.spellBreakTiming(game);
+      if (!impact || !Number.isFinite(value) || value < 6 || event.card?.faceDown || event.stackObject?.castOpts?.faceDownCast) return null;
+      return {id:'wipe-shatter', priority:4, volume:.47, times:[impact, impact + 106], rates:[1.04, 1.34]};
+    }
     if (event?.type !== 'gameEffect' || event.kind !== 'boardWipeImpact' || !(event.count >= 3)) return null;
     const timing = event.timing;
     if (!timing || ![timing.lead, timing.stagger, timing.death].every(value => typeof value === 'number' && Number.isFinite(value) && value >= 0)) return null;
@@ -308,7 +321,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (this.narrationId && !['victory', 'defeat'].includes(this.narrationId)) this.clearNarration();
       }
       if (this.canPlay()) for (const cue of U.audioCuesForEvent(event, game)) this.enqueue(cue);
-      const sequence = this.canPlay() && U.audioSequenceForEvent(event);
+      const sequence = this.canPlay() && U.audioSequenceForEvent(event, game);
       if (sequence) void this.play(sequence);
       if (this.canPlay('narration')) {
         const id = U.audioVoiceForEvent(event, game) || (audioListener(game) && U.audioCommentaryForEvent(event));

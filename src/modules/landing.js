@@ -340,6 +340,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
   };
 
+  U.bindSpellShowcase = (page, openEffects) => {
+    const hero = page.querySelector('.mainmenu-hero');
+    if (hero && openEffects) {
+      let link = hero.querySelector('.watch-spells');
+      if (!link) {
+        link = document.createElement('a');
+        link.href = '?practice=effects';
+        link.className = 'watch-spells';
+        link.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></svg>Spell showcase';
+        hero.append(link);
+      }
+      link.onclick = event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        openEffects();
+      };
+    }
+  };
   U.bindLandingPreview = page => {
     document.body.classList.toggle('reduced-motion', U.readPreference('mtgReducedMotion', 0) === 1);
     U.bindCombatLab?.(page);

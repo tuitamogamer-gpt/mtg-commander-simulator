@@ -11,6 +11,20 @@ const U = sandbox.MTG;
 const cues = (event, game) => Array.from(U.audioCuesForEvent(event, game), item => item.id);
 const flush = () => new Promise(resolve => setTimeout(resolve, 100));
 
+test('major counters shatter on contact, respecting speed and concealed spells', () => {
+  const event = {type:'gameEffect', kind:'counterspell', audioFacts:{counteredSpellManaValue:6}};
+  const glass = speedFactor => U.audioSequenceForEvent(event, {speedFactor});
+  assert.equal(glass(1.5625).times[0], 634);
+  assert.equal(glass(.9375).times[0], 486);
+  assert.equal(glass(.390625), null);
+  assert.equal(glass(0), null);
+  assert.equal(U.audioSequenceForEvent({...event, card:{faceDown:true}}), null);
+  assert.equal(U.audioSequenceForEvent({...event, stackObject:{castOpts:{faceDownCast:true}}}), null);
+  for (const value of [5, null, '6', Infinity]) {
+    assert.equal(U.audioSequenceForEvent({...event, audioFacts:{counteredSpellManaValue:value}}), null);
+  }
+});
+
 function audioFixture({ asyncEnded = false } = {}) {
   const events = new Map(), downloads = [], sources = [], saved = new Map();
   const param = () => ({ value: 0, setTargetAtTime(value) { this.value = value; },

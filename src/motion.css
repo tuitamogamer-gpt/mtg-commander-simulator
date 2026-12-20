@@ -102,57 +102,6 @@ body .turnbanner.seat b { font-size: 22px; }
 body.reduced-motion .turnbanner, body.reduced-motion .turnbanner > i { animation: none; }
 @media (prefers-reduced-motion: reduce) { body .turnbanner, body .turnbanner > i { animation: none; } }
 
-/* ---------- Arrival announcement ----------
-   A powerhouse entering play is announced on a compact plate under the
-   header: the whole card, its name on one line, Skip beside it. It was a
-   teal bar across the header's turn tracker with a cropped card, and on a
-   phone it covered the header and cut the name ("Gray Merc..."). A phone
-   places it above the prompt with the other notices (phone-table.js). The
-   commander's cinematic keeps its own frame. */
-body .battlefieldarrival:not(.commander) {
-  top: 64px; width: min(540px, calc(100 * var(--vwu) - 32px)); min-height: 0;
-  grid-template-columns: 58px minmax(0, 1fr) auto; gap: 14px; padding: 10px 14px 10px 10px;
-  color: var(--ds-text); background: var(--ds-dialog);
-  border: 1px solid rgba(var(--ds-accent-rgb), .5); border-radius: 14px;
-  box-shadow: 0 18px 44px rgba(2, 6, 12, .62), 0 0 0 1px rgba(255, 255, 255, .03), 0 0 44px rgba(var(--ds-accent-rgb), .14);
-  animation: arrivalPlateIn var(--ds-t-slow) var(--ds-ease-out) both;
-}
-body .battlefieldarrival:not(.commander) > :is(img, .tokenface) {
-  width: 58px; height: 81px; object-fit: cover; object-position: center top;
-  border: 0; border-radius: 5px; box-shadow: 0 6px 18px rgba(2, 6, 12, .7);
-}
-body .battlefieldarrival:not(.commander) .arrivalcopy small {
-  color: var(--ds-accent-bright); font: 600 10px/1 var(--ds-font-mono); letter-spacing: .22em; white-space: nowrap;
-}
-body .battlefieldarrival:not(.commander) .arrivalcopy b {
-  margin: 8px 0 6px; color: var(--ds-text); font: 650 22px/1.1 var(--ds-font-display); letter-spacing: -.015em; text-shadow: none;
-}
-body .battlefieldarrival:not(.commander) .arrivalcopy span { color: var(--ds-muted); font: 500 12px/1.2 var(--ds-font-mono); letter-spacing: .06em; }
-body .battlefieldarrival:not(.commander) .arrivalskip {
-  position: relative; top: auto; right: auto; align-self: center; min-width: 58px; min-height: 34px; padding: 0 14px;
-  color: var(--ds-copy); background: rgba(var(--ds-panel-raised-rgb), .9); border-color: var(--ds-line);
-  font: 650 11px/1 var(--ds-font-body); letter-spacing: .04em;
-}
-body .battlefieldarrival:not(.commander) .arrivalflare {
-  background: linear-gradient(110deg, transparent 38%, rgba(var(--ds-accent-bright-rgb), .16) 49%, transparent 59%);
-}
-body .battlefieldarrival:not(.commander).leaving { transform: translateX(-50%) translateY(-8px); transition: opacity var(--ds-t-base) var(--ds-ease-in), transform var(--ds-t-base) var(--ds-ease-in); }
-@keyframes arrivalPlateIn { from { opacity: 0; transform: translateX(-50%) translateY(-12px) scale(.98); } to { opacity: 1; transform: translateX(-50%); } }
-/* The commander's cinematic frame shares the dialogs' corners. */
-body .battlefieldarrival.commander, body .battlefieldarrival.commander::after, body .battlefieldarrival.commander .arrivalmedia { border-radius: 14px; }
-body .battlefieldarrival.commander .arrivalcopy { border-radius: 0 0 14px 14px; }
-@media (max-width: 767px) {
-  body .battlefieldarrival:not(.commander) {
-    top: 112px; width: calc(100 * var(--vwu) - 20px);
-    grid-template-columns: 44px minmax(0, 1fr) auto; gap: 11px; padding: 8px 10px 8px 8px; border-radius: 12px;
-  }
-  body .battlefieldarrival:not(.commander) > :is(img, .tokenface) { width: 44px; height: 61px; }
-  body .battlefieldarrival:not(.commander) .arrivalcopy small { font-size: 9px; letter-spacing: .16em; }
-  body .battlefieldarrival:not(.commander) .arrivalcopy b { margin: 6px 0 4px; font-size: 17px; }
-  body .battlefieldarrival:not(.commander) .arrivalcopy span { font-size: 11px; }
-}
-body.reduced-motion .battlefieldarrival:not(.commander) { animation: none; }
-@media (prefers-reduced-motion: reduce) { body .battlefieldarrival:not(.commander) { animation: none; } }
 
 /* The card that arrived is lit, not bounced: it used to hop three times. The
    way it comes to its place is the table's own motion (motion.js). */
@@ -408,13 +357,26 @@ body.reduced-motion .gamefx-cardghost.struck { animation: gamefxZoneFlight 1s cu
    the real cards fade where they stand. A phone keeps the same beats without
    the veil, the sparks, the second shockwave and the camera. */
 .wipefx {
-  --wf: var(--ds-danger); --wf-rgb: 239, 139, 123;
-  position: absolute; inset: 0; pointer-events: none;
+  --wf: #ff9b69; --wf-rgb: 255,155,105;
+  position: absolute; inset: 0; pointer-events: none; isolation: isolate; overflow: hidden;
   transition: opacity 240ms var(--ds-ease-in);
 }
-.wipefx.mode-damage { --wf: var(--ds-accent-bright); --wf-rgb: var(--ds-accent-bright-rgb); }
-.wipefx.mode-exile { --wf: #c3a6f5; --wf-rgb: 195, 166, 245; }
-.wipefx.mode-bounce { --wf: var(--ds-spell); --wf-rgb: var(--ds-spell-rgb); }
+.wipefx.mode-damage { --wf: #ffce68; --wf-rgb: 255,206,104; }
+.wipefx.mode-wither { --wf: #b7ec7e; --wf-rgb: 183,236,126; }
+.wipefx.mode-exile { --wf: #c9a2ff; --wf-rgb: 201,162,255; }
+.wipefx.mode-bounce { --wf: #73e1ff; --wf-rgb: 115,225,255; }
+.wipefx-eclipse, .wipefx-seal {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.wipefx-eclipse {
+  top: -4%; bottom: auto; overflow: hidden;
+  mask-image: radial-gradient(ellipse 68% 64% at center, #000 26%, transparent 95%);
+}
+/* Pull the fire back after the initial burst so the cards read clearly
+   while each board takes its own hits. */
+.wipefx.impact .wipefx-eclipse { opacity: .64; transition: opacity var(--wipe-death, 400ms) ease-in 100ms; }
+.wipefx-seal { display: block; }
+.wipefx-mark { z-index: 2; }
 .wipefx.leaving { opacity: 0; }
 .wipefx :is(i, small, strong, b, span) { font-style: normal; }
 /* The table steps back; the frames and the plate are drawn over it. */
@@ -455,22 +417,49 @@ body.reduced-motion .gamefx-cardghost.struck { animation: gamefxZoneFlight 1s cu
   transform: translate(-50%, -50%) rotate(38deg);
   animation: removalSweep var(--wipe-death, 400ms) var(--ds-ease-out) var(--wipe-wait, 0ms) both;
 }
+/* A wall of heat climbs through damage victims. Losing toughness drains
+   the colour into a dark pool instead of cutting through the card. */
+.wipefx.mode-damage .wipefx-strike, .wipefx.mode-wither .wipefx-strike {
+  inset: -8%; width: auto; height: auto; transform: none;
+  border-radius: 45%; box-shadow: none;
+  background: radial-gradient(ellipse at 50% 70%, #fffcd6 3%, #ffbe42 21%, #ff510eab 43%, transparent 67%);
+  animation-name: wipeStrikeBurn;
+}
+.wipefx.mode-wither .wipefx-strike {
+  background: radial-gradient(ellipse, #111a13 28%, #6b9b3eaf 47%, #cff7879e 54%, transparent 69%);
+  animation-name: wipeStrikeWither;
+}
+@keyframes wipeStrikeBurn {
+  0% { opacity: 0; transform: translateY(30%) scale(.35); }
+  24% { opacity: 1; transform: translateY(-10%) scale(1.1,1.4); }
+  100% { opacity: 0; transform: translateY(-80%) scale(.42,1.3); }
+}
+@keyframes wipeStrikeWither {
+  0% { opacity: 0; transform: scale(1.45); }
+  38% { opacity: .96; transform: scale(1.05); }
+  100% { opacity: 0; transform: scale(.15) translateY(70%); }
+}
 /* Exiled: a ring that closes on it. */
 .wipefx.hit-void .wipefx-strike {
   left: 50%; top: 50%; width: 140%; aspect-ratio: 1; border: 2px solid var(--wf); border-radius: 50%;
   box-shadow: 0 0 14px rgba(var(--wf-rgb), .7), inset 0 0 14px rgba(var(--wf-rgb), .5);
   animation: removalVoid var(--wipe-death, 400ms) var(--ds-ease-in) var(--wipe-wait, 0ms) both;
+  background: radial-gradient(ellipse, #1c082bad, #7e4ad24a 60%, transparent 68%);
 }
 /* Returned: a streak that rises through it. */
 .wipefx.hit-lift .wipefx-strike {
   left: 10%; right: 10%; top: 78%; height: 26%;
   background: linear-gradient(0deg, transparent, rgba(var(--wf-rgb), .85) 42%, #fff 50%, rgba(var(--wf-rgb), .85) 58%, transparent);
   animation: removalLift var(--wipe-death, 400ms) var(--ds-ease-out) var(--wipe-wait, 0ms) both;
+  border-radius: 50%; box-shadow: 0 5px 12px rgba(var(--wf-rgb), .5);
 }
 .wipefx-spark {
   left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px; border-radius: 50%;
   background: #fff; box-shadow: 0 0 7px 1px rgba(var(--wf-rgb), .9);
   animation: wipeSpark var(--wipe-death, 400ms) cubic-bezier(.12, .7, .3, 1) var(--wipe-wait, 0ms) both;
+}
+.wipefx.mode-damage .wipefx-spark {
+  width: 3px; height: 10px; background: #ffe198; box-shadow: 0 0 5px 2px #ff610ddb;
 }
 @keyframes wipeSpark {
   0% { opacity: 0; transform: translate(0, 0) scale(1); }
@@ -488,6 +477,19 @@ body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead {
 }
 body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead.wipe-void { animation-name: wipeDeadVoid !important; }
 body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead.wipe-lift { animation-name: wipeDeadLift !important; }
+body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead.wipe-wither { animation-name: wipeDeadWither !important; }
+body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead.wipe-damage { animation-name: wipeDeadBurn !important; }
+@keyframes wipeDeadBurn {
+  0% { opacity: 1; filter: none; translate: 0 0; scale: 1; }
+  16% { opacity: 1; filter: brightness(2.4) sepia(.8); scale: 1.06; }
+  48% { opacity: .86; filter: sepia(1) brightness(.7) saturate(2); }
+  100% { opacity: 0; filter: brightness(.18); translate: 0 -12%; scale: .9 .54; }
+}
+@keyframes wipeDeadWither {
+  0% { opacity: 1; filter: none; scale: 1; translate: 0 0; }
+  34% { opacity: 1; filter: grayscale(1) brightness(.44); scale: .98; }
+  100% { opacity: 0; filter: grayscale(1) brightness(.12); scale: .55 .08; translate: 0 38%; }
+}
 @keyframes wipeDeadCut {
   0% { opacity: 1; filter: none; scale: 1; rotate: 0deg; translate: 0 0; }
   18% { opacity: 1; filter: brightness(2.3) saturate(.3); scale: 1.06; }
@@ -536,7 +538,12 @@ body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead.wipe-lift { a
   transition: top 440ms var(--ds-ease-travel), transform 440ms var(--ds-ease-travel);
   animation: wipePlateIn 300ms var(--ds-ease-out) both;
 }
-.wipefx-plate.stage { top: 44%; transform: translate(-50%, -50%) scale(1.16); }
+.wipefx-plate.stage {
+  top: 46%; transform: translate(-50%, -50%) scale(1.13); transform-origin: center;
+  background: linear-gradient(114deg, rgba(var(--wf-rgb), .12), transparent 48%), #081116f5;
+  border-color: rgba(var(--wf-rgb), .86);
+  box-shadow: 0 9px 30px #030612a8, 0 0 24px rgba(var(--wf-rgb), .38), inset 0 0 16px rgba(var(--wf-rgb), .12);
+}
 @keyframes wipePlateIn { from { opacity: 0; translate: 0 10px; } }
 .wipefx-art { display: block; flex: 0 0 auto; width: 58px; height: 81px; border-radius: 6px; overflow: hidden; box-shadow: 0 8px 20px rgba(2, 6, 12, .7); }
 .wipefx-art > :is(img, .tokenface) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: center top; border: 0; border-radius: 0; }
@@ -593,11 +600,12 @@ body.game-active #game :is(.mini, .ct-mobile-combat-art).wipe-dead.wipe-lift { a
   .wipefx-art { width: 44px; height: 61px; }
   .wipefx-name { font-size: 17px; }
   .wipefx-pips { max-width: 200px; }
+  .wipefx-pips:not(.bar) > i { width: 5px; height: 6px; }
   .wipefx-loss { padding: 5px 11px 6px; font-size: 17px; }
 }
 /* Reduced motion: the plate, a still outline on what is leaving, and the
    cards gone in the same order, with nothing that moves. */
-.wipefx.calm :is(.wipefx-plate, .wipefx-loss) { animation: none; transition: none; }
+.wipefx.calm, .wipefx.calm :is(.wipefx-plate, .wipefx-loss) { animation: none; transition: none; }
 .wipefx.calm .wipefx-pips > i { transition: none; }
 body.reduced-motion #game :is(.mini, .ct-mobile-combat-art).wipe-doomed { outline: 2px solid var(--ds-danger); outline-offset: 1px; }
 body.reduced-motion #game :is(.mini, .ct-mobile-combat-art).wipe-dead { animation: none !important; visibility: hidden; }

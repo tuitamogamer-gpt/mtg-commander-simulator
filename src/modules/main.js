@@ -290,6 +290,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!page.querySelector('.mainmenu-proof')) page.insertAdjacentHTML('beforeend', U.landingDetailsMarkup(nDecks));
     U.syncLandingCounts(page);
     U.bindLandingPreview(page);
+    U.bindSpellShowcase(page, () => U.showSpellShowcase());
     U.bindDailyPod?.(page, date => MTG.startDailyPod(date));
     U.bindQuickMatch?.(page, code => MTG.startQuickMatch(code));
     if (!bootPage) root.appendChild(page);
@@ -796,6 +797,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   MTG.showMainMenu = renderMainMenu;
+  MTG.showSpellShowcase = scene => {
+    const url = new URL(location.href);
+    if (url.searchParams.get('practice') === 'effects') {
+      url.searchParams.delete('practice');
+      url.searchParams.delete('scene');
+      history.replaceState(null, '', url);
+    }
+    return U.openEffectsPreview({scene, onExit() {
+      renderMainMenu();
+      document.querySelector('.watch-spells')?.focus({preventScroll:true});
+    }});
+  };
   MTG.exitToMainMenu = () => {
     if (window._game) {
       MTG.discardActiveLocalRecovery?.();

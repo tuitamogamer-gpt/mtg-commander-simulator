@@ -1,0 +1,55 @@
+/* One readable damage number over the local discharge. The parent stays
+   fixed on the target even when the text has to move away from an edge. */
+.gamefx-impact.damage-pulse {
+  scale: 1;
+  --damage-glow: #ff6837;
+  --damage-light: #ffda95;
+  --damage-rise: -18px;
+}
+.gamefx-impact.damage-pulse.lethal { --damage-glow: #fa2735; --damage-light: #ffa892; }
+.gamefx-impact.damage-pulse::before,
+.gamefx-impact.damage-pulse > :is(i, span) { display: none; }
+.gamefx-impact.damage-pulse > .damage-burst {
+  position: absolute;
+  pointer-events: none;
+  max-width: none;
+}
+.gamefx-impact.damage-pulse > :is(strong, small) {
+  left: var(--damage-x);
+  top: var(--damage-y);
+  width: max-content;
+  white-space: nowrap;
+  color: #fff8e8;
+  text-shadow: 0 2px 4px #0a0808, 0 1px 13px #140905, 0 0 24px var(--damage-glow);
+  animation: damage-discharge var(--damage-time) var(--combat-delay, 0ms) both;
+}
+.gamefx-impact.damage-pulse > strong {
+  margin-top: calc(var(--damage-size) * -.57);
+  font: 900 var(--damage-size)/1 var(--ds-font-display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.055em;
+  -webkit-text-stroke: .5px #7b2819;
+}
+.gamefx-impact.damage-pulse > small {
+  margin-top: calc(var(--damage-size) * .43);
+  padding: 4px 15px;
+  font: 800 clamp(9px, .75vw, 12px)/1.1 var(--ds-font-body);
+  letter-spacing: .16em;
+  color: var(--damage-light);
+  background: linear-gradient(90deg, transparent, #130e0cf5 18% 82%, transparent);
+}
+@keyframes damage-discharge {
+  0% { opacity: 0; transform: translate(-50%, 4px) scale(.55); }
+  10% { opacity: 1; transform: translate(-50%, -5px) scale(1.22); }
+  24% { transform: translate(-50%, 0) scale(1); }
+  68% { opacity: 1; transform: translate(-50%, -4px); }
+  100% { opacity: 0; transform: translate(-50%, var(--damage-rise)); }
+}
+.gamefx-impact.damage-pulse.is-still > :is(strong, small),
+body.reduced-motion .gamefx-impact.damage-pulse > :is(strong, small) {
+  animation: none;
+  transform: translateX(-50%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .gamefx-impact.damage-pulse > :is(strong, small) { animation: none; transform: translateX(-50%); }
+}

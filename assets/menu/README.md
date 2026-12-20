@@ -1,5 +1,20 @@
 # Landing imagery
 
+The game also uses three original VFX sequences generated with Muse Video
+2.0 on Higgsfield. Each was recorded at 720 × 720 over black and encoded
+as an eight-column WebP frame sheet. The animation clock in
+`src/modules/spell-stage.js` selects individual frames on demand.
+
+| Asset | Cell size | Frames | Cue |
+| --- | --- | --- | --- |
+| eclipse-burst.webp | 384 px | 56 | Board wipe impact at frame 23 |
+| frostbreak.webp | 352 px | 64 | Counterspell fracture at frame 29 |
+| star-gate.webp | 384 px | 64 | Summoning portal opens by frame 17 |
+
+The game loads each sheet when the corresponding effect plays. Reduced
+motion and data saving skip these downloads. Gameplay audio comes from
+the existing local mixer.
+
 The existing `invisible-woman.webp`, `galadriel-elven-queen.webp`, and
 `zimone-infinite-analyst.webp` are the original Scryfall card images. Their image
 files are unchanged by the Command Table redesign.

@@ -1,0 +1,190 @@
+#setup .mainmenu-hero .watch-spells {
+  position:absolute; right:calc((100% - var(--menu-width)) / 2); bottom:88px;
+  display:inline-flex; gap:8px; align-items:center; padding:0 17px 0 11px; min-height:44px;
+  font:700 14px/1.2 var(--ds-font-body); border:1px solid #ffd68d99; border-radius:99px;
+  background:#061015c9; color:#fff1d6; text-decoration:none; box-shadow:0 3px 20px #03090a7a;
+}
+#setup .watch-spells svg { color:#ffd38a; filter:drop-shadow(0 0 5px #ffbd4899) }
+#setup .mainmenu-hero .watch-spells:is(:hover,:focus-visible) { background:#17333d; border-color:#ffdc94; color:white }
+@media(max-width:740px) {
+  #setup .mainmenu-hero .watch-spells { top:14px; bottom:auto; right:auto; left:18px; min-height:38px; font-size:12px; padding:0 12px 0 7px; gap:4px }
+}
+.wipefx-eclipse { mix-blend-mode:screen }
+.eclipse-burst {
+  display:block; position:absolute; top:50%; left:50%; width:min(168vw,148vh); height:auto; aspect-ratio:1;
+  pointer-events:none; transform:translate(-50%,-50%); opacity:.92;
+}
+
+/* The stage is a fixed, transparent surface in the table's zoom space.
+   The square in the middle sizes both the artwork and the particle orbits. */
+.spell-stage {
+  position:fixed; inset:0; z-index:165; overflow:hidden; pointer-events:none;
+  container-type:size; isolation:isolate; font-family:var(--ds-font-body,Manrope,sans-serif);
+  --light:#ffc26b; --ink:#fff4d3;
+}
+.spell-stage:not(.quiet)::before {
+  content:''; position:absolute; inset:0;
+  background:radial-gradient(ellipse at 50% 42%,#081520f0 6%,#060e14c4 45%,#02081139 90%);
+  animation:spellShade .24s ease-out both;
+}
+@keyframes spellShade { from { opacity:0 } }
+.spell-stage.depart { opacity:0; transition:opacity .32s ease-in }
+.spell-stage :is(.battlefieldarrival,.stage-counter) {
+  --diameter:min(398px,44cqh,70cqw); position:absolute; top:42%; left:50%; transform:translate(-50%,-50%);
+  width:var(--diameter); height:var(--diameter); display:grid; place-items:center; isolation:isolate;
+}
+.spell-stage .stage-gate,.spell-stage .stage-frost {
+  position:absolute; inset:0; z-index:-1; color:var(--light); pointer-events:none;
+  background:radial-gradient(circle,#21171566 34%,#ffc06744 62%,transparent 72%); border-radius:50%;
+}
+.spell-stage .stage-gate { mix-blend-mode:screen }
+.spell-stage .stage-gate::before,.spell-stage .stage-gate::after {
+  content:''; position:absolute; inset:-3%; border-radius:100%;
+  border:1px solid #ffe49996; outline:1px solid #ffca6a99; outline-offset:5px;
+  box-shadow:0 0 13px 3px #ffb64870,inset 0 0 20px #ffae3c66;
+  animation:spellOrbit var(--stage-time) cubic-bezier(.21,.8,.35,1) both;
+}
+.spell-stage .stage-gate::after {
+  inset:-10%; border:1px dashed #ffe7aa88; outline-offset:15px; outline-color:#ffe8ad60;
+  mask-image:linear-gradient(28deg,transparent 2%,black 32%,transparent 40%,black 76%,transparent 98%); box-shadow:none;
+  animation-direction:reverse;
+}
+@keyframes spellOrbit {
+  0% { transform:rotate(-45deg) scale(.1); opacity:0 }
+  17% { opacity:.85 }
+  36% { transform:rotate(25deg) scale(1.04) }
+  88% { opacity:1; transform:rotate(60deg) scale(1) }
+  100% { opacity:0; transform:rotate(90deg) scale(.77) }
+}
+.spell-stage .spell-film {
+  position:absolute; display:block; top:50%; left:50%; transform:translate(-50%,-50%);
+  pointer-events:none; width:238%; height:auto; max-width:none; mix-blend-mode:screen;
+  mask-image:radial-gradient(closest-side,black 80%,transparent);
+}
+.stage-stars { font-size:calc(var(--diameter) / 29); position:absolute; inset:0 }
+.stage-stars i {
+  position:absolute; top:50%; left:50%; width:1.8em; height:max(2px,.14em); border-radius:50%;
+  background:linear-gradient(90deg,transparent,currentColor 78%,white); box-shadow:4px 0 7px currentColor;
+}
+.spell-stage .arrivalmedia {
+  position:absolute; inset:0; z-index:1; border-radius:50%; overflow:hidden;
+  mask-image:radial-gradient(closest-side,#000 84%,#000c 93%,transparent);
+  animation:spellOpen .65s cubic-bezier(.19,.87,.36,1) both;
+}
+.spell-stage .arrivalmedia :is(img,video) { width:100%; height:100%; object-fit:cover; object-position:50% 41% }
+@keyframes spellOpen {
+  from { transform:scale(.35); opacity:0 }
+  24% { opacity:0 }
+  86% { transform:scale(1.05); opacity:1 }
+}
+.spell-stage .stage-card,.spell-stage .frozen-card,.stage-shards {
+  position:absolute; width:61%; height:85.4%; left:19.5%; top:7.3%; object-fit:cover; border-radius:5%;
+}
+.spell-stage .stage-card {
+  box-shadow:0 0 0 1px #ffdd9e9c,0 8px 28px #000,0 0 18px #ffdf8777;
+  animation:spellSummon var(--stage-time) linear both;
+}
+@keyframes spellSummon {
+  0%,4% { opacity:0; transform:perspective(760px) translateY(-16%) rotateX(48deg) rotateY(-72deg) scale(.1) }
+  15% { opacity:1; transform:perspective(760px) translateY(-7%) rotateX(12deg) rotateY(-32deg) scale(.74) }
+  23% { transform:perspective(760px) translateY(2%) rotateX(-4deg) rotateY(6deg) scale(1.09) }
+  30% { transform:perspective(760px) translateY(0) rotateX(0deg) rotateY(0deg) scale(1) }
+  94%,100% { transform:perspective(760px) translateY(-2%) rotateX(1deg) rotateY(-3deg) scale(1.04) }
+}
+.stage-caption,.stage-counter .stage-title {
+  position:absolute; z-index:4; top:99%; left:50%; width:min(94cqw,780px); transform:translateX(-50%);
+  text-align:center;
+}
+.stage-title {
+  color:var(--ink); text-align:center; text-shadow:0 2px 6px black,0 1px 18px black;
+  background:radial-gradient(ellipse closest-side,#06121be6,#06121bb0 72%,transparent);
+  padding:15px 0; animation:spellTitle .36s .12s ease-out both;
+}
+@keyframes spellTitle { from { translate:0 11px; opacity:0 } }
+.stage-title small,.stage-title span { display:flex; align-items:center; justify-content:center; gap:9px }
+.stage-title small {
+  font:700 clamp(10px,1.35cqh,13px)/1.2 Manrope,sans-serif; letter-spacing:.22em;
+  color:var(--light); text-transform:uppercase;
+}
+.stage-title small::before,.stage-title small::after {
+  content:''; width:min(10cqw,110px); height:1px; background:linear-gradient(90deg,transparent,currentColor);
+}
+.stage-title small::after { transform:rotate(180deg) }
+.stage-title .gameicon { width:1.45em; height:1.45em }
+.stage-title b {
+  display:block; margin:7px auto 8px; font:600 clamp(23px,min(5cqh,7cqw),48px)/1.02 Spectral,Georgia,serif;
+  letter-spacing:-.035em; color:#fffdf3; text-wrap:balance; overflow-wrap:anywhere;
+}
+.stage-title span { font:700 clamp(12px,1.7cqh,16px)/1.3 Manrope,sans-serif; letter-spacing:.03em }
+.stage-title em {
+  font:700 1em/1.2 var(--ds-font-mono,monospace); border:1px solid #ffffff59; border-radius:5px;
+  background:#06131bd6; padding:2px 7px; color:var(--ink);
+}
+.battlefieldarrival .arrivalskip {
+  position:relative; z-index:5; margin-top:3px;
+  min-width:70px; min-height:36px; font:700 12px/1 Manrope,sans-serif; pointer-events:auto;
+  color:#fff; border:1px solid #ffe5c288; background:#07151ec7; border-radius:99px; cursor:pointer;
+}
+.battlefieldarrival .arrivalskip:is(:hover,:focus-visible) { background:#1e343d; border-color:#ffdb93 }
+.spell-stage.depart :is(.arrivalskip,.stage-title) { visibility:hidden }
+
+/* The printed spell freezes for the wind-up. The lightning contact and the
+   first frame rendered as separate pieces both land at --fracture. */
+.spell-stage.countered { --light:#71e5ff; --ink:#d9faff }
+.spell-stage.countered .stage-frost {
+  z-index:2; background:transparent; mix-blend-mode:screen;
+}
+.spell-stage .frostbreak { width:255%; mask-image:radial-gradient(closest-side,#000 60%,transparent) }
+.spell-stage .frozen-card { animation:spellFreeze var(--fracture) linear both }
+@keyframes spellFreeze {
+  from { opacity:0; transform:perspective(720px) rotateY(-46deg) scale(.58) }
+  40% { opacity:1; transform:perspective(720px) rotateY(4deg) scale(1.05) }
+  99% { opacity:1; transform:perspective(720px) rotateY(0deg); filter:saturate(.4) brightness(1.35) }
+  to { opacity:0 }
+}
+.stage-shards img {
+  position:absolute; inset:0; width:100%; height:100%; border-radius:5%; object-fit:cover;
+  filter:brightness(1.2) saturate(.55);
+}
+.stage-seal {
+  width:40%; height:40%; border-radius:50%; display:grid; place-items:center;
+  background:radial-gradient(circle,#002442 15%,#001023c9 52%,transparent);
+  box-shadow:0 0 60px #00aced88; animation:spellSeal .42s var(--fracture) both;
+  border:2px solid var(--light); color:var(--ink); z-index:3;
+}
+.stage-seal .gameicon { position:absolute; inset:13.5%; width:73%; height:73%; filter:drop-shadow(0 0 8px #00bfff) }
+@keyframes spellSeal { from { opacity:0; scale:1.87 } 55% { opacity:1; scale:.91 } to { scale:1 } }
+.spell-stage.countered .stage-title { top:90%; background:radial-gradient(ellipse closest-side,#00101eee,#021320bb 76%,transparent) }
+
+.spell-stage.quiet .battlefieldarrival {
+  display:grid; grid-template-columns:50px minmax(0,1fr) auto; gap:10px; padding:9px 12px;
+  width:min(505px,96cqw); height:auto; top:16%; transform:translateX(-50%);
+  background:#071219f5; border:1px solid #ffd59488; border-radius:12px;
+}
+.quiet .battlefieldarrival :is(.stage-title,.stage-card,.arrivalskip) {
+  position:static; padding:0; transform:none; animation:none; translate:none;
+}
+.quiet .battlefieldarrival .stage-card { width:50px; height:70px }
+.quiet .stage-title { width:100%; text-align:left }
+.quiet .stage-title small,.quiet .stage-title span { justify-content:start; font-size:10px; letter-spacing:.08em }
+.quiet .stage-title small::before,.quiet .stage-title small::after { display:none }
+.quiet .stage-title b { font-size:17px; margin:4px auto }
+.quiet .arrivalskip { min-width:43px; font-size:11px }
+@container (max-height:660px) {
+  .spell-stage :is(.battlefieldarrival,.stage-counter) { --diameter:min(44cqh,66cqw); top:39% }
+  .stage-title { padding:9px 0 }
+  .stage-title b { font-size:clamp(16px,min(4.4cqh,6.1cqw),26px); margin:4px auto }
+  .stage-caption .arrivalskip { position:absolute; top:calc(12px - var(--diameter)); right:0; translate:none }
+}
+.gamefx-counterspell.compact {
+  top:18%; left:50%; bottom:auto; transform:translateX(-50%); width:min(93%,480px);
+  padding:14px; border:1px solid #72cdefad; border-radius:12px; background:#071b2aee;
+}
+.gamefx-counterspell.compact,.gamefx-counterspell.compact * { animation:none!important }
+.gamefx-counterspell.compact > :not(.counterspell-copy) { display:none }
+.gamefx-counterspell.compact .counterspell-copy { position:static; transform:none; width:auto }
+.gamefx-counterspell.compact .counterspell-copy b { font:600 20px/1 Spectral,serif; margin:5px 0 }
+@media(prefers-reduced-motion:reduce) {
+  .spell-stage * { animation:none!important; transition:none!important }
+  .spell-stage :is(.stage-gate,.stage-frost,.stage-shards) { display:none }
+}

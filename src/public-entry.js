@@ -19,6 +19,7 @@ if (!root || !page) throw new Error('Commander Simulator entry shell is missing.
 if (!page.querySelector('.mainmenu-proof')) page.insertAdjacentHTML('beforeend', MTG.landingDetailsMarkup());
 MTG.syncLandingCounts(page);
 MTG.bindLandingPreview(page);
+MTG.bindSpellShowcase(page, () => void showEffects());
 MTG.bindDailyPod(page, async date => {
   if (await loadGame('daily')) MTG.startDailyPod(date);
 });
@@ -96,6 +97,7 @@ function showLoading(mode) {
   veil.setAttribute('role', 'status');
   veil.setAttribute('aria-live', 'polite');
   veil.innerHTML = `<div class="mainmenu-load-panel"><i aria-hidden="true"></i><span>OPENING THE TABLE</span><h2>${mode === 'daily' ? 'Dealing the daily pod…' : mode === 'online' ? 'Preparing Commander Live.' : mode === 'import' ? 'Opening your deck library.' : `Your next deck is waiting.`}</h2><p>This first visit may take a moment. Your decks and settings stay in place.</p><ol class="mainmenu-load-steps" aria-label="Loading steps"><li data-load-step="catalog"><b aria-hidden="true">1</b><span>Card collection<small>${MTG.landingCounts().decks} ready-to-play decks</small></span></li><li data-load-step="table"><b aria-hidden="true">2</b><span>Your table<small>Controls, rules and saved choices</small></span></li></ol><p class="mainmenu-load-status"></p></div>`;
+  if (mode === 'effects') veil.querySelector('h2').textContent = 'Preparing the spell showcase…';
   root.appendChild(veil);
   updateLoadPhase(loadPhase);
   page.inert = true;
@@ -335,9 +337,15 @@ window.render_game_to_text = () => JSON.stringify({
 });
 window.advanceTime = async () => JSON.parse(window.render_game_to_text());
 
+async function showEffects(scene) {
+  if (await loadGame('effects')) await MTG.showSpellShowcase(scene);
+}
+
 const initialParams = new URLSearchParams(window.location.search);
 if (initialParams.get('room') || initialParams.get('onlineSmoke') || initialParams.get('smokeDeck')) {
   void loadGame(null);
+} else if (initialParams.get('practice') === 'effects' && !['view','match','daily'].some(key => initialParams.has(key))) {
+  void showEffects(initialParams.get('scene') || undefined);
 }
 
 // A player who left a lost table asked for their profile, so the entry page
