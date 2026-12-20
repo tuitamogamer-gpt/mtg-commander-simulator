@@ -1,0 +1,69 @@
+/* Combat decisions share the same running totals on the table and in the phone Combat tab. */
+#game.command-table .ct-combat-copy[data-combat-stat] > b {
+  color: var(--ds-accent-bright);
+  font-variant-numeric: tabular-nums;
+}
+#game.command-table .ct-combat-copy[data-combat-stat="open"] > b { color: #ffb398; }
+#game.command-table .ct-combat-copy[data-combat-stat="covered"] > b { color: var(--ds-good); }
+#game.command-table .ct-combat-copy[data-combat-stat="pending"] > span { color: var(--ds-accent-bright); }
+#game.command-table .ct-combat-undo:not(:disabled) {
+  color: var(--ds-accent-bright);
+  border-color: rgba(var(--ds-accent-rgb), .38);
+}
+#game.command-table .ct-combat-undo:not(:disabled):hover {
+  background: rgba(var(--ds-accent-rgb), .14);
+}
+#game.command-table .ct-battle-copy .ct-battle-coverage {
+  display: inline-block;
+  margin-left: 6px;
+  color: #9cdbe2;
+  font: 600 11px/1.3 var(--ds-font-body);
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 901px) {
+  body.game-active #game.command-table.ct-battlefield-combat[data-combat-step="blockers"] .center {
+    max-height: clamp(138px, 22vh, 184px);
+  }
+  #game.command-table .ct-battle-line-cards .ct-battle-pair { flex-basis: 232px; }
+  body.game-active #game.command-table .ct-battle-pair .ct-battle-attacker.pbtn { padding: 5px 9px; }
+  #game.command-table .ct-battle-blocks { flex-wrap: nowrap; }
+  #game.command-table .ct-battle-blocks .ct-block-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    flex: 1 0 48%;
+    min-width: 0;
+  }
+  #game.command-table .ct-block-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #game.command-table .ct-battle-copy b { font-size: 12px; }
+  #game.command-table .ct-battle-copy small { font-size: 11px; }
+  #game.command-table .ct-battle-copy strong { font-size: 13px; }
+  #game.command-table .ct-battle-blocks .ct-unblocked { font-size: 11px; }
+}
+@media (max-width: 900px) {
+  #game.command-table.ct-phone .ct-mobile-combat .ct-combat-copy[data-combat-stat] {
+    flex-flow: row wrap;
+    align-items: baseline;
+    gap: 1px 10px;
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-combat-copy[data-combat-stat] > b {
+    display: inline;
+    font-size: 12px;
+  }
+  body.game-active #game.command-table .ct-combat-prompt .ct-combat-actions > .pbtn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  body.game-active #game.command-table .ct-combat-prompt .ct-combat-actions > .primary {
+    min-width: 108px;
+  }
+}
+@media (max-width: 370px) {
+  body.game-active #game.command-table .ct-combat-prompt .ct-combat-actions > .pbtn {
+    padding-inline: 5px;
+  }
+  body.game-active #game.command-table .ct-combat-prompt .ct-combat-actions > .primary {
+    min-width: 90px;
+  }
+}

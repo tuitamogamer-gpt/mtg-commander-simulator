@@ -87,6 +87,7 @@ async function fixture() {
 }
 const card = iid => page.locator(`.ct-mobile-combat-card[data-iid="${iid}"]:visible, .mini[data-iid="${iid}"]:visible`).first();
 const confirm = () => page.locator('[data-testid="confirm-combat-battlefield"]');
+const undo = () => page.locator('[data-testid="combat-undo"]:visible');
 async function drag(source, target) {
   const a = await source.boundingBox(), b = await target.boundingBox();
   assert.ok(a && b, 'Both drag endpoints are visible');
@@ -194,12 +195,24 @@ try {
   assert.equal((await page.evaluate(() => __combatAnswer)).length, 2);
   check('Keyboard and click attacks split between a player and planeswalker; details and confirmation retain both');
   await fixture(); ids = await combat('attackers');
+  assert.equal(await undo().isDisabled(), true, 'Each decision starts with an empty undo history');
   await page.locator('[data-testid="combat-all-attack"]').click();
   assert.equal(await confirm().isDisabled(), true);
   await page.locator(`[data-combat-defender="player-${ids.opponent}"]`).click();
   assert.equal(await page.evaluate(() => _ui.pending.sel.length), 3);
   await page.locator('[data-testid="combat-clear"]').click();
   assert.equal(await confirm().textContent(), 'No attacks');
+  await page.evaluate(() => _ui.render());
+  await undo().click();
+  assert.equal(await page.evaluate(() => _ui.pending.sel.length), 3, 'Undo restores all cleared assignments after a re-render');
+  await page.getByRole('button', {name:'Details', exact:true}).click();
+  await undo().click();
+  assert.equal(await page.evaluate(() => _ui.pending.attackPending.length), 3, 'Undo in Details restores the waiting group');
+  await page.locator('[data-testid="show-combat-battlefield"]').click();
+  assert.equal(await confirm().isDisabled(), true);
+  await undo().click();
+  assert.equal(await undo().isDisabled(), true);
+  assert.equal(await page.evaluate(() => __combatAnswer), null, 'Undo never sends a declaration');
   assert.equal(await page.evaluate(() => _ui.arenaDragEnabled), false);
   await drag(card(ids.creatures[0]), card(ids.walker));
   assert.equal(await page.evaluate(() => _ui.pending.sel[0]?.target.iid), ids.walker, 'Combat drag works with ordinary spell dragging off');
@@ -221,9 +234,19 @@ try {
   check('Defender choices explain and respect selected creatures’ attack restrictions');
   await fixture(); ids = await combat('blockers');
   await visibleAction();
+  assert.match(await page.locator('.ct-combat-copy b').textContent(), /2 of 2 unblocked/);
+  assert.equal(await page.locator(`[data-combat-attacker="${ids.attackers[1]}"] .ct-battle-coverage`).textContent(), '0 eligible', 'No ground blocker can block Serra Angel');
+  await card(ids.creatures[0]).click();
+  await card(ids.creatures[1]).click();
+  await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).click();
+  assert.match(await page.locator('.ct-combat-copy b').textContent(), /1 of 2 unblocked · 4 power/);
+  await undo().click();
+  assert.deepEqual(await page.evaluate(() => [_ui.blockAssignments().length, _ui.pending.blockPending.length]), [0, 2], 'A whole group assignment undoes in one step');
+  await page.locator('[data-testid="combat-clear"]').click();
   await card(ids.creatures[0]).click();
   await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).click();
   assert.equal(await confirm().isDisabled(), true, 'Menace requires two blockers');
+  assert.match(await page.locator('.ct-combat-copy').textContent(), /at least 2 blockers/);
   await card(ids.creatures[1]).click();
   await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).click();
   assert.equal(await confirm().isDisabled(), false);
@@ -262,6 +285,10 @@ try {
     await page.locator(`[data-combat-defender="player-${ids.opponent}"]`).tap();
     assert.equal(await page.evaluate(() => _ui.pending.sel.length), 1);
     if (viewport.width <= 390) {
+      await undo().tap();
+      assert.equal(await confirm().isDisabled(), true, 'Phone undo restores a pending attacker');
+      assert.equal(await page.evaluate(() => _ui.pending.attackPending.length), 1);
+      await page.locator(`[data-combat-defender="player-${ids.opponent}"]`).tap();
       for (const box of await page.locator('.ct-defender-choice').evaluateAll(nodes => nodes.map(node => {
         const r = node.getBoundingClientRect(); return {width: r.width, height: r.height};
       }))) assert.ok(box.width >= 44 && box.height >= 44, 'Every defender has a full touch target');

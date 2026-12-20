@@ -73,11 +73,19 @@ test('card back CSS URLs resolve against the document for hosted and packaged en
   assert.equal(css, 'url("file:///bundle/assets/cardbacks/ember.webp")');
 });
 
+test('Turbo is opt in and persists through preference updates', () => {
+  const { U } = tools();
+  assert.equal(U.playerPreferences().speed, 'normal');
+  U.savePlayerPreferences({ speed: 'turbo' });
+  U.savePlayerPreferences({ handSize: 'large' });
+  assert.equal(U.playerPreferences().speed, 'turbo');
+});
+
 test('corrupt or unavailable browser storage cannot prevent player tools from loading', () => {
   const { U, values, sandbox } = tools();
   values.set('mtgPlayerPreferences', '{bad json');
   assert.equal(U.playerPreferences().deckView, 'gallery');
-  values.set('mtgPlayerPreferences', JSON.stringify({ handSort: 'script', speed: 'turbo', contrast: 'true', arenaBackground: 'https://untrusted.test/image', arenaDim: '75' }));
+  values.set('mtgPlayerPreferences', JSON.stringify({ handSort: 'script', speed: 'invalid-speed', contrast: 'true', arenaBackground: 'https://untrusted.test/image', arenaDim: '75' }));
   assert.equal(U.playerPreferences().handSort, 'draw');
   assert.equal(U.playerPreferences().speed, 'normal');
   assert.equal(U.playerPreferences().contrast, false);

@@ -54,9 +54,29 @@ async function run(size){
  await page.locator('.mainmenu-deckimport-text').fill('Commander\n1 Not A Real Commander *CMDR*\nDeck\n1 Not A Real Spell');
  await page.locator('.mainmenu-deckimport-check').click();assert.equal(await page.locator('.mainmenu-deckimport').getAttribute('data-import-state'),'error');
  await capture(page,`${size}-import-validation`);await noOverflow(page,'import error');
+ const editor=page.locator('.mainmenu-deckimport-text');
+ await page.locator('[data-draft-line="4"]').click();
+ assert.equal(await editor.evaluate(el=>el.value.slice(el.selectionStart,el.selectionEnd)),'1 Not A Real Spell');
+ const draft=await editor.inputValue();
+ await page.locator('.deckimportfile').setInputFiles({name:'binary.txt',mimeType:'text/plain',buffer:Buffer.from([0,1,2])});
+ await page.waitForSelector('.deckfilemessage[data-state="error"]');
+ assert.equal(await editor.inputValue(),draft);
  const deckText=(await readFile(`${root}tests/fixtures/yuriko-custom-deck.txt`,'utf8')).replace("1 Yuriko, the Tiger's Shadow", "1 Yuriko, the Tiger's Shadow *CMDR*");
- await page.locator('.deckimportfile').setInputFiles({name:'yuriko.txt',mimeType:'text/plain',buffer:Buffer.from(deckText)});
+ if(size==='mobile'){
+  await page.locator('.deckimportfile').setInputFiles({name:'yuriko.txt',mimeType:'text/plain',buffer:Buffer.from(deckText)});
+ }else{
+  const dataTransfer=await page.evaluateHandle(contents=>{
+   const transfer=new DataTransfer();
+   transfer.items.add(new File([contents], 'yuriko.dec'));
+   return transfer;
+  },deckText);
+  await editor.dispatchEvent('dragover',{dataTransfer});
+  await editor.dispatchEvent('drop',{dataTransfer});
+  await dataTransfer.dispose();
+ }
  await page.waitForFunction(text=>document.querySelector('.mainmenu-deckimport-text')?.value===text,deckText);
+ assert.equal(await page.locator('.deckimportdraftcount progress').evaluate(el=>el.value),100);
+ assert.match(await page.locator('.deckimportcommander').innerText(),/Yuriko/);
  await page.locator('.mainmenu-deckimport-name').fill(`Night-table-${size}`);await page.locator('.mainmenu-deckimport-check').click();
  assert.equal(await page.locator('.mainmenu-deckimport').getAttribute('data-import-state'),'ready');await capture(page,`${size}-import-ready`);
  receipt.checks.push(`${size}: text-file import updates draft count and reports complete validation without changing saved decks`);

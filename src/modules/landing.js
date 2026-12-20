@@ -342,6 +342,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   U.bindLandingPreview = page => {
     document.body.classList.toggle('reduced-motion', U.readPreference('mtgReducedMotion', 0) === 1);
+    U.bindCombatLab?.(page);
     const hero = page.querySelector('.mainmenu-hero');
     const proof = page.querySelector('.mainmenu-proof');
     const live = proof?.querySelector('.mainmenu-livecheck');

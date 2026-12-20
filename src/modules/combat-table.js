@@ -152,19 +152,16 @@ function blockers(ui, game, modal) {
     choice.append(control, inspect(ui, card));
   });
   const stats = modal.querySelector('.blockdmg');
-  // Existing combat estimates do not model every replacement/response.
-  // Present them as a preview, never as a guaranteed result.
-  stats.firstChild.textContent = 'Damage preview: ';
   const body = [
     panel('Incoming attack', 'Select an attacker, then choose its blockers on the right.', lanes),
-    panel('Your blockers', pd.mode ? `Blocking ${pd.mode.name}` : 'Choose an attacker first.', pool, true),
+    panel(pd.q.chosenByAttacker ? 'Defending blockers' : 'Your blockers', pd.mode ? `Blocking ${pd.mode.name}` : 'Choose an attacker first.', pool, true),
   ];
   const footer = node('footer', 'ct-combat-block-foot');
   const notices = node('div', 'ct-combat-notices');
   notices.append(...modal.querySelectorAll('.blockmenacewarn'));
   if (!notices.children.length) notices.append(node('p', '', 'Click an assigned blocker to remove it. Responses may change the damage preview.'));
   footer.append(notices, modal.querySelector('.blockfoot'));
-  workspace(modal, 'block', 'Set your defense', 'Match your creatures to the incoming attackers.', 2, stats, body, footer);
+  workspace(modal, 'block', pd.q.chosenByAttacker ? 'Choose opposing blocks' : 'Set your defense', 'Match blockers to incoming attackers.', 2, stats, body, footer);
 }
 
 function review(ui, modal) {

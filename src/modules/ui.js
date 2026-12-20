@@ -1298,6 +1298,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (last) {
         const tick = el('div', 'ticker', `» ${esc(last.msg)}`);
         tick.onclick = () => { this.showLog = true; this.render(); };
+        if (this.hasCombatReplay?.(g)) {
+          const replay = el('button', 'duel-replay-open', '↺ Replay combat');
+          replay.type = 'button';
+          replay.title = 'Review the most recent combat';
+          replay.onclick = event => { event.stopPropagation(); this.replayLastCombat(); };
+          tick.prepend(replay);
+        }
         root.appendChild(tick);
       }
       root.appendChild(this.renderMobileViewTabs(g));
@@ -3090,7 +3097,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
       this.speed = this.speed || 'normal';
       action('AI turn speed', MTG.SPEEDS[this.speed][2], () => {
-        const order = ['normal', 'slow', 'fast'];
+        const order = ['normal', 'slow', 'fast', 'turbo'];
         this.speed = order[(order.indexOf(this.speed) + 1) % order.length];
         MTG.savePlayerPreferences({ speed: this.speed });
         this.applySpeed();
@@ -5949,15 +5956,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       m.appendChild(el('div', 'combatkicker', 'COMBAT · DECLARE BLOCKERS'));
       let unblockedDamage = 0;
       for (const a of q.attackers) {
+        // Damage to planeswalkers, battles or another player isn't damage to you.
+        if (a.attacking !== this.me) continue;
         if (!assignedTo(a).length) unblockedDamage += Math.max(0, g.dmgAmount(a, 'normal')) * (a.kw('double strike') ? 2 : 1);
         else unblockedDamage += this.blockOutcome(g, a, assignedTo(a), assignments).trampleThrough * (a.kw('double strike') ? 2 : 1);
       }
       const me = this.me;
       m.appendChild(el('div', 'blockhead',
-        `<div><b>${esc(attackerName)}</b> attacks you with ${q.attackers.length} creature${q.attackers.length === 1 ? '' : 's'}.</div>` +
+        `<div><b>${esc(attackerName)}</b> attacks with ${q.attackers.length} creature${q.attackers.length === 1 ? '' : 's'}.</div>` +
         `<div class="blockdmg ${unblockedDamage >= me.life ? 'lethal' : unblockedDamage > 0 ? 'warn' : 'safe'}">` +
-        `Unblocked damage: <strong>${unblockedDamage}</strong> · your life: <strong>${me.life}</strong>` +
-        `${unblockedDamage >= me.life ? ' · ☠️ LETHAL WITHOUT BLOCKS' : ''}</div>`));
+        `Damage preview to you: <strong>${unblockedDamage}</strong> · your life: <strong>${me.life}</strong></div>`));
 
       const lanes = el('div', 'blocklanes');
       for (const a of q.attackers) {
@@ -6031,6 +6039,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const missingCompanion = declaredBlockers.filter(blocker => !(blocker.cur.blockGroupRestrictions || []).every(test => test(declaredBlockers)));
       if (missingCompanion.length) m.appendChild(el('div', 'blockmenacewarn', `${esc(missingCompanion.map(card => card.name).join(', '))} needs another qualifying creature to block this combat.`));
 
+      if (pd.blockPending?.length) m.appendChild(el('div', 'blockmenacewarn', 'Finish or clear your pending blocker selection on the battlefield.'));
       const foot = el('div', 'btnrow blockfoot');
       const blocks = this.blockAssignments(pd);
       const peek = el('button', 'pbtn', '🗺 Show Battlefield');
@@ -6038,7 +6047,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       peek.onclick = () => { pd.boardPeek = true; this.render(); };
       foot.appendChild(peek);
       const confirm = el('button', 'pbtn primary', blocks.length ? `Confirm blocks (${blocks.length}) ✓` : 'No blocks ▶');
-      confirm.disabled = !g.blockDeclarationLegal(q.attackers, blocks);
+      confirm.disabled = !!pd.blockPending?.length || !g.blockDeclarationLegal(q.attackers, blocks);
       confirm.onclick = () => this.resolvePending(blocks);
       foot.appendChild(confirm);
       m.appendChild(foot);
@@ -6379,7 +6388,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     blockAssignments(pd = this.pending) {
       return [...pd.assigns.entries()].flatMap(([blocker, targets]) => [].concat(targets).map(attacker => ({blocker, attacker})));
     }
-    assignBlocker(b, selectedAttacker) {
+    assignBlocker(b, selectedAttacker, refresh = true) {
       const pd = this.pending;
       if (!pd || pd.q.type !== 'blockers' || !pd.q.potential.includes(b)) return;
       const a = selectedAttacker || pd.mode || pd.q.attackers[0];
@@ -6388,7 +6397,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (assigned.includes(a)) {
         const remaining = assigned.filter(card => card !== a);
         if (remaining.length) pd.assigns.set(b, remaining); else pd.assigns.delete(b);
-        this.render(); return;
+        if (refresh) this.render();
+        return;
       }
       if (capacity > 1 && assigned.length >= capacity) { this.toast(`${b.name} cannot block another creature this combat.`); return; }
       if (!this.game.canBlock(b, a)) {
@@ -6397,7 +6407,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       if (this.blockAssignments(pd).filter(pair => pair.attacker === a).length >= this.game.blockerBounds(a).max) {this.toast(`${a.name} cannot be blocked by another creature.`); return;}
       pd.assigns.set(b, capacity === 1 ? a : assigned.concat(a));
-      this.render();
+      if (refresh) this.render();
     }
 
     // ---------- card sheet ----------

@@ -43,10 +43,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     originalList.remove();
     const heading = panel.querySelector('.quickmenuhead h2');
     heading.textContent = 'Settings';
+    heading.previousElementSibling.textContent = `${ui.liveSession ? 'Live' : 'Solo'} · Turn ${game.turnNo || 1}`;
     const close = panel.querySelector('.quickmenuclose');
     const dismiss = () => {
       if (!isCurrent()) return;
-      ui.quickMenuOpen = false; ui.render();
+      ui.quickMenuOpen = false; ui._settingsFeedback = ''; ui.render();
       document.querySelector('.menubutton')?.focus({ preventScroll: true });
     };
     close.onclick = dismiss;
@@ -57,6 +58,28 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const tabs = [['table', 'Table', 'stack'], ['appearance', 'Appearance', 'playmat'], ['controls', 'Controls', 'menu'], ['help', 'Help', 'info']];
     const current = tabs.some(([id]) => id === ui.arenaSettingsTab) ? ui.arenaSettingsTab : 'table';
     ui.arenaSettingsTab = current;
+    panel.dataset.section = current;
+    const speeds = [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['turbo', 'Turbo (4×)']];
+    const openTab = (id, focus) => {
+      if (!isCurrent()) return;
+      ui.arenaSettingsTab = id; ui._settingsFeedback = ''; ui.render();
+      // Start each section at the top, even when the previous panel was scrolled.
+      queueMicrotask(() => {
+        const next = document.querySelector('.experiencesettings');
+        if (next?.dataset.section !== id) return;
+        next.querySelector('.settingsbody').scrollTop = 0;
+        next.querySelector(focus || `[data-settings-tab="${id}"]`)?.focus({ preventScroll: true });
+      });
+    };
+    if (!ui.liveSession) {
+      const pace = node('button', 'settingspace');
+      pace.type = 'button';
+      const label = speeds.find(([id]) => id === ui.speed)?.[1] || 'Normal';
+      pace.setAttribute('aria-label', `Change AI turn speed, currently ${label}`);
+      pace.append(node('span', '', 'AI'), node('b', '', label), icon('next'));
+      pace.onclick = () => openTab('controls', '[data-setting="speed"]');
+      close.before(pace);
+    }
     const navigation = node('div', 'settingstabs');
     navigation.setAttribute('role', 'tablist'); navigation.setAttribute('aria-label', 'Arena settings');
     navigation.setAttribute('aria-orientation', settingsOrientation());
@@ -69,13 +92,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       button.setAttribute('role', 'tab'); button.setAttribute('aria-controls', body.id);
       button.setAttribute('aria-selected', String(id === current)); button.tabIndex = id === current ? 0 : -1;
       button.append(icon(symbol), node('span', '', label));
-      button.onclick = () => {
-        if (!isCurrent()) return;
-        ui.arenaSettingsTab = id; ui._settingsFeedback = ''; ui.render();
-        // Arena reconciliation restores the old path in a microtask. Tab
-        // navigation deliberately moves focus to a different control after it.
-        queueMicrotask(() => document.querySelector(`[data-settings-tab="${id}"]`)?.focus({ preventScroll: true }));
-      };
+      button.onclick = () => openTab(id);
       navigation.appendChild(button);
     }
     navigation.addEventListener('keydown', event => {
@@ -88,31 +105,34 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         : (index + (event.key === arrows[1] ? 1 : -1) + buttons.length) % buttons.length;
       buttons[next].click();
     });
-    const intro = (title, detail) => {
+    const intro = title => {
       const header = node('div', 'settingsintro');
-      header.append(node('h3', '', title), node('p', '', detail)); body.appendChild(header);
+      header.append(node('h3', '', title)); body.appendChild(header);
     };
     const section = title => {
       const group = node('section', 'settingsgroup');
       if (title) group.appendChild(node('h4', '', title));
       body.appendChild(group); return group;
     };
-    const action = (parent, label, symbol = 'info') => {
+    const action = (parent, label, symbol = 'info', description) => {
       const button = actions.get(label);
       if (!button) return;
       const run = button.onclick;
       button.onclick = event => { if (isCurrent()) return run?.call(button, event); };
       const title = button.querySelector('span'), detail = button.querySelector('small');
+      if (description) detail.textContent = description;
       const copy = node('span', 'settingsactioncopy'); copy.append(title, detail);
       button.replaceChildren(icon(symbol), copy, icon('next'));
       button.classList.add('settingsaction'); parent.appendChild(button);
     };
-    const status = node('p', 'settingsstatus', ui._settingsFeedback || 'Saved on this device');
+    const context = current === 'table' ? ui.me?.deckName || 'Your table'
+      : current === 'help' ? `${ui.me?.name || 'Your seat'} · ${ui.me?.life ?? 40} life` : 'Changes save on this device';
+    const status = node('p', 'settingsstatus', ui._settingsFeedback || context);
     status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     const change = (id, label, run) => {
       if (!isCurrent()) return;
       const saved = run();
-      ui._settingsFeedback = saved === false ? `${label} applied for this session. Device storage is unavailable.` : `${label} updated · saved on this device`;
+      ui._settingsFeedback = saved === false ? 'Device storage unavailable. Applied for this session.' : `${label} saved`;
       const scroll = body.scrollTop;
       ui.render();
       const nextBody = document.querySelector('.settingsbody'); if (nextBody) nextBody.scrollTop = scroll;
@@ -127,6 +147,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const { line, copy } = row(parent, label, detail), labelId = `settings-label-${id}`;
       copy.querySelector('b').id = labelId;
       const input = node('select', 'settingsselect'); input.dataset.setting = id; input.setAttribute('aria-labelledby', labelId);
+      copy.querySelector('small').id = `settings-detail-${id}`;
+      input.setAttribute('aria-describedby', `settings-detail-${id}`);
       for (const [key, text] of values) {
         const option = node('option', '', text); option.value = key; option.selected = String(value) === String(key); input.appendChild(option);
       }
@@ -140,19 +162,38 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       button.setAttribute('aria-labelledby', labelId); button.setAttribute('aria-describedby', detailId);
       button.append(node('span', 'settingsswitchtrack'), node('span', 'settingsswitchvalue', checked ? 'On' : 'Off'));
       button.onclick = () => change(id, label, () => apply(!checked)); line.appendChild(button);
+      // A tap on the description is also a tap on the switch.
+      copy.onclick = () => button.click();
       return button;
     };
     if (current === 'table') {
-      intro('At the table', 'Review the game, find a card, or return to your profile.');
-      const context = node('div', 'settingscontext');
-      context.append(icon('crown'), node('b', '', ui.me?.name || 'Your seat'), node('span', '', `Turn ${game.turnNo || 1} · ${ui.me?.life ?? 40} life`)); body.appendChild(context);
-      const tools = section('Game tools');
-      for (const [label, symbol] of [['Find a card or command', 'cards'], ['Replay last combat', 'attack'], ['Table information', 'stack'], ['Game log', 'log'], ['Dungeons & routes', 'library'], ['Diplomacy & Politics', 'deals']]) action(tools, label, symbol);
+      intro('Table tools');
+      const seats = node('ul', 'settingsseats');
+      seats.setAttribute('aria-label', 'Life totals');
+      for (const player of game.players) {
+        const seat = node('li', 'settingsseat');
+        const name = player === ui.me ? 'You' : player.name;
+        const life = player.lost ? 'Out' : String(player.life);
+        if (player === game.turnPlayer) seat.setAttribute('aria-current', 'true');
+        seat.title = `${name} · ${player.lost ? 'Eliminated' : life + ' life'}${player === game.turnPlayer ? ' · Active player' : ''}`;
+        seat.append(node('span', '', name));
+        if (!player.lost) seat.append(icon('life'));
+        seat.append(node('b', '', life));
+        seats.append(seat);
+      }
+      body.append(seats);
+      const tools = section();
+      action(tools, 'Find a card or command', 'cards', 'Hand, battlefield and public zones');
+      action(tools, 'Replay last combat', 'attack', 'Review strikes and damage');
+      action(tools, 'Table information', 'stack');
+      action(tools, 'Game log', 'log');
+      action(tools, 'Dungeons & routes', 'library', 'Rooms, effects and progress');
+      action(tools, 'Diplomacy & Politics', 'deals');
       const session = section('Your session');
       for (const label of ['Save & exit', 'Sign in to save', 'Profile & stats', 'I lost', 'Main menu']) action(session, label, label === 'Main menu' ? 'player' : 'crown');
     } else if (current === 'appearance') {
-      intro('Set the atmosphere', 'Choose the artwork and sound that make this table yours.');
-      const art = section('Table style');
+      intro('Artwork & sound');
+      const art = section();
       const backs = node('button', 'quickmenuitem settingsaction cardbacksopen'); backs.type = 'button';
       const thumb = node('img', 'settingscardbackthumb'); thumb.src = U.deckBackURL?.(ui.me) || U.cardBackURL(); thumb.alt = '';
       if (Number.isInteger(ui.me?.idx) && U.deckSleeveSpec?.(ui.me)) thumb.dataset.sleeveOwner = String(ui.me.idx);
@@ -160,7 +201,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       backs.append(thumb, copy, icon('next')); backs.onclick = () => { if (isCurrent()) { ui.quickMenuOpen = 'cardbacks'; ui.render(); } }; art.appendChild(backs);
       action(art, 'Arena background', 'playmat'); action(art, 'Playmats', 'cards'); action(art, 'Music & sound', 'mana');
       const combat = section('Combat');
-      toggle(combat, 'combat-animation', 'Combat animation', 'Automatically show card clashes and damage. Replay last combat stays available when off.', ui.combatAnimationEnabled !== false, value => {
+      toggle(combat, 'combat-animation', 'Combat animation', 'Show attacks and damage as they happen. Replay stays available.', ui.combatAnimationEnabled !== false, value => {
         ui.combatAnimationEnabled = value; return U.setCombatAnimationPreference(value);
       }).dataset.testid = 'combat-animation-toggle';
       const readability = section('Readability');
@@ -173,11 +214,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       toggle(readability, 'motion', 'Reduced motion', 'Keep the interface still during card effects.', ui.reducedMotion, value => {
         ui.reducedMotion = value; document.body.classList.toggle('reduced-motion', value); return persist('mtgReducedMotion', value ? '1' : '0');
       });
-      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) readability.appendChild(node('p', 'settingsnote', 'Your device also requests reduced motion. That preference stays respected.'));
+      if (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches) readability.appendChild(node('p', 'settingsnote', 'Reduced motion is also enabled on your device.'));
     } else if (current === 'controls') {
-      intro('Play at your pace', 'Adjust how you follow the game and interact with cards.');
-      const pace = section('Pace & decisions');
-      select(pace, 'speed', 'AI turn speed', 'Every action stays visible at every speed.', ui.speed, [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']], value => {
+      intro('Pace & decisions');
+      const pace = section();
+      select(pace, 'speed', 'AI turn speed', 'Turbo cuts the wait between actions to a quarter. Your decisions still pause play.', ui.speed, speeds, value => {
         ui.speed = value; ui.applySpeed(); return U.savePlayerPreferences({ speed: value });
       });
       action(pace, 'Priority stops', 'hold');
@@ -202,8 +243,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
       sizing.open = !!ui._settingsSizingOpen; sizing.ontoggle = () => { if (sizing.isConnected) ui._settingsSizingOpen = sizing.open; };
     } else {
-      intro('A little help', 'Find the controls, report a problem, or recover a blocked game.');
-      const help = section('Guides & support');
+      intro('Guides & support');
+      const help = section();
       action(help, 'Help & shortcuts', 'info'); action(help, 'Report a problem', 'log'); action(help, 'Support & diagnostics', 'library');
       const recovery = section('Recovery'); action(recovery, 'Judge', 'shield'); action(recovery, 'Last Resort', 'hold');
     }

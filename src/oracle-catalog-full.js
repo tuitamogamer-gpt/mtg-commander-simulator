@@ -241,6 +241,7 @@ import './oracle-batches/batch-0237.js';
 import './oracle-batches/batch-0238.js';
 import './oracle-batches/sauron-dark-lord.js';
 import './oracle-batches/commander-staples.js';
+import './oracle-batches/commander-december.js';
 import './oracle-batches/batch-0239.js';
 import './oracle-batches/batch-0240.js';
 import './oracle-batches/batch-0241.js';

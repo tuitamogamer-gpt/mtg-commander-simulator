@@ -130,11 +130,10 @@ function blockerCards(ui, attacker, blockers, pd = null) {
 
 // Public creatures only. Untapped is a board fact, not a promise that a
 // creature can block every attacker (or that all blocks are legal together).
-function defendingCreatures(ui, game, pd) {
+function defendingCreatures(ui, game, pd, offered) {
   const section = node('section', 'ct-mobile-combat-defense');
   section.setAttribute('aria-label', 'Defending creatures');
   section.append(node('h3', '', 'Defending creatures'));
-  const offered = pd.q.attackTargets || pd.q.opponents || [];
   const players = [...new Set(offered.map(target => globalThis.MTG.defendingPlayerV92(target)))];
   const focused = pd.attackTarget || pd.sel.at(-1)?.target;
   const focusedPlayer = globalThis.MTG.defendingPlayerV92(focused);
@@ -193,13 +192,14 @@ export function createMobileCombat(ui, game, root, pd) {
   const roster = node('div', 'ct-mobile-combat-roster');
   roster.tabIndex = 0;
   roster.setAttribute('role', 'region');
-  roster.setAttribute('aria-label', pd?.q.type === 'blockers' ? 'Your blockers' : 'Your attackers');
+  const blockerLabel = pd?.q.chosenByAttacker ? 'Defending blockers' : 'Your blockers';
+  roster.setAttribute('aria-label', pd?.q.type === 'blockers' ? blockerLabel : 'Your attackers');
   const cards = pd?.q.type === 'attackers' ? pd.q.eligible.filter(card => card.zone === 'battlefield')
     : pd?.q.type === 'blockers' ? pd.q.potential : [];
   const blocks = pd?.q.type === 'blockers' ? ui.blockAssignments(pd) : [];
   if (pd?.q.type === 'blockers') {
     const assigned = new Set(blocks.map(pair => pair.blocker)).size;
-    roster.append(node('h3', 'ct-mobile-combat-roster-title', `Your blockers · ${assigned}/${cards.length} assigned`));
+    roster.append(node('h3', 'ct-mobile-combat-roster-title', `${blockerLabel} · ${assigned}/${cards.length} assigned`));
   }
   for (const card of cards) {
     const row = node('article', 'ct-mobile-combat-unit');
@@ -284,10 +284,10 @@ export function createMobileCombat(ui, game, root, pd) {
   return pane;
 }
 
-export function finishMobileCombat(ui, root, pd, pane, heading, actions, prompt) {
+export function finishMobileCombat(ui, root, pd, pane, heading, actions, prompt, offered) {
   const targets = pane.querySelector('.ct-mobile-combat-targets');
   const defenders = heading.querySelector('.ct-defender-choices');
-  if (defenders) targets.append(defenders, defendingCreatures(ui, ui.game, pd));
+  if (defenders) targets.append(defenders, defendingCreatures(ui, ui.game, pd, offered));
   const incoming = root.querySelector('.ct-battle-line');
   if (incoming) {
     [...incoming.querySelectorAll('.ct-battle-pair')].forEach((pair, index) => {
@@ -307,7 +307,7 @@ export function finishMobileCombat(ui, root, pd, pane, heading, actions, prompt)
       row.append(pick, details);
       const assigned = ui.blockAssignments(pd).filter(block => block.attacker === attacker).map(block => block.blocker);
       pick.querySelector('.ct-battle-copy').append(node('small', 'ct-mobile-combat-pick-hint',
-        pd.mode === attacker ? 'Selected · choose blockers below' : 'Tap to assign blockers'));
+        pd.mode === attacker ? 'Choose blockers' : 'Tap to assign blockers'));
       const blocks = blockerCards(ui, attacker, assigned, pd);
       blocks.classList.add('ct-battle-blocks');
       if (!assigned.length) blocks.append(node('span', 'ct-unblocked', attacker.cur.unblockable ? 'Unblockable' : 'No blockers assigned'));

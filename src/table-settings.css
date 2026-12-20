@@ -1,0 +1,269 @@
+/* Same open question underneath each panel. Only the panel body scrolls. */
+#game .quickmenuov.experiencesettingsov {
+  align-items: center;
+  background: rgba(3,9,13,.77);
+  backdrop-filter: blur(5px);
+}
+#game .quickmenu.experiencesettings {
+  --settings-serif: Spectral, Georgia, serif;
+  --settings-rule: rgba(154,193,197,.16);
+  --settings-inset: 26px;
+  width: min(948px,100%);
+  height: min(708px,calc(100 * var(--dvhu) - 48px));
+  border: 1px solid rgba(var(--ds-accent-rgb),.36);
+  border-radius: 18px;
+  background: linear-gradient(128deg,#11232a 0%,#0c171e 65%);
+  box-shadow: 0 28px 80px #0009;
+  color: var(--ds-text);
+  font-family: var(--ds-font-body);
+}
+#game .experiencesettings .quickmenuhead {
+  min-height: 94px;
+  padding: 14px var(--settings-inset);
+  border-bottom: 1px solid rgba(var(--ds-accent-rgb),.3);
+  gap: 12px;
+  background:
+    linear-gradient(93deg,#0b171e 0%,#0b171ebb 32%,#0a161b42 60%,#091217dd 100%),
+    url('../assets/menu/eclipse.webp') 64% 39% / cover;
+}
+#game .experiencesettings .quickmenuhead > div { margin-right: auto; line-height: 1; }
+#game .experiencesettings .quickmenuhead > div > span {
+  font: 750 11px/1.3 var(--ds-font-body);
+  letter-spacing: .15em;
+  white-space: nowrap;
+}
+#game .experiencesettings .quickmenuhead h2 {
+  color: #fff6e5;
+  font: 600 36px/1.06 var(--settings-serif);
+  letter-spacing: -.045em;
+}
+#game .experiencesettings .settingspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 12px;
+  min-height: 44px;
+  border: 1px solid rgba(var(--ds-accent-rgb),.36);
+  border-radius: 9px;
+  background: #0a151bdf;
+  color: var(--ds-accent-bright);
+  font: 650 13px/1.2 var(--ds-font-body);
+  white-space: nowrap;
+}
+#game .settingspace span:first-child { font: 650 11px/1 var(--ds-font-mono); color: var(--ds-copy); letter-spacing: .04em; }
+#game .settingspace .settingsicon { --settings-icon-size: 15px; }
+#game .experiencesettings .quickmenuclose { width: 44px; height: 44px; padding: 0; border-radius: 50%; }
+#game .experiencesettings .settingstabs {
+  background: rgba(4,12,16,.36);
+  border-color: var(--settings-rule);
+  min-height: 0;
+}
+#game .experiencesettings .settingstab {
+  font: 650 14px/1.25 var(--ds-font-body);
+  color: var(--ds-copy);
+  letter-spacing: 0;
+  text-transform: none;
+  border: 1px solid transparent;
+  background: transparent;
+  border-radius: 8px;
+  gap: 12px;
+  min-width: 0;
+}
+#game .experiencesettings .settingstab[aria-selected="true"] {
+  color: var(--ds-accent-bright);
+  background: rgba(var(--ds-accent-rgb),.09);
+  border-color: rgba(var(--ds-accent-rgb),.27);
+}
+#game .experiencesettings .settingsbody {
+  flex: 1;
+  padding: 20px var(--settings-inset) 24px;
+  scrollbar-width: thin;
+  scrollbar-color: #52737a transparent;
+}
+#game .experiencesettings .settingsintro { margin: 0 0 8px; }
+#game .experiencesettings .settingsintro h3 {
+  color: #faf3e5;
+  font: 600 28px/1.15 var(--settings-serif);
+  letter-spacing: -.04em;
+  margin: 0;
+}
+#game .experiencesettings .settingsgroup { margin-top: 22px; }
+#game .experiencesettings .settingsintro + .settingsgroup { margin-top: 0; }
+#game .experiencesettings .settingsseats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(126px,1fr));
+  gap: 1px;
+  list-style: none;
+  margin: 16px 0 0;
+  padding: 0;
+  border: 1px solid var(--settings-rule);
+  border-radius: 9px;
+  background: var(--settings-rule);
+  overflow: hidden;
+}
+#game .experiencesettings .settingsseat {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 14px 12px;
+  background: #0e1b21;
+  color: var(--ds-copy);
+  font: 650 12px/1.3 var(--ds-font-body);
+}
+#game .experiencesettings .settingsseat[aria-current] {
+  color: var(--ds-accent-bright);
+  background: #292723;
+  box-shadow: inset 0 -2px var(--ds-accent);
+}
+#game .settingsseat > span:first-child { min-width: 0; margin-right: auto; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+#game .settingsseat .settingsicon { --settings-icon-size: 15px; color: #f3ae9d; }
+#game .settingsseat b { font: 650 18px/1.2 var(--ds-font-mono); }
+#game .experiencesettings .settingsgroup h4 {
+  margin: 0;
+  color: var(--ds-accent-bright);
+  font: 750 11px/1.5 var(--ds-font-body);
+  letter-spacing: .14em;
+}
+#game .experiencesettings .quickmenuitem.settingsaction {
+  min-width: 0;
+  padding: 12px 8px 12px 0;
+  min-height: 64px;
+  gap: 12px;
+  border-bottom: 1px solid var(--settings-rule);
+  border-radius: 0;
+  white-space: normal;
+  color: var(--ds-copy);
+  text-transform: none;
+  letter-spacing: 0;
+}
+#game .experiencesettings .quickmenuitem.settingsaction > .settingsicon:first-child {
+  --settings-icon-size: 20px;
+  width: 34px;
+  height: 38px;
+  color: #93d6ce;
+}
+#game .experiencesettings .settingsaction .settingsactioncopy { gap: 3px; }
+#game .experiencesettings .settingsactioncopy > span,
+#game .experiencesettings .settingscopy > b {
+  font: 700 14px/1.35 var(--ds-font-body);
+  letter-spacing: -.015em;
+}
+#game .experiencesettings .settingsactioncopy > small,
+#game .experiencesettings .settingscopy > small {
+  font: 500 12px/1.45 var(--ds-font-body);
+  color: #acbfc7;
+  letter-spacing: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+#game .experiencesettings .settingscopy > small { margin-top: 3px; }
+#game .experiencesettings .quickmenuitem:is(.arenabackgroundopen,.playmatsopen) > .settingsicon:first-child {
+  background: var(--ds-panel-raised) var(--arena-art) center / cover;
+  border: 1px solid var(--ds-line);
+  border-radius: 6px;
+}
+#game .experiencesettings .quickmenuitem.playmatsopen > .settingsicon:first-child { background-image: var(--playmat-art); }
+#game .experiencesettings .quickmenuitem:is(.arenabackgroundopen,.playmatsopen) > .settingsicon:first-child svg { opacity: 0; }
+#game .experiencesettings .settingscardbackthumb { margin-inline: 2px 1px; }
+#game .experiencesettings .settingsaction.lastresortmenu { color: #ffc4a6; padding-inline: 10px; border-radius: 8px; }
+#game .experiencesettings .settingsaction.lastresortmenu .settingsactioncopy > span { color: #ffc4a6; }
+#game .experiencesettings .settingsrow { padding: 12px 0; border-color: var(--settings-rule); }
+#game .experiencesettings .settingsrow:has(.settingsswitch) .settingscopy { cursor: pointer; }
+#game .experiencesettings .settingsselect {
+  min-width: 0;
+  width: 148px;
+  border-radius: 8px;
+  border: 1px solid #415862;
+  background-color: #152831;
+  color: var(--ds-text);
+  color-scheme: dark;
+  font: 650 14px/1.3 var(--ds-font-body);
+}
+#game .experiencesettings .settingsswitch { justify-content: flex-end; padding: 0; min-width: 82px; }
+#game .experiencesettings .settingsswitchvalue { font: 650 12px/1.2 var(--ds-font-body); }
+#game .experiencesettings .settingsadvanced { margin-top: 12px; }
+#game .experiencesettings .settingsadvanced summary { font-weight: 650; }
+#game .experiencesettings .settingsfooter {
+  flex-direction: row;
+  padding: 13px var(--settings-inset);
+  background: #0a141a;
+  border-color: var(--settings-rule);
+  gap: 12px;
+}
+#game .experiencesettings .settingsstatus {
+  text-align: left;
+  color: var(--ds-copy);
+  font: 500 12px/1.4 var(--ds-font-body);
+  overflow-wrap: anywhere;
+}
+#game .experiencesettings .settingsfooter .settingsdone {
+  min-height: 46px;
+  width: auto;
+  padding-inline: 20px;
+  font: 750 14px/1.3 var(--ds-font-body);
+}
+#game .experiencesettings :is(button,summary,select):focus-visible { outline: 2px solid #91dcd5; outline-offset: -2px; }
+@media (hover: hover) {
+  #game .experiencesettings :is(.settingsaction,.settingspace,.settingstab,.settingsselect):not(:disabled):hover {
+    background-color: rgba(124,189,182,.09);
+    color: var(--ds-accent-bright);
+  }
+}
+@media (min-width: 900px) {
+  #game .quickmenu.experiencesettings { grid-template-columns: 196px minmax(0,1fr); }
+  #game .experiencesettings .settingstabs { overflow-y: auto; padding: 20px 12px; }
+}
+@media (min-width: 660px) {
+  #game .experiencesettings[data-section="table"] .settingsgroup,
+  #game .experiencesettings[data-section="appearance"] .settingsintro + .settingsgroup {
+    display: grid;
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    column-gap: 24px;
+  }
+  #game .experiencesettings .settingsgroup h4 { grid-column: 1 / -1; }
+}
+@media (max-width: 899px) {
+  #game .quickmenu.experiencesettings { --settings-inset: 18px; }
+  #game .experiencesettings .settingstabs { padding: 6px 10px; }
+  #game .experiencesettings .settingstab { gap: 6px; padding: 6px 2px; font-size: 13px; }
+}
+@media (max-width: 659px), (max-height: 560px) {
+  #game .quickmenuov.experiencesettingsov {
+    padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+  }
+  #game .quickmenu.experiencesettings {
+    --settings-inset: 14px;
+    height: 100%;
+    max-height: 100%;
+    border-radius: 13px;
+  }
+  #game .experiencesettings .quickmenuhead { padding-block: 10px; min-height: 68px; gap: 8px; }
+  #game .experiencesettings .quickmenuhead h2 { font-size: 27px; }
+  #game .experiencesettings .quickmenuhead > div > span { font-size: 10px; }
+  #game .experiencesettings .settingspace { gap: 4px; padding-inline: 7px; font-size: 12px; }
+  #game .experiencesettings .settingsbody { padding-block: 14px 20px; }
+  #game .experiencesettings .settingsintro h3 { font-size: 23px; }
+  #game .experiencesettings .settingsintro { margin-bottom: 2px; }
+  #game .experiencesettings .settingsgroup { margin-top: 18px; }
+  #game .experiencesettings .settingsseats { margin-top: 10px; }
+  #game .experiencesettings .settingsseat { padding: 8px; }
+  #game .experiencesettings .settingsseats + .settingsgroup { margin-top: 6px; }
+  #game .experiencesettings .settingsrow { gap: 8px; }
+  #game .experiencesettings .settingscopy > b { font-size: 13px; }
+  #game .experiencesettings .settingsselect { width: 120px; padding-inline: 6px; font-size: 14px; }
+  #game .experiencesettings .settingsfooter { padding-block: 8px; }
+  #game .experiencesettings .settingsfooter .settingsdone { min-width: 130px; min-height: 44px; padding-inline: 10px; font-size: 13px; }
+  #game .experiencesettings .settingsstatus { font-size: 11px; }
+}
+@media (max-width: 600px) {
+  #game .experiencesettings .settingstabs { padding: 4px; gap: 0; grid-template-columns: .85fr 1.35fr 1fr .75fr; }
+  #game .experiencesettings .settingstab { font-size: 12px; letter-spacing: -.025em; }
+  #game .experiencesettings .settingstab .settingsicon { display: none; }
+}
+@media (max-height: 480px) {
+  #game .experiencesettings .quickmenuhead { padding-block: 3px; min-height: 50px; }
+  #game .experiencesettings .quickmenuhead > div > span { display: none; }
+  #game .experiencesettings .settingsfooter { padding-block: 4px; }
+}
+body.high-contrast #game .experiencesettings .settingsgroup { --settings-rule: var(--ds-copy); }
+body.high-contrast #game .experiencesettings .settingscopy > small { color: #fff; }

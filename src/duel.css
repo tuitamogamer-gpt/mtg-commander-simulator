@@ -1,0 +1,156 @@
+/* One 64-frame Muse 2 atlas, requested only during a moving clash.
+   The black matte blends additively against the table. Each row is eight
+   frames. CSS timing also freezes on the replay's Pause control. */
+.duel-muse {
+  position:absolute; display:block; pointer-events:none;
+  top:50%; left:50%; transform:translate(-50%,-50%); aspect-ratio:1;
+  background: url('../assets/menu/spell-clash.webp') 0 0 / 800% 800% no-repeat;
+  mask-image: radial-gradient(circle, #000 39%, transparent 70%);
+  mix-blend-mode:screen;
+  animation: duel-film 960ms steps(8,end) both, duel-fade 960ms linear both;
+}
+@keyframes duel-film {
+  0%       { background-position:0 0 }
+  12.499%  { background-position:114.285714% 0 }
+  12.5%    { background-position:0 14.285714% }
+  24.999%  { background-position:114.285714% 14.285714% }
+  25%      { background-position:0 28.571428% }
+  37.499%  { background-position:114.285714% 28.571428% }
+  37.5%    { background-position:0 42.857143% }
+  49.999%  { background-position:114.285714% 42.857143% }
+  50%      { background-position:0 57.142857% }
+  62.499%  { background-position:114.285714% 57.142857% }
+  62.5%    { background-position:0 71.428571% }
+  74.999%  { background-position:114.285714% 71.428571% }
+  75%      { background-position:0 85.714286% }
+  87.499%  { background-position:114.285714% 85.714286% }
+  87.5%    { background-position:0 100% }
+  100%     { background-position:114.285714% 100% }
+}
+@keyframes duel-fade { 0%,100% { opacity:0 } 19%,54% { opacity:1 } }
+.duel-wake {
+  position:absolute; overflow:visible;
+  color:#ffc374; stroke:currentColor; stroke-width:3; stroke-linecap:round;
+  fill:none;
+}
+.duel-wake.is-guard { color:#75e9e6 }
+.duel-wake path:not(.duel-guide) { stroke-dasharray:100 100; filter:drop-shadow(0 0 5px currentColor) }
+.duel-guide { stroke-width:1.5; stroke-dasharray:3 7; opacity:.6 }
+.actionfx-charge { --edge:#ffd691; --shine:#ed92259c }
+.actionfx-charge.is-guard { --edge:#99fff7; --shine:#31c2ca96 }
+.actionfx-layer .actionfx-charge > * {
+  box-shadow:0 15px 23px #0009,0 0 0 2px var(--edge),0 0 22px var(--shine);
+}
+.actionfx-charge::before {
+  content:""; position:absolute; left:50%; top:50%; width:138%; height:52%;
+  background:linear-gradient(90deg,transparent,var(--shine));
+  transform: translate(-95%,-50%) rotate(var(--flight-angle,0deg));
+  transform-origin:95% 50%; clip-path:polygon(0% 45%,100% 0%,100% 100%);
+  opacity:.58;
+}
+.duel-contact { position:absolute; z-index:3; mix-blend-mode:screen; color:#ffbc61 }
+.duel-ember {
+  position:absolute; width:12px; height:2px; border-radius:100%; background:currentColor;
+  box-shadow:0 0 8px currentColor; transform-origin:0 50%;
+}
+.duel-ember:nth-child(3n+2) { color:#fff3bd; height:3px; width:7px }
+.is-guard > .duel-ember:nth-child(odd) { color:#6affff }
+.actionfx-clash .actionfx-brace { border-color:#95ece2; box-shadow:0 0 17px #4cc7d591,inset 0 0 19px #3dafc572 }
+.actionfx-clash .actionfx-collision { opacity:.54 }
+
+/* Replay is a viewer over frozen game data. Keep all controls outside the
+   scrolling battlefield. The same palette distinguishes attacker and guard. */
+.combat-replay-overlay {
+  background: radial-gradient(ellipse at 55% 42%,#13314080,transparent 69%), #02090ede;
+  color:#ebf0ef;
+}
+.combat-replay-overlay .combat-replay-window {
+  border:1px solid #748b8675; border-radius:17px;
+  background:linear-gradient(130deg,#13262c,#09121b 57%,#10232a);
+  box-shadow:0 24px 80px #000b,inset 0 1px 0 #ffdc9026;
+}
+.combat-replay-overlay .combat-replay-header { padding-block:15px; border-bottom-color:#b2e1de1f }
+.combat-replay-header .combat-replay-kicker { color:#edc179; letter-spacing:.16em; font:700 10px/1.35 var(--ds-font-mono, monospace) }
+.combat-replay-overlay .combat-replay-header h2 {
+  font:600 clamp(24px,2.3vw,34px)/1.06 'Spectral',Georgia,serif; color:#fff2d9;
+  letter-spacing:-.035em; margin-top:5px;
+}
+.combat-replay-overlay .combat-replay-step {
+  background:#071316ac; color:#c3d2d4; font-weight:650; align-items:center;
+  flex-wrap:nowrap; gap:10px; padding-block:6px; min-height:44px;
+}
+.combat-replay-step > span { min-width:0; max-width:63%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.duel-jump {
+  max-width:100%; min-height:34px; background:#14282f; padding:5px 8px;
+  border:1px solid #5d89896b; border-radius:6px; font:inherit; color:#e1eeed;
+  cursor:pointer; text-overflow:ellipsis; color-scheme:dark;
+}
+.duel-jump:focus-visible { outline:2px solid #edbd79; outline-offset:-2px }
+#game.command-table .ticker .duel-replay-open {
+  float:right; position:relative; z-index:1; cursor:pointer;
+  font:700 11px/18px var(--ds-font-body); padding:0 9px;
+  margin:-2px 0 0 10px; border:0; border-left:1px solid #59858280;
+  background:transparent; color:#ffcf8f;
+}
+#game.command-table .ticker .duel-replay-open:hover { color:#fff3c9; background:#26444c }
+@media(max-width:900px) { #game .duel-replay-open { display:none } }
+.combat-replay-stage {
+  position:relative; isolation:isolate;
+  background:radial-gradient(ellipse 50% 88% at 24% 38%,#d998411c,transparent),
+    radial-gradient(ellipse 50% 88% at 76% 38%,#26bfc221,transparent),
+    linear-gradient(90deg,transparent 49.8%,#abcbce15 50%,transparent 50.2%);
+}
+.combat-replay-overlay .combat-replay-owner { font-weight:800; color:#ffcd8b; font-size:11px }
+.combat-replay-overlay .combat-replay-defending .combat-replay-owner { color:#98e0da }
+.combat-replay-overlay .combat-replay-card-name { color:#fff3dd;font-size:14px;font-weight:720 }
+.combat-replay-overlay .combat-replay-stats span { color:#b0c7c9; font-size:11px }
+.combat-replay-overlay .combat-replay-stats strong { font-weight:800; font-size:17px }
+.combat-replay-overlay .combat-replay-card { box-shadow:0 10px 28px #000c,0 0 34px #da962d42 }
+.combat-replay-overlay .fighter-blocker .combat-replay-card { box-shadow:0 10px 28px #000c,0 0 34px #2addce36 }
+.combat-replay-overlay .combat-replay-versus { position:relative; z-index:3; animation:none; pointer-events:none; mix-blend-mode:screen }
+.combat-replay-versus .duel-muse { width:min(490px,49vw); animation-duration:1900ms; }
+.combat-replay-versus .duel-medal {
+  display:inline-grid; width:44px; height:44px; place-items:center; border-radius:100%; color:#fcd798;
+  font:italic 600 16px/1 'Spectral',Georgia,serif;
+  background:#0e1c23; outline:1px solid #ddb5744d; outline-offset:4px; border:1px solid #ddb57493;
+}
+.combat-replay-animating .duel-medal { animation:duel-mark 1600ms ease both }
+@keyframes duel-mark { 0%,100% {opacity:1} 29%,65% {opacity:0} }
+.combat-replay-stage:not(.is-multiple) { --strike-x:clamp(13px, 7vw, 100px); --windup-x:-15px; --windup-y:-5px; --recoil-x:18px }
+.combat-replay-overlay .combat-replay-stage.is-impact .fighter-attacker .combat-replay-card { animation-duration:660ms }
+.combat-replay-overlay .combat-replay-footer { background:#0b181e; padding-block:12px }
+.combat-replay-overlay .combat-replay-footer > p { color:#b3c6c9; margin-bottom:9px }
+.combat-replay-overlay .combat-replay-controls { display:grid; grid-template-columns:auto auto 1fr auto }
+.combat-replay-overlay button { background:#1a2c33; border-color:#5672789e; color:#f0f3ed; font-weight:700 }
+.combat-replay-overlay .combat-replay-controls > span { color:#caf0eb; font-weight:700; font-variant-numeric:tabular-nums }
+.combat-replay-overlay .combat-replay-controls button:last-child { background:#f4c681; color:#211a0f }
+.combat-replay-overlay .combat-replay-controls button:last-child:hover { background:#ffdaa2 }
+.combat-replay-overlay .duel-back { min-width:44px; font-size:19px; line-height:1 }
+.combat-replay-overlay .duel-back:disabled { opacity:.4; cursor:default }
+.combat-replay-overlay .combat-replay-progress { height:3px; background:#25444b; border-radius:2px }
+.combat-replay-overlay .combat-replay-progress > span { background:linear-gradient(90deg,#78dad5,#ffcb83) }
+.combat-replay-overlay .combat-replay-totals { background:#0b1a20; border-color:#45737566 }
+.combat-replay-overlay .combat-replay-totals p { font-size:12px; color:#b9d2d2 }
+.combat-replay-overlay .combat-replay-totals b { color:#fbe7bf }
+.combat-replay-overlay:is(.is-reduced,.is-preview) .duel-muse { display:none }
+@media(max-width:700px) {
+  .combat-replay-stage:not(.is-multiple) { --strike-x:3.5vw; --windup-x:-5px; --recoil-x:5px }
+  .combat-replay-overlay .combat-replay-header { padding-block:11px }
+  .combat-replay-overlay .combat-replay-owner { font-size:10px }
+  .combat-replay-overlay .combat-replay-card-name { font-size:12px }
+  .combat-replay-overlay .combat-replay-stats span { font-size:10px }
+  .combat-replay-overlay .combat-replay-controls { gap:5px }
+  .combat-replay-overlay .combat-replay-controls button { padding-inline:8px; font-size:11px; min-height:44px }
+  .combat-replay-overlay .combat-replay-controls .duel-back { font-size:19px }
+  .combat-replay-overlay .duel-medal { width:24px; height:24px; font-size:10px; outline-offset:1px }
+  .combat-replay-overlay .duel-muse { width:44vw }
+  .combat-replay-overlay .is-multiple .duel-muse { width:min(230px,58vw); transform:translate(-50%,-50%) rotate(90deg) }
+}
+@media(max-height:570px) {
+  .combat-replay-overlay .combat-replay-header { padding-block:6px }
+  .combat-replay-overlay .combat-replay-kicker,.combat-replay-overlay .combat-replay-footer > p { display:none }
+  .combat-replay-overlay .combat-replay-step,.combat-replay-overlay .combat-replay-footer { padding-block:5px }
+}
+@media(prefers-reduced-motion:reduce) {
+  .duel-muse, .duel-ember { display:none }
+}

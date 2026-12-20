@@ -110,6 +110,13 @@
     if (++state.index >= state.entries.length) { close(); return; }
     show(state);
   }
+  function back(state) {
+    if (active !== state) return;
+    clearTimers(state);
+    if (state.index > 0) state.index--;
+    else state.paused = false;
+    show(state);
+  }
   // A rendering failure closes the window instead of leaving it stuck.
   function show(state) {
     try { render(state); } catch (error) { console.error(error); close(false); }
@@ -118,6 +125,10 @@
     const entry = state.entries[state.index]; if (!entry) return;
     state.progress.textContent = `${state.entries.length === 1 ? '1 strike' : `Strike ${state.index + 1} of ${state.entries.length}`}${state.paused ? ' · Paused' : ''}`;
     state.next.textContent = state.index + 1 < state.entries.length ? 'Next strike' : 'Finish';
+    state.back.textContent = state.index === 0 ? '↺' : '‹';
+    state.back.setAttribute('aria-label',state.index === 0 ? 'Restart strike' : 'Previous strike');
+    state.back.title = state.index === 0 ? 'Restart strike (←)' : 'Previous strike (←)';
+    if (state.jumps) state.jumps.selectedIndex = state.index;
     state.meter.setAttribute('aria-valuenow', String(state.index + 1));
     state.meter.setAttribute('aria-valuemax', String(state.entries.length));
     state.meter.firstChild.style.width = `${100 * (state.index + 1) / state.entries.length}%`;
@@ -263,14 +274,19 @@
     state.title.textContent = clash.blocked ? 'Clash of creatures' : 'Direct strike';
     state.kicker.textContent = `TURN ${replay.turn ?? '—'} · COMBAT`;
     state.step.textContent = replay.step === 'first' ? 'First-strike damage' : 'Combat damage';
-    state.matchup.textContent = `${clash.attacker?.name || 'Attacker'}${replay.clashes.length > 1 ? ` · attacker ${entry.index + 1} of ${replay.clashes.length}` : ''}`;
+    if (!state.jumps) state.matchup.textContent = clash.attacker?.name || 'Attacker';
     state.stage = node('div', `combat-replay-stage${(clash.blockers || []).length > 1 ? ' is-multiple' : ''}${clash.blocked ? ' is-blocked' : ' is-direct'}${state.impact ? ' is-impact' : ''}`);
     state.stage.dataset.testid = 'combat-replay-clash'; state.stage.dataset.impact = String(state.impact);
     state.stage.tabIndex = 0; state.stage.setAttribute('aria-label', 'Combat cards; scroll for all blockers and results');
     state.stage.onwheel = () => pause(state); state.stage.ontouchmove = () => pause(state);
     const attack = node('section', 'combat-replay-side combat-replay-attacking');
     attack.setAttribute('aria-label', 'Attacker'); attack.append(node('p', 'combat-replay-owner', `${replay.attackerPlayer?.name || 'Attacker'} · ATTACKING`), fighter(clash.attacker, 'attacker', state));
-    const versus = node('div', 'combat-replay-versus', 'VS'); versus.setAttribute('aria-hidden', 'true');
+    const versus = node('div', 'combat-replay-versus'); versus.setAttribute('aria-hidden', 'true');
+    versus.append(node('span', 'duel-medal', 'VS'));
+    if (!state.impact && clash.blockers?.length && (clash.damage || []).some(hit => hit.combat !== false && hit.amount > 0)) {
+      versus.classList.add('combat-replay-animating');
+      versus.append(node('span', 'duel-muse'));
+    }
     const defend = node('section', 'combat-replay-side combat-replay-defending'); defend.setAttribute('aria-label', 'Defenders');
     defend.append(node('p', 'combat-replay-owner', `${clash.defender?.name || 'Defender'} · ${clash.blocked ? `${clash.blockers.length} BLOCKER${clash.blockers.length === 1 ? '' : 'S'}` : 'UNBLOCKED'}`));
     if (clash.blocked) {
@@ -304,11 +320,37 @@
     state.kicker = node('span', 'combat-replay-kicker'); state.title = node('h2'); heading.append(state.kicker, state.title);
     state.skip = button('Skip', () => close(), 'combat-replay-skip'); head.append(heading, state.skip);
     const step = node('div', 'combat-replay-step'); state.step = node('strong'); state.matchup = node('span'); step.append(state.step, state.matchup);
+    // A native picker keeps a large token army navigable on small screens.
+    // All choices refer only to the frozen, public record.
+    if (all.length > 1) {
+      const jumps = state.jumps = node('select','duel-jump');
+      jumps.setAttribute('aria-label','Jump to strike');
+      for (const [i, {clash, replay}] of all.entries()) {
+        const name = clash.attacker?.faceDown ? 'Face-down creature' : clash.attacker?.name || 'Attacker';
+        const target = clash.blocked ? (clash.blockers?.length ? clash.blockers.length + (clash.blockers.length === 1 ? ' blocker' : ' blockers') : 'blocked')
+          : clash.defender?.name || 'Defender';
+        const option = node('option','',`${i + 1}. ${replay.step === 'first' ? 'First strike · ' : ''}${name} → ${target}`);
+        option.value = String(i);
+        jumps.append(option);
+      }
+      jumps.onpointerdown = jumps.onfocus = () => pause(state);
+      jumps.onchange = () => {
+        if (active !== state || !all[jumps.selectedIndex]) return;
+        clearTimers(state);
+        state.index = jumps.selectedIndex;
+        state.paused = true;
+        show(state);
+      };
+      state.matchup.append(jumps);
+    }
     state.body = node('div', 'combat-replay-body');
     const foot = node('footer', 'combat-replay-footer'); foot.append(node('p', '', 'Recorded combat · results already applied'));
     const controls = node('div', 'combat-replay-controls');
     state.pause = button('Pause', () => pause(state, !state.paused)); state.progress = node('span'); state.next = button('Next strike', () => next(state));
-    controls.append(state.pause, state.progress, state.next); foot.append(controls);
+    state.back = button('‹', () => back(state), 'duel-back');
+    state.next.title = 'Next strike or finish (→)';
+    state.progress.setAttribute('aria-live','polite');
+    controls.append(state.back, state.pause, state.progress, state.next); foot.append(controls);
     state.meter = node('div', 'combat-replay-progress'); state.meter.setAttribute('role', 'progressbar'); state.meter.setAttribute('aria-label', 'Combat playback'); state.meter.setAttribute('aria-valuemin', '0'); state.meter.append(node('span')); foot.append(state.meter);
     dialog.append(head, step, state.body, foot); overlay.append(dialog);
     document.body.append(overlay); document.body.style.overflow = 'hidden';
@@ -317,9 +359,21 @@
     state.onKey = event => {
       if (active !== state) return;
       event.stopPropagation();
+      if (event.target === state.jumps && event.key !== 'Tab') return;
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        if (!event.repeat) event.key === 'ArrowLeft' ? back(state) : next(state);
+        return;
+      }
+      if (event.key === ' ' && !event.target?.closest?.('button,summary')) {
+        event.preventDefault();
+        if (!event.repeat) pause(state, !state.paused);
+        return;
+      }
       if (event.key === 'Escape') { event.preventDefault(); close(); }
       if (event.key === 'Tab') {
-        const items = [...dialog.querySelectorAll('button, summary, [tabindex="0"]')].filter(el => el.getClientRects().length && (!el.closest('details:not([open])') || el.tagName === 'SUMMARY'));
+        const items = [...dialog.querySelectorAll('button, select, summary, [tabindex="0"]')].filter(el => !el.disabled && el.getClientRects().length && (!el.closest('details:not([open])') || el.tagName === 'SUMMARY'));
         const index = items.indexOf(document.activeElement);
         if (index < 0 || (event.shiftKey ? index === 0 : index === items.length - 1)) { event.preventDefault(); items[event.shiftKey ? items.length - 1 : 0]?.focus(); }
       }

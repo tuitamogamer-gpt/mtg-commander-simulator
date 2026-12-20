@@ -6,6 +6,7 @@ import './account.js';
 import './catalog-summary.js';
 import './modules/player-tools.js';
 import './modules/landing.js';
+import './modules/combat-lab.js';
 import './modules/daily-decks.js';
 import './modules/daily-pod.js';
 

@@ -73,6 +73,19 @@ test('shrinking and empty results clamp the page, and larger catalogs remain ful
   assert.equal(Number(newest.entries[0].year), Math.max(...catalog.map(entry => Number(entry.year))));
 });
 
+test('2026 decks sort by retail or Secret Lair release, without stale preview labels', () => {
+  const { matches } = MTG.browseDecks(catalog, { deckSort: 'newest', year: '2026' }, [], catalog.length);
+  assert.equal(matches.length, 25);
+  assert.ok(matches.every(deck => !deck.preview));
+  assert.deepEqual(Array.from(matches, deck => deck.released), [
+    ...Array(4).fill('2026-11-13'), ...Array(6).fill('2026-10-02'), '2026-09-28', '2026-08-10',
+    ...Array(4).fill('2026-06-26'), '2026-05-18', ...Array(5).fill('2026-04-24'), '2026-03-06',
+    ...Array(2).fill('2026-01-23'),
+  ]);
+  assert.ok(MTG.RAW_DATA.decks.filter(deck => deck.set === 'TRC').every(deck => deck.preview),
+    'original preview records stay archived as retrieved');
+});
+
 test('newest first leads with the latest dated release, then later additions within each year', () => {
   const result = MTG.browseDecks(catalog, { deckSort: 'newest' }, [], catalog.length);
   const latest = catalog.map(entry => entry.released).filter(date => !date.endsWith('-00-00')).sort().at(-1);

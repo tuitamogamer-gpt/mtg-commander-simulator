@@ -8,6 +8,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // Blame Game's reviewed native rules now support its original built-in list.
   MTG.EXCLUDED_DECKS = new Set();
 
+  // Release dates from the Wizards decklist announcements, checked 2026-12-20.
+  // Secret Lair uses the first order date. Keep the archived intake in RAW_DATA
+  // intact, including the pre-release Star Trek snapshot and its Oracle notes.
+  const releasedSets = new Map([
+    ['ECC', '2026-01-23'], ['TMC', '2026-03-06'], ['SOC', '2026-04-24'],
+    ['MSC', '2026-06-26'], ['FRC', '2026-10-02'], ['FDC', '2026-10-02'],
+    ['TRC', '2026-11-13'],
+  ]);
+  const releasedDrops = new Map([
+    ['Goblin Storm', '2026-05-18'], ['Hatsune Miku', '2026-08-10'], ['Odds and Ends', '2026-09-28'],
+  ]);
+
   MTG.initData = function (rawDB) {
     if (MTG.applyOracleBatches) MTG.applyOracleBatches(rawDB);
     MTG.DB = rawDB;
@@ -17,7 +29,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     for (const d of rawDB.decks) {
       if (MTG.EXCLUDED_DECKS.has(d.name)) continue;
       const key = d.name;
-      MTG.DECKS[key] = d;
+      const releaseDate = d.set === 'SLD' ? releasedDrops.get(key) : releasedSets.get(d.set);
+      MTG.DECKS[key] = releaseDate ? { ...d, releaseDate, preview: false } : d;
     }
     // deck meta (blurbs & archetypes for UI/AI)
     MTG.DECK_META = {

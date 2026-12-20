@@ -29,7 +29,8 @@ try{
     assert.ok(await page.evaluate(()=>Object.keys(MTG.DECKS).length)>=180,'the catalog includes all four Star Trek decks');
     await page.locator('.decksearch input').fill(deck.name);await page.locator(`.deckentry[data-deck="${deck.name}"] .deckcard:visible`).click();
     assert.ok((await page.locator('.deckspotlight').innerText()).includes(deck.commander));
-    assert.match(await page.locator('.deckspotlightrelease').innerText(), /Preview deck.*2026-11-13/);
+    assert.equal(await page.locator('.deckspotlightrelease').count(), 0, 'released Commander decks have no preview notice');
+    assert.equal(await page.evaluate(name => MTG.DECKS[name].releaseDate, deck.name), '2026-11-13');
     await page.waitForFunction(()=>[...document.querySelectorAll('.deckspotlight img')].every(img=>img.complete&&img.naturalWidth>0));
     await page.screenshot({path:`${out}/${deck.slug}-${width}-select.png`});
     await page.locator('.deckspotlightcontinue').click();await page.locator('.podpresets > summary').click();await page.locator('[data-pod-preset="learn"]').click();

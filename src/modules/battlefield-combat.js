@@ -17,6 +17,46 @@ const combatDecision = pd => ['attackers', 'blockers', 'combatReview'].includes(
 const inspect = (ui, card) => { ui.sheet = { card }; ui.render(); };
 let connectionOwner = null;
 
+// Local to a single pending question. Keep card/player identities, but never
+// share editable entries or multi-block arrays with an earlier draft.
+const combatDrafts = new WeakMap();
+function combatUndo(ui, pd) {
+  if (!['attackers', 'blockers'].includes(pd?.q.type)) return null;
+  const attacking = pd.q.type === 'attackers';
+  const draft = attacking ? {
+    sel: pd.sel.map(({card, target}) => ({card, target})),
+    attackPending: [...(pd.attackPending || [])], attackTarget: pd.attackTarget,
+  } : {
+    assigns: new Map([...pd.assigns].map(([card, targets]) => [card, Array.isArray(targets) ? [...targets] : targets])),
+    blockPending: [...(pd.blockPending || [])], mode: pd.mode,
+  };
+  // Changing focus, inspecting a card or opening Details isn't an edit.
+  const key = attacking
+    ? [...draft.sel.flatMap(entry => [entry.card, entry.target]), null, ...draft.attackPending]
+    : [...ui.blockAssignments(pd).flatMap(pair => [pair.blocker, pair.attacker]), null, ...draft.blockPending];
+  let history = combatDrafts.get(pd);
+  if (history?.question !== pd.q) {
+    history = { question: pd.q, past: [] };
+    combatDrafts.set(pd, history);
+  }
+  if (history.key && (key.length !== history.key.length || key.some((item, i) => item !== history.key[i]))) {
+    history.past.push(history.current);
+    if (history.past.length > 32) history.past.shift();
+  }
+  history.current = draft;
+  history.key = key;
+  const undo = button('Undo', () => {
+    if (ui.pending !== pd || pd.q !== history.question || !history.past.length) return;
+    Object.assign(pd, history.past.pop());
+    history.key = null;
+    ui.render();
+  }, 'ct-quiet-action ct-combat-undo');
+  undo.title = attacking ? 'Undo the last attack selection' : 'Undo the last block selection';
+  undo.disabled = !history.past.length;
+  undo.dataset.testid = 'combat-undo';
+  return undo;
+}
+
 export function prepareBattlefieldCombat(ui, mobile = false) {
   const pd = ui.pending;
   if (!combatDecision(pd)) return;
@@ -66,7 +106,8 @@ function chooseAttacker(ui, pd, attacker) {
   if (!waiting.length) { pd.mode = pd.mode === attacker ? null : attacker; ui.render(); return; }
   pd.blockPending = [];
   pd.mode = null;
-  for (const blocker of waiting) ui.assignBlocker(blocker, attacker);
+  // A group assignment is a single undo step.
+  for (const blocker of waiting) ui.assignBlocker(blocker, attacker, false);
   ui.render();
 }
 
@@ -90,6 +131,20 @@ function bindEntity(ui, element, entity, action, selected, label) {
   if (element.tagName !== 'BUTTON') ui.makeKeyboardButton(element, label);
   else element.setAttribute('aria-label', label);
   if (entity.iid != null) element.oncontextmenu = event => { event.preventDefault(); inspect(ui, entity); };
+}
+
+// A creature may be individually eligible even when the declaration as a
+// whole needs more blockers (menace) or has other restrictions.
+function blockCoverage(ui, game, pd, attacker, count) {
+  const bounds = game.blockerBounds(attacker);
+  if (count) return count < bounds.min ? `${count}/${bounds.min} needed` : `${count} assigned`;
+  const pool = pd.blockPending?.length ? pd.blockPending : pd.q.potential;
+  const eligible = pool.filter(blocker => {
+    if (!game.canBlock(blocker, attacker)) return false;
+    const capacity = game.blockerCapacity(blocker);
+    return capacity === 1 || ui.blockTargets(blocker, pd).length < capacity;
+  }).length;
+  return pd.blockPending?.length ? `${eligible}/${pool.length} match` : `${eligible} eligible`;
 }
 
 function combatTray(ui, game, root, pd) {
@@ -117,19 +172,28 @@ function combatTray(ui, game, root, pd) {
     const face = node('span', 'ct-battle-art');
     face.innerHTML = globalThis.MTG.cardArtHTML(attacker);
     const blockers = assignments.filter(pair => pair.attacker === attacker).map(pair => pair.blocker);
+    const coverage = pd.q.type === 'blockers' ? blockCoverage(ui, game, pd, attacker, blockers.length) : '';
+    const target = attacker.attacking === ui.me ? 'You' : attacker.attacking?.name || 'Defender';
     const text = node('span', 'ct-battle-copy');
     const keywords = ['flying', 'menace', 'trample', 'deathtouch', 'first strike', 'double strike'].filter(key => attacker.kw(key));
-    text.append(node('b', '', attacker.name), node('strong', '', `${attacker.power}/${attacker.toughness}`),
-      node('small', '', `→ ${attacker.attacking === ui.me ? 'You' : attacker.attacking?.name || 'You'}`));
+    const stats = node('strong', '', `${attacker.power}/${attacker.toughness}`);
+    if (coverage) stats.append(node('span', 'ct-battle-coverage', coverage));
+    text.append(node('b', '', attacker.name), stats, node('small', '', `→ ${target}`));
     if (keywords.length) text.append(node('small', 'ct-combat-keywords', keywords.join(' · ')));
     item.append(face, text);
     bindEntity(ui, item, attacker, pd.q.type === 'blockers' ? () => chooseAttacker(ui, pd, attacker) : () => inspect(ui, attacker),
-      pd.mode === attacker, `${attacker.name}, ${attacker.power}/${attacker.toughness}. ${pd.q.type === 'blockers' ? 'Choose creature to block.' : 'Inspect attacker.'}`);
+      pd.mode === attacker, `${attacker.name}, ${attacker.power}/${attacker.toughness}, attacking ${target}. ${coverage ? coverage + '. Choose blockers.' : 'Inspect attacker.'}`);
     ui.registerArenaDropTarget(item, { kind: 'entity', value: attacker });
     group.append(item);
     if (pd.q.type === 'blockers') {
       const links = node('div', 'ct-battle-blocks');
-      for (const blocker of blockers) links.append(button(`${blocker.name} ×`, () => ui.assignBlocker(blocker, attacker), 'ct-block-link'));
+      for (const blocker of blockers) {
+        const remove = button('', () => ui.assignBlocker(blocker, attacker), 'ct-block-link');
+        remove.append(node('span', '', blocker.name), ' ×');
+        remove.title = `Remove ${blocker.name} from blocking ${attacker.name}`;
+        remove.setAttribute('aria-label', remove.title);
+        links.append(remove);
+      }
       if (!blockers.length) links.append(node('span', 'ct-unblocked', attacker.cur.unblockable ? 'Unblockable' : 'Unblocked'));
       group.append(links);
     }
@@ -141,10 +205,15 @@ function combatTray(ui, game, root, pd) {
 
 export function renderBattlefieldCombat(ui, game, root) {
   const pd = ui.pending, active = combatDecision(pd) && pd.boardPeek;
+  const undo = combatUndo(ui, pd);
   const mobile = window.matchMedia('(max-width: 900px)').matches;
   const pane = mobile ? createMobileCombat(ui, game, root, active ? pd : null) : null;
   root.classList.toggle('ct-battlefield-combat', !!active && !mobile);
-  if (!active) { delete root.dataset.combatStep; return; }
+  if (!active) {
+    delete root.dataset.combatStep;
+    if (undo) root.querySelector('.ct-combat-footer .btnrow .primary')?.before(undo);
+    return;
+  }
   root.dataset.combatStep = pd.q.type;
   root.querySelector('.ct-combat-ledger')?.remove();
   const rail = root.querySelector('.ct-decision-rail');
@@ -157,19 +226,24 @@ export function renderBattlefieldCombat(ui, game, root) {
   const details = button('Details', () => { pd.boardPeek = false; ui.render(); }, 'ct-quiet-action');
   details.dataset.testid = 'back-to-combat-overlay';
   if (!mobile) actions.append(details);
-  const clear = () => { pd.sel = []; pd.attackPending = []; pd.assigns.clear(); pd.blockPending = []; pd.mode = null; ui.render(); };
-  let hint, title, confirm;
+  const clear = () => {
+    if (ui.pending !== pd) return;
+    pd.sel = []; pd.attackPending = []; pd.assigns.clear(); pd.blockPending = []; pd.mode = null; ui.render();
+  };
+  let statState = '';
+  let hint, title, confirm, targets;
 
   if (pd.q.type === 'attackers') {
     const waiting = pd.attackPending || [];
     const totalPower = pd.sel.reduce((sum, entry) => sum + Math.max(0, Number(entry.card.power) || 0), 0);
+    if (pd.sel.length) statState = 'attacking';
     title = pd.sel.length ? `${pd.sel.length} attacker${pd.sel.length === 1 ? '' : 's'} · ${totalPower} power` : 'Choose attackers';
     hint = waiting.length ? `${waiting.length} selected · choose a defender`
       : pd.attackTarget ? `Attacking ${pd.attackTarget.name} · choose creatures`
         : pd.sel.length ? 'Ready · add more or confirm below' : 'Tap creatures, then a defender';
     const offered = pd.q.attackTargets || [...(pd.q.opponents || []),
       ...game.bf().filter(card => card.is('Planeswalker') && card.ctrl !== ui.me)];
-    const targets = offered.filter(target => pd.q.eligible.some(card => ui.arenaLegalAttackTargets(card, pd).includes(target)));
+    targets = offered.filter(target => pd.q.eligible.some(card => ui.arenaLegalAttackTargets(card, pd).includes(target)));
     const defenders = node('div', 'ct-defender-choices');
     defenders.setAttribute('aria-label', 'Choose defender');
     for (const target of targets) {
@@ -228,20 +302,27 @@ export function renderBattlefieldCombat(ui, game, root) {
       element.classList.toggle('ct-attack-pending', waiting.includes(card));
     }
   } else if (pd.q.type === 'blockers') {
-    title = 'Choose blockers';
     const waiting = pd.blockPending || [];
     hint = waiting.length ? `${waiting.length} selected · choose an attacker`
-      : pd.mode ? `Blocking ${pd.mode.name} · choose your creatures` : mobile ? 'Tap an attacker above, then your blockers below' : 'Select your creature, then an attacker';
+      : pd.mode ? `Blocking ${pd.mode.name} · choose blockers` : mobile ? 'Tap an attacker, then a blocker' : 'Select a blocker, then an attacker';
     const blocks = ui.blockAssignments(pd);
+    const covered = new Set(blocks.map(pair => pair.attacker));
+    const open = pd.q.attackers.filter(card => !covered.has(card));
+    const openPower = open.reduce((sum, card) => sum + Math.max(0, Number(card.power) || 0), 0);
+    title = `${open.length} of ${pd.q.attackers.length} unblocked · ${openPower} power`;
+    statState = open.length ? 'open' : 'covered';
     const legal = game.blockDeclarationLegal(pd.q.attackers, blocks);
     if (!legal) {
+      title = `${blocks.length} block${blocks.length === 1 ? '' : 's'} assigned`;
+      statState = 'pending';
       const incomplete = pd.q.attackers.find(attacker => {
         const n = blocks.filter(pair => pair.attacker === attacker).length, bounds = game.blockerBounds(attacker);
         return n > 0 && (n < bounds.min || n > bounds.max);
       });
-      hint = incomplete ? `${incomplete.name} needs ${game.blockerBounds(incomplete).min} blockers`
-        : mobile ? 'These blocks are not legal together. Adjust your assignments.' : 'Check blocking restrictions in Details';
-      if (mobile && incomplete) {
+      hint = game.onlinePresentation && game.session.preview(blocks).pending
+        ? 'Checking blocks…'
+        : mobile ? 'Check your blocking restrictions' : 'Check blocking restrictions in Details';
+      if (incomplete) {
         const bounds = game.blockerBounds(incomplete), count = blocks.filter(pair => pair.attacker === incomplete).length;
         hint = `${incomplete.name} needs ${count < bounds.min ? `at least ${bounds.min}` : `at most ${bounds.max}`} blockers`;
       }
@@ -260,24 +341,28 @@ export function renderBattlefieldCombat(ui, game, root) {
       bindEntity(ui, element, card, () => chooseAttacker(ui, pd, card), pd.mode === card, `Block ${card.name}`);
     combatTray(ui, game, root, pd);
   } else {
-    title = 'Attack declared';
-    const defending = pd.q.attackers.some(card => card.attacking === ui.me || card.attacking?.ctrl === ui.me);
+    const direct = pd.q.attackers.filter(card => card.attacking === ui.me).length;
+    title = `${pd.q.attackers.length} attacker${pd.q.attackers.length === 1 ? '' : 's'} · ${direct} attacking you`;
+    statState = direct ? 'open' : 'attacking';
+    const defending = pd.q.attackers.some(card => globalThis.MTG.defendingPlayerV92(card.attacking) === ui.me);
     hint = mobile && defending ? 'After responses, assign your blockers here in Combat' : 'Responses and blockers come next';
     confirm = button('Continue', () => { if (ui.pending === pd) ui.resolvePendingEntry(pd, null); }, 'primary');
     combatTray(ui, game, root, pd);
   }
+  if (undo) actions.append(undo);
   if (pd.q.type !== 'combatReview' && (pd.sel.length || pd.attackPending?.length || pd.assigns.size || pd.blockPending?.length)) {
     const reset = button('Clear', clear, 'ct-quiet-action');
     reset.dataset.testid = 'combat-clear'; actions.append(reset);
   }
   const copy = node('div', 'ct-combat-copy');
   copy.setAttribute('role', 'status');
+  if (statState) copy.dataset.combatStat = statState;
   copy.append(node('b', '', title), node('span', '', hint));
   heading.prepend(copy);
   confirm.dataset.testid = 'confirm-combat-battlefield';
   actions.append(confirm);
   prompt.append(heading, actions);
-  if (pane) finishMobileCombat(ui, root, pd, pane, heading, actions, prompt);
+  if (pane) finishMobileCombat(ui, root, pd, pane, heading, actions, prompt, targets);
 }
 
 // Draw after the stable arena DOM has been committed. Recompute on scroll and

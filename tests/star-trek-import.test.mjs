@@ -10,9 +10,10 @@ const M = loadEngine();
 const initial = JSON.parse(fs.readFileSync(sourceDir + '/intake.json'));
 const raw = () => extractRawData(fs.readFileSync(new URL('../src/data.js', import.meta.url), 'utf8'));
 
-test('four exact official Star Trek precons preserve all earlier cards and remain honest preview imports', () => {
+test('four released Star Trek precons preserve the original intake and import without preview warnings', () => {
   const result = verifyImport(M);
-  assert.deepEqual(result.current, {decks: 180, definitions: 32273, eligible: 32272});
+  assert.equal(result.status, 'released');
+  assert.deepEqual(result.current, {decks: 180, definitions: 32275, eligible: 32274});
   assert.equal(result.existingRawDefinitionsPreserved, 3934);
   assert.equal(result.existingRawDeckRecordsPreserved, 176);
   assert.deepEqual(result.sourceLists.map(deck => deck.previewCards), [37, 34, 38, 34]);

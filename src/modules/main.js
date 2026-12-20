@@ -263,6 +263,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
         <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
+        <a href="?practice=combat" data-combat-lab>Combat Lab</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
       </nav>
       <div class="mainmenu-navtools">
@@ -347,7 +348,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <header>
           <span>BRING YOUR OWN DECK</span>
           <h2 id="deckimport-title">Import your decklist here</h2>
-          <p>A home for your own decks. Paste a list or open a text file, check it, then keep it ready for your next table.</p>
+          <p>Paste or open a decklist, check your 100 cards, then save it for your next table.</p>
         </header>
         <nav class="decklibrarynav" aria-label="Your deck library"><a href="#decklibrary-title">Saved decks <span class="decklibrarynavcount">0</span></a><a href="#deckimport-form-title">Import a deck <span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></a></nav>
         <section class="mainmenu-decklibrary" aria-labelledby="decklibrary-title">
@@ -357,10 +358,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         </section>
         <div class="mainmenu-deckimport-grid">
           <form class="mainmenu-deckimport-form" novalidate>
-            <div class="deckimportformhead"><div><span>NEW TO YOUR LIBRARY</span><h3 id="deckimport-form-title">Bring a deck to the table</h3></div><button type="button" class="deckimportfilebutton">Open .txt file</button><input type="file" class="deckimportfile" accept="text/plain,.txt,.dec" hidden></div>
+            <div class="deckimportformhead"><div><span>NEW TO YOUR LIBRARY</span><h3 id="deckimport-form-title">Import a deck</h3></div></div>
+            <button type="button" class="deckimportfilebutton">
+              <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4M12 3v13M6 9l6-6 6 6"/></svg>
+              <span><b>Open a file <span class="deckdrophint">or drop it here</span></b><small>.txt or .dec · Up to 1 MB</small></span>
+            </button>
+            <input type="file" class="deckimportfile" accept="text/plain,.txt,.dec" hidden>
+            <div class="deckfilemessage" role="status" hidden></div>
             <label><span>Deck name <small>optional</small></span><input class="mainmenu-deckimport-name" maxlength="80" autocomplete="off" placeholder="My Commander deck"></label>
-            <label><span>Commander decklist</span><textarea class="mainmenu-deckimport-text" spellcheck="false" autocapitalize="off" aria-describedby="deckimport-draft-count" placeholder="Commander&#10;1 Your Commander *CMDR*&#10;&#10;Deck&#10;1 Sol Ring&#10;1 Command Tower&#10;..."></textarea></label>
-            <div id="deckimport-draft-count" class="deckimportdraftcount"><span>Paste your exported decklist above.</span><small>100 cards including your commander</small></div>
+            <label><span>Commander decklist <small>Paste or edit here</small></span><textarea class="mainmenu-deckimport-text" spellcheck="false" autocapitalize="off" aria-describedby="deckimport-draft-count" placeholder="Commander&#10;1 Your Commander&#10;&#10;Deck&#10;1 Sol Ring&#10;1 Command Tower&#10;..."></textarea></label>
+            <div id="deckimport-draft-count" class="deckimportdraftcount">
+              <span><b>0</b> / 100 cards</span><small>Include your commander</small>
+              <progress max="100" value="0" aria-label="Deck size"></progress>
+              <div class="deckimportcommander" hidden></div>
+            </div>
             <details class="mainmenu-deckimport-aux"><summary>Attractions, stickers, companions and draft notes</summary><p>Add separate <strong>Attractions</strong>, <strong>Sticker sheets</strong>, <strong>Companion</strong> or <strong>Outside game</strong> sections below the 100-card deck. Attraction decks and sticker selections need at least ten different names. Three sticker sheets are selected at random for each game.</p><p>Record chosen colors on the card line, for example <code>1 Cryptic Spires [colors=W,U]</code>. In a <strong>Draft notes</strong> section, use <code>Lurking Automaton | count=7</code>, <code>Cogwork Tracker | player=2</code>, or <code>Volatile Chimera | exiled=Creature name; Another creature; Third creature</code>. Player numbers are seats 1–4; separate lists with semicolons. Notes are saved with the deck.</p></details>
             <div class="mainmenu-deckimport-result" role="status" aria-live="polite" tabindex="-1" data-state="idle"><p>Nothing is imported until the complete list passes every check.</p></div>
             <div class="mainmenu-deckimport-actions">
@@ -371,7 +382,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           <aside>
             <span>BUILD ELSEWHERE</span>
             <h3>Need a decklist?</h3>
-            <p>Build and tune it on Moxfield, export it as text, then paste that list here. Commander Simulator is the play table, not the deck builder.</p>
+            <p>Export a text list from Moxfield, Archidekt or Arena. Commander Simulator is the play table, not the deck builder.</p>
             <a href="https://moxfield.com/" target="_blank" rel="noopener noreferrer">Build your deck on Moxfield <b aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></b></a>
             <ul>
               <li>Put one or two commanders under a Commander heading, or mark them with <code>*CMDR*</code>.</li>
@@ -518,12 +529,37 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const parsed = U.parseDeckText(textInput.value);
         const total = parsed.cards.reduce((count, card) => count + card.n, 0);
         draftCount.dataset.complete = String(total === 100);
-        draftCount.innerHTML = textInput.value.trim()
-          ? `<span><b>${total}</b> / 100 cards · ${parsed.commanders.length} commander${parsed.commanders.length === 1 ? '' : 's'} marked</span><small>Draft count · check the list to confirm it</small>`
-          : '<span>Paste your exported decklist above.</span><small>100 cards including your commander</small>';
+        draftCount.dataset.over = String(total > 100);
+        draftCount.querySelector('b').textContent = total;
+        draftCount.querySelector('progress').value = Math.min(total, 100);
+        const delta = Math.abs(total - 100);
+        draftCount.querySelector('small').textContent = !total ? 'Include your commander'
+          : delta ? `${delta} card${delta === 1 ? '' : 's'} ${total > 100 ? 'over' : 'to go'}`
+          : 'Ready to check';
+        const commander = draftCount.querySelector('.deckimportcommander');
+        commander.hidden = !total;
+        commander.textContent = parsed.commanders.length
+          ? parsed.commanders.join(' + ')
+          : 'Mark your commander with *CMDR* or put it under a Commander heading.';
       };
+      const issueRow = error => Number.isSafeInteger(error.line)
+        ? `<li><button type="button" class="deckissuelink" data-draft-line="${error.line}" title="Select line ${error.line} in your decklist">${esc(error.message)}</button></li>`
+        : `<li>${esc(error.message)}</li>`;
+      resultBox.addEventListener('click', event => {
+        const line = Number(event.target.closest('[data-draft-line]')?.dataset.draftLine);
+        if (!line) return;
+        const lines = textInput.value.split('\n');
+        const start = lines.slice(0, line - 1).reduce((n, row) => n + row.length + 1, 0);
+        textInput.focus();
+        textInput.setSelectionRange(start, start + lines[line - 1].length);
+        textInput.scrollTop = (line - 1) * parseFloat(getComputedStyle(textInput).lineHeight) - textInput.clientHeight / 2;
+        textInput.scrollIntoView({ block: 'center' });
+      });
       const showValidation = validation => {
         saveButton.textContent = 'Save to My Library';
+        if (validation.summary.inputCards === 100) {
+          draftCount.querySelector('small').textContent = validation.ok ? 'Deck checked' : 'Review issues below';
+        }
         if (!validation.ok) {
           overlay.dataset.importState = 'error';
           overlay.dataset.inputCards = String(validation.summary.inputCards);
@@ -531,7 +567,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           resultBox.dataset.state = 'error';
           const shown = validation.errors.slice(0, 5);
           const remaining = validation.errors.slice(shown.length);
-          resultBox.innerHTML = `<strong>Decklist needs attention</strong><p>${validation.summary.inputCards} cards read · ${validation.errors.length} issue${validation.errors.length === 1 ? '' : 's'} to review</p><ul>${shown.map(error => `<li>${esc(error.message)}</li>`).join('')}</ul>${remaining.length ? `<details class="deckimportissues"><summary>Show ${remaining.length} more issue${remaining.length === 1 ? '' : 's'}</summary><ul>${remaining.map(error => `<li>${esc(error.message)}</li>`).join('')}</ul></details>` : ''}`;
+          resultBox.innerHTML = `<strong>Decklist needs attention</strong><p>${validation.summary.inputCards} cards read · ${validation.errors.length} issue${validation.errors.length === 1 ? '' : 's'} to review</p><ul>${shown.map(issueRow).join('')}</ul>${remaining.length ? `<details class="deckimportissues"><summary>Show ${remaining.length} more issue${remaining.length === 1 ? '' : 's'}</summary><ul>${remaining.map(issueRow).join('')}</ul></details>` : ''}`;
           validatedDeck = null;
           saveButton.disabled = true;
           return;
@@ -554,35 +590,62 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         event.preventDefault();
         close();
       });
-      textInput.addEventListener('input', setDirty);
       nameInput.addEventListener('input', setDirty);
       const fileButton = dialog.querySelector('.deckimportfilebutton');
       const fileInput = dialog.querySelector('.deckimportfile');
-      fileButton.onclick = () => fileInput.click();
-      fileInput.onchange = async () => {
-        const file = fileInput.files?.[0];
-        if (!file) return;
-        fileButton.disabled = true;
-        fileButton.textContent = 'Reading file…';
-        const previousText = textInput.value;
+      const fileMessage = dialog.querySelector('.deckfilemessage');
+      let fileRequest = 0;
+      textInput.addEventListener('input', () => {
+        fileRequest++;
+        fileMessage.hidden = true;
+        setDirty();
+      });
+      const openFiles = async files => {
+        const request = ++fileRequest;
+        const file = files[0];
+        fileMessage.hidden = false;
+        fileMessage.dataset.state = 'loading';
+        fileMessage.textContent = 'Reading file…';
         try {
-          if (file.size > 1024 * 1024) throw new Error('Choose a decklist text file smaller than 1 MB.');
+          if (files.length !== 1) throw new Error('Open one decklist at a time.');
+          if (!/\.(txt|dec)$/i.test(file.name)) throw new Error('Choose a .txt or .dec file.');
+          if (file.size > 1024 * 1024) throw new Error('Choose a decklist up to 1 MB.');
           const contents = await file.text();
-          if (!overlay.isConnected) return;
-          if (textInput.value !== previousText) throw new Error('Your decklist changed while the file opened. Open the file again to replace it.');
+          if (request !== fileRequest || !overlay.isConnected) return;
+          if (!contents.trim()) throw new Error('The file is empty. Choose a decklist with cards.');
+          if (/[\x00-\x08\x0E-\x1F\uFFFD]/.test(contents)) throw new Error('Export your deck as plain UTF-8 text.');
           textInput.value = contents;
           setDirty();
+          fileMessage.dataset.state = 'ready';
+          fileMessage.textContent = `Opened ${file.name}`;
           textInput.focus();
-          resultBox.innerHTML = `<p>Opened <b>${esc(file.name)}</b>. Check the decklist when you are ready.</p>`;
         } catch (error) {
-          resultBox.dataset.state = 'error';
-          resultBox.innerHTML = `<strong>File could not be opened</strong><p>${esc(error.message || 'Try exporting your deck as a text file.')}</p>`;
-        } finally {
-          fileInput.value = '';
-          fileButton.disabled = false;
-          fileButton.textContent = 'Open .txt file';
+          if (request !== fileRequest || !overlay.isConnected) return;
+          fileMessage.dataset.state = 'error';
+          fileMessage.textContent = error.message || 'Could not read this file. Try a plain text export.';
+          fileMessage.scrollIntoView({ block: 'nearest' });
         }
       };
+      fileButton.onclick = () => fileInput.click();
+      fileInput.onchange = () => {
+        if (fileInput.files.length) openFiles(fileInput.files);
+        fileInput.value = '';
+      };
+      overlay.addEventListener('dragover', event => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        overlay.classList.add('is-dragging');
+      });
+      overlay.addEventListener('dragleave', event => {
+        if (!overlay.contains(event.relatedTarget)) overlay.classList.remove('is-dragging');
+      });
+      overlay.addEventListener('drop', event => {
+        overlay.classList.remove('is-dragging');
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        openFiles(event.dataTransfer.files);
+      });
       // A decklist is checked against the complete card collection, which the
       // page loads only for imported decks. It starts loading when this window
       // opens, while the list is pasted, and a check waits for it.
@@ -614,6 +677,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           });
           showValidation(validation);
           resultBox.focus();
+          resultBox.scrollIntoView({ block: 'center' });
         } finally { if (checkButton) checkButton.disabled = false; }
       };
       saveButton.onclick = async () => {
@@ -765,7 +829,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // Setup V3: zadatak je podijeljen u tri jasna koraka, bez gubitka naprednih opcija.
     const head = el('div', 'menuhead');
     head.innerHTML = `
-      <button type="button" class="setupbrand setuphome" aria-label="Back to main menu"><span class="menumark" aria-hidden="true"></span><b>COMMANDER</b><small>SIMULATOR</small></button>
+      <button type="button" class="setupbrand setuphome" aria-label="Back to main menu"><img src="./assets/menu/pod-mark.svg" alt="" width="32" height="36"><b>MTG <em>Pod</em></b></button>
       <nav class="setupsteps" aria-label="Game setup progress">
         <button type="button" class="setupstep on" data-step="deck" aria-current="step"><span>1</span><b>Deck</b></button>
         <button type="button" class="setupstep" data-step="pod"><span>2</span><b>Pod</b></button>

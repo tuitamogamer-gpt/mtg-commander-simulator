@@ -41,6 +41,9 @@ body.game-active:not(.high-contrast) #game.command-table .arenaheader .hudaction
   color: var(--ds-copy) !important;
 }
 #game.command-table .arenaheader :is(.hudaction, .ct-view-button) {
+  /* Keep hit boxes stationary under the pointer when a modal closes. */
+  transform: none !important;
+  translate: none !important;
   font-family: var(--ds-font-body);
   font-weight: 700;
   letter-spacing: .03em;

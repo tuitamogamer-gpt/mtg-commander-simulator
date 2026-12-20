@@ -1,4 +1,11 @@
 /* Shared visual treatment for the three steps before a game. */
+#setup[data-app-view="setup"] .setuphome {
+  display:flex; align-items:center; justify-content:center; gap:10px;
+}
+#setup[data-app-view="setup"] .setuphome b {
+  font:600 24px/1 Spectral,Georgia,serif; letter-spacing:-.045em; color:#f4efe6;
+}
+#setup[data-app-view="setup"] .setuphome em { font-style:normal; color:#f3c588 }
 #setup[data-app-view="setup"] {
   --setup-rule: rgba(var(--ds-accent-rgb), .24);
   --setup-fill: linear-gradient(150deg, rgba(59, 154, 155, .075), transparent 70%), var(--ds-panel);

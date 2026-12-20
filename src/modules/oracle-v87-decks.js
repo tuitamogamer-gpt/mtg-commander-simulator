@@ -8,17 +8,20 @@
  function configCopy(config){return JSON.parse(JSON.stringify(config));}
  M.copyAuxiliaryDeckV87=configCopy;
  const parse=M.parseDeckText;M.parseDeckText=function(text){
-  const main=[],config={attractions:[],stickers:[],outsideGame:[],companion:null,draft:{},colors:{}},errors=[];let section='main';
-  for(const [lineNo,raw]of String(text||'').replace(/^\uFEFF/,'').split(/\r?\n/).entries()){
-   const line=raw.trim();if(!line||/^(#|\/\/)/.test(line)){if(section==='main')main.push(raw);continue;}
+  const lines=M.deckTextLines(text),main=Array(lines.length).fill('');
+  const config={attractions:[],stickers:[],outsideGame:[],companion:null,draft:{},colors:{}},errors=[];let section='main';
+  for(const [lineNo,line]of lines.entries()){
+   if(!line)continue;
    const header=/^(Attractions?|Sticker sheets?|Stickers?|Outside game|Sideboard|Companion|Draft notes|Commander[s]?|Deck|Mainboard|Main|Considering|Maybeboard|Tokens?)\s*:?\s*$/i.exec(line);
-   if(header){const h=header[1].toLowerCase();section=h.startsWith('attraction')?'attractions':h.startsWith('sticker')?'stickers':['outside game','sideboard'].includes(h)?'outsideGame':h==='companion'?'companion':h==='draft notes'?'draft':'main';if(section==='main')main.push(raw);continue;}
+   if(header){const h=header[1].toLowerCase();section=h.startsWith('attraction')?'attractions':h.startsWith('sticker')?'stickers':['outside game','sideboard'].includes(h)?'outsideGame':h==='companion'?'companion':h==='draft notes'?'draft':'main';if(section==='main')main[lineNo]=line;continue;}
    if(section==='draft'){
     const [name,...notes]=line.split('|').map(x=>x.trim()),row={};for(const note of notes){const m=/^([a-z][a-zA-Z]*)\s*=\s*(.+)$/.exec(note);if(!m){errors.push(problem('draft-note','Invalid draft note on line '+(lineNo+1)+'. Use Card name | count=4.',name));continue;}const key=aliases[m[1]]||m[1],value=m[2].trim();if(listFields.has(key))row[key]=value.split(';').map(x=>x.trim()).filter(Boolean);else if(key==='colors')row[key]=colorList(value);else if(key==='numbers')row[key]=value.split(/[;,]/).map(Number);else if(numberFields.has(key))row[key]=Number(value)-(m[1]==='player'?1:0);else if(booleanFields.has(key))row[key]=value==='true';else errors.push(problem('draft-field','Unknown draft note '+m[1]+'.',name));}config.draft[name]=row;continue;
    }
-   const annotation=/\s*\[colors\s*[:=]\s*([WUBRG,\s]+)\]\s*$/i.exec(line),without=annotation?line.slice(0,annotation.index):line,one=parse('Deck\n'+without).cards[0];
+   const annotation=/\[colors\s*[:=]\s*([WUBRG,\s]+)\]/i.exec(line);
+   const without=annotation?line.replace(annotation[0],' ').trim():line;
+   const one=annotation||section!=='main'?parse('Deck\n'+without).cards[0]:null;
    if(annotation&&one)config.colors[one.name]=colorList(annotation[1]);
-   if(section==='main'){main.push(without);continue;}
+   if(section==='main'){main[lineNo]=without;continue;}
    if(!one){errors.push(problem('auxiliary-card','Invalid auxiliary card on line '+(lineNo+1)+'.'));continue;}
    if(section==='companion'){if(config.companion||one.n!==1)errors.push(problem('companion-count','Choose exactly one companion.'));config.companion=one.name;}
    else if(config[section].length+one.n>500)errors.push(problem('auxiliary-list',section+' must contain no more than 500 cards.'));

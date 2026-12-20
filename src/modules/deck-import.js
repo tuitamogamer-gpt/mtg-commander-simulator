@@ -547,6 +547,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   let cachedCanonicalNames = new Map();
   let cachedUnavailableIndex = new Map();
   let cachedAmbiguousNames = new Set();
+  let suggestionKeys = new Map();
   function nameIndex() {
     const names = Object.keys(MTG.CARD_CATALOG || MTG.DEFS || {});
     if (names.length !== cachedNameCount || cachedCatalog !== MTG.CARD_CATALOG ||
@@ -559,8 +560,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       cachedCanonicalNames = new Map();
       cachedUnavailableIndex = new Map();
       cachedAmbiguousNames = new Set();
+      suggestionKeys = new Map();
       for (const name of names) {
         const key = nameKey(name);
+        if (!suggestionKeys.has(key.length)) suggestionKeys.set(key.length, []);
+        suggestionKeys.get(key.length).push(key);
         if (!cachedNameIndex.has(key)) cachedNameIndex.set(key, name);
         else { cachedNameIndex.set(key, null); cachedAmbiguousNames.add(key); }
       }
@@ -616,30 +620,97 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return cachedNameIndex;
   }
 
+  function exactName(name) {
+    return (MTG.CARD_CATALOG && Object.hasOwn(MTG.CARD_CATALOG, name)) || (MTG.DEFS && Object.hasOwn(MTG.DEFS, name));
+  }
+
   MTG.resolveDeckCardName = function (name) {
-    if ((MTG.CARD_CATALOG && MTG.CARD_CATALOG[name]) || (MTG.DEFS && MTG.DEFS[name])) {
+    if (exactName(name)) {
       if (cachedCatalog !== MTG.CARD_CATALOG || cachedDefinitions !== MTG.DEFS || cachedPrintingAliases !== MTG.DECK_CARD_ALIASES) nameIndex();
       return cachedCanonicalNames.get(name) || name;
     }
     return nameIndex().get(nameKey(name)) || null;
   };
 
+  // Suggestions are advisory. Only a unique canonical candidate one edit
+  // away may be shown. It must still be typed and validated as an exact name.
+  function oneEdit(a, b) {
+    if (b.length > a.length) [a, b] = [b, a];
+    let i = 0;
+    while (i < b.length && a[i] === b[i]) i++;
+    if (a.length !== b.length) return a.slice(i + 1) === b.slice(i);
+    return i < a.length && (a.slice(i + 1) === b.slice(i + 1) ||
+      (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2)));
+  }
+  function spellingHint(key) {
+    if (key.length < 5 || key.length > 80) return null;
+    let suggestion;
+    for (let n = key.length - 1; n <= key.length + 1; n++) {
+      for (const other of suggestionKeys.get(n) || []) {
+        if (!oneEdit(key, other)) continue;
+        const name = cachedNameIndex.get(other);
+        if (!name || !MTG.CARD_CATALOG?.[name]?.deckImportEligible) continue;
+        if (suggestion && suggestion !== name) return null;
+        suggestion = name;
+      }
+    }
+    return suggestion;
+  }
+
+  // Normalize before both the supplementary-zone reader and the main
+  // parser. Preserve one output line per input line for actionable errors.
+  const HEADINGS = /^(?:Commanders?|Command Zone|Deck|Main(?:\s*(?:board|deck))?|Side\s*board|Outside game|Companion|Considering|Maybe\s*board|Tokens?|Attractions?|Sticker sheets?|Stickers?|Draft notes)$/i;
+  const CARD_TYPES = /^(?:Creatures?|Artifacts?|Enchantments?|Planeswalkers?|Battles?|Instants?|Sorceries|Sorcery|Lands?|Spells?|Noncreature Spells?)$/i;
+  MTG.deckTextLines = function (text) {
+    let inDeck = true;
+    return String(text || '').replace(/[\u200b\ufeff]/g, '').split(/\r\n?|\n|\u2028|\u2029/).map(raw => {
+      const line = raw.trim();
+      if (!line || /^```(?:text|txt)?$/i.test(line)) return '';
+      const title = line.replace(/^(?:#{1,6}|\/\/)\s*/, '').replace(/:\s*$/, '')
+        .replace(/^\[(.+)\]$/, '$1').replace(/\s*(?:\(\d+\)|\[\d+\]|:\s*\d+)\s*$/, '')
+        .replace(/^\[(.+)\]$/, '$1').trim();
+      if (HEADINGS.test(title)) {
+        inDeck = /^(?:command|deck|main)/i.test(title);
+        if (/^main/i.test(title)) return 'Deck';
+        if (/^command/i.test(title)) return 'Commander';
+        return title.replace(/^(side|maybe)\s+board$/i, '$1board');
+      }
+      // A subgroup inside the sideboard must not silently restart the deck.
+      if (CARD_TYPES.test(title)) return inDeck ? 'Deck' : '';
+      if (/^(?:#|\/\/)/.test(line)) return '';
+      const inline = /^(?:Commander|CMDR)\s*:\s*(.+)$/i.exec(line);
+      if (inline && inDeck) return inline[1] + ' *CMDR*';
+      return line.replace(/^[•*\-]\s+(?=\d)/, '');
+    });
+  };
+
   function stripExportSuffixes(value) {
-    let name = String(value || '').trim();
-    let commanderTagged = false;
+    let name = String(value || '').trim().replace(/^\[[A-Za-z0-9]{2,8}:\d+[a-z★]?\]\s+/i, '');
+    let commanderTagged = false, excluded = false;
     // Exporters can put foil, commander and printing metadata in either
     // order. Peel each trailing suffix without losing an earlier marker.
     while (name) {
       const before = name;
-      commanderTagged ||= /(?:\*\s*(?:CMDR|COMMANDER|C)\s*\*|\[\s*commander\s*\]|#\s*commander)\s*$/i.test(name);
-      name = name.replace(/\s*(?:\*\s*(?:CMDR|COMMANDER|C|F|FOIL)\s*\*|\[\s*commander\s*\]|#\s*commander)\s*$/i, '').trim();
+      const tag = /(?:\*\s*(CMDR|COMMANDER|C|F|E|FOIL|ETCHED)\s*\*|#\s*(commander))$/i.exec(name);
+      if (tag) {
+        commanderTagged ||= /^(?:C|CMDR|Commander)$/i.test(tag[1] || tag[2]);
+        name = name.slice(0, tag.index).trim();
+        continue;
+      }
+      const bracket = /\[([^\[\]]+)\]$/.exec(name);
+      if (bracket) {
+        const categories = bracket[1].split(',').map(s => s.trim());
+        commanderTagged ||= categories.some(s => /^commander(?:\{top\})?$/i.test(s));
+        excluded ||= categories.some(s => /\{noDeck\}$/i.test(s) || /^(?:Maybeboard|Considering)$/i.test(s));
+        name = name.slice(0, bracket.index).trim();
+        continue;
+      }
+      name = name.replace(/\s+#[a-z][\w-]*$/i, '').trim();
       if (name !== before) continue;
-      name = name.replace(/\s*\[[A-Za-z0-9]{2,8}:?[^\]]*\]\s*$/, '').trim();
-      if (name !== before) continue;
-      name = name.replace(/\s*\([A-Za-z0-9]{2,8}\)(?:\s+[A-Za-z0-9★#-]+)?\s*$/, '').trim();
+      name = name.replace(/\s*\([A-Za-z0-9]{2,8}(?::\d+[a-z★]?)?\)(?:\s+[A-Za-z0-9★#-]+)?$/i, '').trim();
       if (name === before) break;
     }
-    return { name, commanderTagged };
+    return { name, commanderTagged, excluded };
   }
 
   MTG.parseDeckText = function (text) {
@@ -647,7 +718,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const commanders = [];
     const ignored = [];
     let section = 'main';
-    const lines = String(text || '').replace(/^\uFEFF/, '').split(/\r?\n/);
+    const lines = MTG.deckTextLines(text);
 
     for (const [index, rawLine] of lines.entries()) {
       const line = rawLine.trim();
@@ -664,10 +735,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         continue;
       }
 
-      const quantityMatch = /^(\d+)\s*x?\s+(.+)$/i.exec(line);
+      if (/^https?:\/\//i.test(line)) {
+        ignored.push({ line: index + 1, text: line, reason: 'deck-link' });
+        continue;
+      }
+      const quantityMatch = /^(\d+)(?:[x×]\s*|\s+[x×]\s+|\s+)(.+)$/i.exec(line);
       const quantity = quantityMatch ? Number(quantityMatch[1]) : 1;
       const cleaned = stripExportSuffixes(quantityMatch ? quantityMatch[2] : line);
-      if (!Number.isSafeInteger(quantity) || quantity < 1 || !cleaned.name) {
+      if (cleaned.excluded) {
+        ignored.push({ line: index + 1, text: line, reason: 'non-mainboard-section' });
+        continue;
+      }
+      if (!Number.isSafeInteger(quantity) || quantity < 1 || !cleaned.name || /^\d+\s*[x×]?$/i.test(line) ||
+        /^(?:-\d+|\d+[.,]\d+)(?:[x×]|\s)/i.test(line)) {
         ignored.push({ line: index + 1, text: line, reason: 'invalid-card-line' });
         continue;
       }
@@ -796,23 +876,57 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const errors = [];
     const warnings = [];
     const aggregate = new Map();
-    const unresolved = [];
+    const unresolved = new Set();
+    const sourceLines = new Map();
+    const hints = new Map();
+    // The catalog cannot change during this synchronous validation. Build
+    // its spelling/alias lookup at most once, even for an all-lowercase list.
+    let indexed;
+    const resolve = name => exactName(name) ? MTG.resolveDeckCardName(name)
+      : (indexed ||= nameIndex()).get(nameKey(name)) || null;
+    const atLine = (error, line) => {
+      if (Number.isSafeInteger(line) && line > 0) {
+        error.line = line;
+        error.message = `Line ${line} — ${error.message}`;
+      }
+      return error;
+    };
+    for (const skipped of parsed?.ignored || []) {
+      if (skipped.reason === 'deck-link') {
+        errors.push(atLine(issue('deck-link', 'Paste the exported plain-text decklist here. Deck links cannot be opened.'), skipped.line));
+      } else if (skipped.reason === 'invalid-card-line') {
+        errors.push(atLine(issue('invalid-card-line', 'Use a positive whole number and a card name, for example 1 Sol Ring.'), skipped.line));
+      }
+    }
     const inputCards = parsed && Array.isArray(parsed.cards) ? parsed.cards : [];
     const inputTotal = inputCards.reduce((sum, entry) => sum + (Number(entry.n) || 0), 0);
-    if (inputTotal !== 100) errors.push(issue('deck-size', `Commander deck needs exactly 100 cards including commanders; found ${inputTotal}.`));
+    if (inputTotal !== 100) {
+      const adjustment = inputTotal < 100 ? `Add ${100 - inputTotal}` : `Remove ${inputTotal - 100}`;
+      errors.push(issue('deck-size', `Commander needs exactly 100 cards including commanders. Found ${inputTotal}. ${adjustment} card${Math.abs(100 - inputTotal) === 1 ? '' : 's'}.`));
+    }
 
     for (const entry of inputCards) {
-      const resolved = MTG.resolveDeckCardName(entry.name);
+      const resolved = resolve(entry.name);
       if (!resolved) {
-        unresolved.push(entry.name);
+        unresolved.add(entry.name);
+        const report = (code, message) => errors.push(atLine(issue(code, message, entry.name), entry.line));
         const known = cachedUnavailableIndex.get(nameKey(entry.name));
         if (known && (!cachedAmbiguousNames.has(nameKey(entry.name)) || nameKey(known.name) === nameKey(entry.name))) {
           const legality = known.commanderLegality !== 'legal' ? ` It is ${known.commanderLegality.replace(/_/g, ' ')} in Commander.` : '';
-          errors.push(issue('known-unavailable-card', `${entry.name} is recognized as ${known.name}, but has no available engine definition.${legality}`, entry.name));
+          report('known-unavailable-card', `${entry.name} is recognized as ${known.name}, but has no available engine definition.${legality}`);
         } else if (cachedAmbiguousNames.has(nameKey(entry.name))) {
-          errors.push(issue('ambiguous-card-name', `${entry.name} matches multiple Oracle identities. Use the complete combined name for a split, double-faced, or Adventure card.`, entry.name));
-        } else errors.push(issue('unknown-card', `${entry.name} is not available in the engine catalog.`, entry.name));
+          report('ambiguous-card-name', `${entry.name} matches multiple Oracle identities. Use the complete combined name for a split, double-faced, or Adventure card.`);
+        } else {
+          const key = nameKey(entry.name);
+          if (entry.line && !hints.has(key) && hints.size < 8) hints.set(key, spellingHint(key));
+          const suggestion = hints.get(key);
+          report('unknown-card', `${entry.name} is not available in the engine catalog.${suggestion ? ' Did you mean “' + suggestion + '”?' : ''}`);
+        }
         continue;
+      }
+      if (entry.line) {
+        if (!sourceLines.has(resolved)) sourceLines.set(resolved, []);
+        sourceLines.get(resolved).push(entry.line);
       }
       const current = aggregate.get(resolved) || { n: 0, name: resolved, section: entry.section || 'Main' };
       current.n += Number(entry.n) || 0;
@@ -825,9 +939,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const def = MTG.DEFS && MTG.DEFS[entry.name];
       const catalog = MTG.CARD_CATALOG && MTG.CARD_CATALOG[entry.name];
       const max = allowedCopies(def);
-      if (entry.n > max) errors.push(issue('singleton', `${entry.name} allows ${max} cop${max === 1 ? 'y' : 'ies'}, but the list contains ${entry.n}.`, entry.name));
+      if (entry.n > max) {
+        const lines = sourceLines.get(entry.name) || [];
+        const location = lines.length > 1 ? ` Check lines ${lines.join(', ')}.` : '';
+        errors.push(atLine(issue('singleton', `${entry.name} allows ${max} cop${max === 1 ? 'y' : 'ies'}, but the list contains ${entry.n}.${location}`, entry.name), lines.length === 1 ? lines[0] : null));
+      }
       if (!catalog || !ACCEPTED_ENGINE_STATUSES.has(catalog.engineStatus) || catalog.deckImportEligible !== true) {
-        errors.push(issue('engine-unsupported', `${entry.name} is not semantically certified for gameplay.`, entry.name));
+        errors.push(atLine(issue('engine-unsupported', `${entry.name} is not semantically certified for gameplay.`, entry.name), sourceLines.get(entry.name)?.[0]));
       }
       if (catalog && catalog.commanderLegality && catalog.commanderLegality !== 'legal') {
         warnings.push(issue('commander-legality', `${entry.name} is ${catalog.commanderLegality} in Commander; the simulator preserves the original list.`, entry.name));
@@ -835,10 +953,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     const requestedCommanders = (options.commanders && options.commanders.length ? options.commanders : parsed && parsed.commanders || [])
-      .map(name => MTG.resolveDeckCardName(name) || name);
-    if (!requestedCommanders.length) errors.push(issue('missing-commander', 'Mark one or two cards in a Commander section or with *CMDR*.'));
+      .map(name => resolve(name) || name);
+    if (!requestedCommanders.length) {
+      const candidates = inputTotal === 100 && !unresolved.size ? cards.filter(entry =>
+        entry.n === 1 && MTG.canBeCommander?.(MTG.DEFS?.[entry.name])) : [];
+      const example = candidates.length === 1 ? ` For example, 1 ${candidates[0].name} *CMDR*.` : '';
+      errors.push(issue('missing-commander', 'Mark one or two cards in a Commander section or with *CMDR*.' + example));
+    }
     if (requestedCommanders.length > 2) errors.push(issue('commander-count', `Commander supports one or two legal commanders; found ${requestedCommanders.length}.`));
     for (const name of requestedCommanders) {
+      if (unresolved.has(name)) continue;
       const entry = aggregate.get(name);
       if (!entry) errors.push(issue('commander-missing-from-deck', `${name} is marked as commander but is not in the 100-card deck.`, name));
       else if (entry.n !== 1) errors.push(issue('commander-copy-count', `${name} must appear exactly once.`, name));
@@ -869,8 +993,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     if (unknownLegality.length) warnings.push(issue('legacy-legality-provenance',
       `${unknownLegality.length} legacy engine cards predate per-card Scryfall legality metadata; their existing engine certification is retained.`));
-    if (parsed && parsed.ignored && parsed.ignored.length) warnings.push(issue('ignored-sections',
-      `${parsed.ignored.length} sideboard, maybeboard, companion, or token lines were ignored.`));
+    const ignored = parsed?.ignored?.filter(row => row.reason === 'non-mainboard-section').length || 0;
+    if (ignored) warnings.push(issue('ignored-sections', `${ignored} non-mainboard line${ignored === 1 ? ' was' : 's were'} ignored.`));
 
     const interactions = MTG.auditImportedDeckInteractions(draftDeck, MTG.DEFS);
     for (const problem of interactions.unsupported) {
@@ -886,7 +1010,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         inputCards: inputTotal,
         resolvedCards: cards.reduce((sum, entry) => sum + entry.n, 0),
         uniqueCards: cards.length,
-        unresolvedCards: unresolved.length,
+        unresolvedCards: inputCards.filter(entry => unresolved.has(entry.name)).length,
         colorIdentity: requestedCommanders.flatMap(name => MTG.cardColorIdentity(MTG.DEFS && MTG.DEFS[name]))
           .filter((color, index, all) => COLORS.includes(color) && all.indexOf(color) === index),
         engineCertified: cards.filter(entry => {

@@ -256,6 +256,16 @@ try {
     assert.ok(await card.evaluate(node => Number(getComputedStyle(node).opacity)) > .9, 'Paused stepping keeps every card visible');
   }
   assert.match(await dialog.locator('.combat-replay-face-hit').textContent(), /6/);
+  await dialog.getByRole('button',{name:'Previous strike'}).click();
+  assert.match(await dialog.locator('.combat-replay-face-hit').textContent(), /5/);
+  await dialog.getByLabel('Jump to strike').selectOption('1');
+  assert.equal(await dialog.getByRole('button',{name:'Resume',exact:true}).isVisible(), true);
+  assert.match(await dialog.locator('.combat-replay-face-hit').textContent(), /6/);
+  await dialog.locator('.combat-replay-stage').focus();
+  await page.keyboard.press('ArrowLeft');
+  assert.match(await dialog.locator('.combat-replay-face-hit').textContent(), /5/);
+  await page.keyboard.press('ArrowRight');
+  assert.match(await dialog.locator('.combat-replay-face-hit').textContent(), /6/);
   assert.ok(await dialog.locator('.combat-replay-face-hit').evaluate(node => Number(getComputedStyle(node).opacity)) > .9,
     'Paused stepping keeps actual face damage visible');
   await unchanged();

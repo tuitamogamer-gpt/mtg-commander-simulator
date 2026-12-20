@@ -48,13 +48,13 @@ For friends, choose **Play with friends** to open Commander Live and invite them
 
 ### Current catalog
 
-Current runtime inventory, including the **29 October Star Trek preview import**. The source comparison remains pinned to **9 October 2026**:
+Current runtime inventory on **20 December 2026**. All four Star Trek lists match their released versions. Griselbrand and Sylvan Primordial are available for custom imports after the December unbans. The source comparison remains pinned to **9 October 2026**.
 
 | Measure | Available |
 | --- | ---: |
 | Built-in precon decks | **180**, each with 100 cards |
-| Runtime card definitions | **32,273** |
-| Definitions eligible for deck import | **32,272** |
+| Runtime card definitions | **32,275** |
+| Definitions eligible for deck import | **32,274** |
 | Generic Oracle batches | **266**, containing 28,137 definitions |
 | Remaining paper/Commander Oracle IDs in the pinned comparison | **0** of 32,115 |
 | Dedicated commander videos | **28**, across the original 27 decks |

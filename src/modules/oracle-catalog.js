@@ -5079,9 +5079,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // built-in deck, a certified Oracle batch, or an individually reviewed
     // native cohort with executable coverage are importable.
     const activeDeckCards = new Set();
+    // All 137 previews in the original Star Trek intake were checked against
+    // Scryfall by printing and Oracle ID on 2026-12-20. Keep the October
+    // snapshot intact and update only those cards in the released precons.
+    const releasedStarTrek = new Set();
     for (const deck of Object.values(MTG.DECKS || {})) {
       for (const row of deck && deck.cards || []) {
         if (row && row.name) activeDeckCards.add(row.name);
+        if (row?.name && deck.set === 'TRC' && deck.releaseDate === '2026-11-13') releasedStarTrek.add(row.name);
       }
     }
 
@@ -5094,6 +5099,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         throw new Error(name + ': incomplete native import review');
       }
       const metadata = found ? found.entry.catalog || {} : {};
+      const formerPreview = raw._commanderLegality === 'not_legal' && raw._releasedAt === '2026-11-13' && releasedStarTrek.has(name);
       catalog[name] = Object.assign({
         name,
         oracleId: raw._oracleId || null,
@@ -5103,7 +5109,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         oracleText: raw.oracle || '',
         colorIdentity: metadata.colorIdentity || (MTG.cardColorIdentity && def ? MTG.cardColorIdentity(def) : raw._ci || []),
         keywords: metadata.keywords || [],
-        commanderLegality: metadata.commanderLegality || raw._commanderLegality || null,
+        commanderLegality: metadata.commanderLegality || (formerPreview ? 'legal' : raw._commanderLegality) || null,
         set: metadata.set || null,
         setName: metadata.setName || null,
         collectorNumber: metadata.collectorNumber || null,

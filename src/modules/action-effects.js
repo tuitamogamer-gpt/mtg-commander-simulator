@@ -4,6 +4,28 @@
 'use strict';
 (() => {
 const U = globalThis.MTG;
+// Pair the two sides of a trade only once. A blocker can strike first or
+// block several creatures. Its attack should not look like an unblocked hit
+// on a player, even when every other creature deals zero damage this step.
+function combatFlights({pairs = [], swings}) {
+  if (!Array.isArray(swings)) return pairs;
+  const attackers = new Map(pairs.map(p => [p.card.iid, new Set((p.targets || []).map(t => t.iid))]));
+  const routes = new Map();
+  const add = (card, target, guard) => {
+    if (!card || !target) return;
+    const route = routes.get(card.iid) || {card, targets: [], guard};
+    if (guard || attackers.get(card.iid)?.has(target.iid)) route.targets.push(target);
+    else route.target = target;
+    routes.set(card.iid, route);
+  };
+  for (const {card, target} of swings) if (attackers.has(card?.iid)) add(card, target, false);
+  for (const {card, target} of swings) {
+    if (attackers.has(card?.iid) || !attackers.has(target?.iid)) continue;
+    if (!routes.get(target.iid)?.targets.some(other => other.iid === card.iid)) add(card, target, true);
+  }
+  return [...routes.values()];
+}
+if (U) U.combatFlights = combatFlights;
 if (typeof document === 'undefined' || !U?.UI) return;
 const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let active = null;
@@ -146,6 +168,82 @@ const playerElement = (ui, player) => {
   return null;
 };
 const chargingCards = iid => document.querySelectorAll(`.mini[data-iid="${iid}"], .ct-mobile-combat-card[data-iid="${iid}"] .ct-mobile-combat-art`);
+// Sample one curved flight for both the raised card and its wake. No per-frame
+// layout reads. The leading edge is pinned to the measured contact point.
+function flight(effect, ghost, start, x, y, ux, uy, index, approach, hold, recoil, guard) {
+  const len = Math.hypot(x, y);
+  const side = index % 2 ? -1 : 1;
+  const lift = Math.min(64, len * .16, innerWidth * .055);
+  const stagger = Math.min(approach * .16, index * 38);
+  const prep = Math.min(300, (approach - stagger) * .32);
+  const dash = approach - stagger - prep;
+  const angle = Math.atan2(uy, ux) * 180 / Math.PI;
+  const startX = -ux * Math.min(14, len * .12), startY = -uy * Math.min(14, len * .12);
+  const transform = (dx, dy, tilt, scale) =>
+    `perspective(650px) translate3d(${dx}px,${dy}px,0) rotateX(${uy * tilt}deg) rotateY(${-ux * tilt}deg) rotateZ(${side * tilt * .48}deg) scale(${scale})`;
+  const home = transform(0, 0, 0, 1);
+  const ready = transform(startX, startY, -7, 1.09);
+  const touch = transform(x, y, 0, 1.06);
+  const frames = [{transform: home, offset: 0, easing: 'cubic-bezier(.2,.75,.35,1)'}];
+  const path = [];
+  for (let i = 0; i <= 14; i++) {
+    const t = i / 14, p = t * t * (1.65 - .65 * t);
+    const arc = 4 * p * (1 - p) * side * lift;
+    const dx = startX * (1 - p) + p * x - uy * arc, dy = startY * (1 - p) + p * y + ux * arc;
+    const pose = transform(dx, dy, -7 * (1 - p) + 15 * Math.sin(Math.PI * p), 1.09 + .11 * Math.sin(Math.PI * p) - .03 * p);
+    const offset = (prep + t * dash) / (prep + dash);
+    frames.push({transform: i === 0 ? ready : i === 14 ? touch : pose, offset});
+    path.push([start.x + dx, start.y + dy, p, offset]);
+  }
+  timeline(effect, ghost, frames, prep + dash, stagger, 'linear');
+  const returning = ghost.animate([
+    {transform: touch, offset: 0},
+    {transform: transform(x - ux * 6, y - uy * 6, -3, 1.02), offset: .33 * hold / (hold + recoil)},
+    {transform: touch, offset: hold / (hold + recoil), easing: 'cubic-bezier(.18,.67,.2,1)'},
+    {transform: home, offset: 1},
+  ], {duration: hold + recoil, delay: approach, fill: 'forwards'});
+  effect.animations.push(returning);
+  if (len < 45) return;
+  // Keep the stroke local to the span of the flight, even on a 4K desktop.
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const stroke = document.createElementNS(svg.namespaceURI, 'path');
+  const x0 = Math.min(...path.map(row => row[0])) - 12, y0 = Math.min(...path.map(row => row[1])) - 12;
+  const w = Math.max(...path.map(row => row[0])) - x0 + 12, h = Math.max(...path.map(row => row[1])) - y0 + 12;
+  svg.setAttribute('class', 'duel-wake' + (guard ? ' is-guard' : ''));
+  Object.assign(svg.style, {left: x0+'px', top: y0+'px', width: w+'px', height: h+'px'});
+  stroke.setAttribute('d', path.map(([px,py],i) => (i ? 'L' : 'M') + (px-x0) + ' ' + (py-y0)).join(' '));
+  stroke.setAttribute('pathLength','100');
+  const guide = stroke.cloneNode(); guide.setAttribute('class','duel-guide');
+  svg.append(guide, stroke); effect.element.append(svg);
+  timeline(effect, stroke, path.map(([, , p, offset]) => ({offset, strokeDashoffset: String(100 * (1 - p)), opacity: Math.min(1, 5 * p)})),
+    prep + dash, stagger, 'linear');
+  timeline(effect, svg, [{opacity:0}, {opacity:1, offset:.23}, {opacity:1, offset:approach / (approach + 250)}, {opacity:0}], approach + 250);
+  ghost.style.setProperty('--flight-angle', angle + 'deg');
+}
+
+function impact(effect, point, approach, guard, index, angle, size) {
+  const burst = node('duel-contact' + (guard ? ' is-guard' : ''), effect.element);
+  Object.assign(burst.style, {left:point.x+'px', top:point.y+'px', transform:`rotate(${angle}rad)`});
+  if (guard && index < 3) {
+    const spark = node('duel-muse', burst);
+    spark.style.width = Math.min(275, Math.max(130, size * 1.9)) + 'px';
+    spark.style.animationDelay = (approach - 315) + 'ms';
+  }
+  // Sparks follow ballistic arcs instead of moving as a solid halo.
+  for (let i = 0; i < (index < 3 ? 12 : 4); i++) {
+    const theta = 2.4 * i + index, speed = Math.min(100, size * .7 + 20) * (.48 + (i * 7 % 11) / 18);
+    const dx = speed * Math.cos(theta), dy = speed * Math.sin(theta);
+    const particle = node('duel-ember', burst);
+    const at = (t, scale) => {
+      const fall = t * t * 24;
+      return `translate(${dx * t + fall * Math.sin(angle)}px,${dy * t + fall * Math.cos(angle)}px) rotate(${theta}rad) scaleX(${scale})`;
+    };
+    timeline(effect, particle, [
+      {opacity:0, transform:at(0,.25)}, {opacity:1, transform:at(.38,1.2), offset:.18},
+      {opacity:.85, transform:at(.8,.55), offset:.6}, {opacity:0, transform:at(1,.1)},
+    ], 330 + (i % 5) * 57, approach - 20, 'linear');
+  }
+}
 function charge(effect, ui, pairs, z, late = 0) {
   // The engine's pause began when the event was sent; this paint comes a few
   // frames later. Land just before the damage, whatever the frame rate.
@@ -154,11 +252,11 @@ function charge(effect, ui, pairs, z, late = 0) {
   let charged = 0;
   // Which attackers charged and why others did not (inspectable in tests).
   const record = U.lastCombatCharge = {charged: [], skipped: []};
-  for (const {card, targets = [], target} of pairs.slice(0, 10)) {
+  for (const {card, targets = [], target, guard} of pairs.slice(0, 10)) {
     const source = cardElement(card);
     const blockers = targets.map(cardElement).filter(Boolean);
     // A blocked attacker charges only a blocker in view, never the player.
-    const destination = targets.length ? blockers[0] : cardElement(target) || playerElement(ui, target?.idx != null ? target : target?.ctrl);
+    const destination = targets.length ? blockers[0] : target?.iid != null ? cardElement(target) : playerElement(ui, target);
     if (!source || !destination) {
       // Only a missing attacker is looked up. With the attacker in view this was
       // `false`, and `false?.getBoundingClientRect()` threw: the whole charge
@@ -175,7 +273,7 @@ function charge(effect, ui, pairs, z, late = 0) {
     if (distance < 8) { record.skipped.push({iid: card.iid, reason: 'already at its target'}); continue; }
     record.charged.push(card.iid);
     // Stop at contact: the copy's leading edge meets the target, not its centre.
-    const reach = Math.max(0, distance - Math.min(from.height, to.height) / z * .42);
+    const reach = Math.max(0, distance - Math.min(60, Math.min(from.height, to.height) / z * .42));
     const ux = dx / distance, uy = dy / distance, x = ux * reach, y = uy * reach;
     const ghost = node('actionfx-charge', effect.element);
     ghost.dataset.iid = String(card.iid);
@@ -187,17 +285,10 @@ function charge(effect, ui, pairs, z, late = 0) {
     ghost.append(copy);
     source.classList.add('fx-charging');
     effect.charging.push(card.iid);
-    const stagger = Math.min(charged++, 5) * 40;
-    // Wind up (pull back and lift), dash to contact, then a short recoil home.
-    timeline(effect, ghost, [
-      {transform: 'translate(0, 0) scale(1)', offset: 0},
-      {transform: `translate(${-ux * 10}px, ${-uy * 10}px) scale(1.08)`, offset: .25, easing: 'cubic-bezier(.45, 0, .7, .7)'},
-      {transform: `translate(${x}px, ${y}px) scale(1.1)`, offset: 1},
-    ], Math.max(120, approach - stagger), stagger, 'linear');
-    // Forwards only: a backwards fill would hold the copy at contact from the start.
-    effect.animations.push(ghost.animate([{transform: `translate(${x}px, ${y}px) scale(1.1)`}, {transform: 'translate(0, 0) scale(1)'}],
-      {duration: recoil, delay: approach + hold, easing: 'cubic-bezier(.22, .61, .36, 1)', fill: 'forwards'}));
+    if (guard) ghost.classList.add('is-guard');
+    flight(effect, ghost, center(from, z), x, y, ux, uy, charged, approach, hold, recoil, guard);
     const contact = {x: (from.x + from.width / 2) / z + x, y: (from.y + from.height / 2) / z + y};
+    impact(effect, contact, approach, blockers.length > 0, charged++, Math.atan2(dy, dx), from.width / z);
     if (blockers.length) {
       clash(effect, contact, approach - 40);
       for (const blocker of blockers.slice(0, 3)) {
@@ -210,7 +301,7 @@ function charge(effect, ui, pairs, z, late = 0) {
       }
     } else ring(effect, contact, 'meet', approach - 60);
   }
-  return charged ? approach + hold + recoil + 80 : 0;
+  return charged ? approach + Math.max(700, hold + recoil + 80) : 0;
 }
 // A phone shows a combat in its Combat view. The view opens for the charge
 // (openPhoneCombat) and for a combat decision (battlefield-combat.js, through
@@ -350,7 +441,7 @@ function paint(state, event, kind, shownAt = performance.now()) {
     const detail = [blocked && `${blocked} blocked`, open && `${open} unblocked`].filter(Boolean).join(' · ') || 'Damage is dealt';
     // Live, the charge itself shows the fights; a banner would cover the seats.
     if (!live) banner(effect, {x: width / 2, y: height * .45}, event.combatStep === 'first' ? 'first-strike' : 'attack', step, detail);
-    const length = live ? charge(effect, ui, event.pairs || [], z, performance.now() - shownAt) : 0;
+    const length = live ? charge(effect, ui, combatFlights(event), z, performance.now() - shownAt) : 0;
     if (length) {
       effect.timer = setTimeout(() => effect.remove(), Math.max(1180, length));
       closePhoneCombat(ui, length + 900);

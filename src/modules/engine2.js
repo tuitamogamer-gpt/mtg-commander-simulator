@@ -7532,6 +7532,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     normal: ['▶️', 1.5625, 'Normal — steady pace, every action visible'],
     slow: ['🐢', 4.0625, 'Slow — for careful tracking'],
     fast: ['⏩', 0.9375, 'Fast — for skipping ahead'],
+    turbo: ['»', 0.390625, 'Turbo — quarter-length waits between actions'],
   };
   MTG.DEFAULT_PRIO_MODE = 'end';
   MTG.PRIO_MODES = [
@@ -9058,6 +9059,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // state-based actions remove the dead. Assignment above is already fixed.
     if (plan.length) {
       this.note('gameEffect', {kind: 'combatClash', combatStep: stepKind, count: plan.length,
+        // Only assigned strikes move. Preserve the complete pairings separately
+        // for the recorded combat, including creatures that sat this step out.
+        swings: plan.filter(hit => hit.n > 0).map(({src, target}) => ({card: src, target})),
         pairs: cmb.attackers.filter(a => a.zone === 'battlefield' && a.attacking !== null)
           .map(a => ({card: a, targets: a.blockedBy.filter(b => b.zone === 'battlefield'), target: a.attacking}))});
       await this.combatPace(700);

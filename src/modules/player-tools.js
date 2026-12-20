@@ -53,7 +53,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       handSize: choose(raw.handSize, ['standard', 'large'], 'standard'),
       contrast: raw.contrast === true,
       combatAnimationEnabled: raw.combatAnimationEnabled !== false,
-      speed: choose(raw.speed, ['normal', 'slow', 'fast'], 'normal'),
+      speed: choose(raw.speed, ['normal', 'slow', 'fast', 'turbo'], 'normal'),
       arenaBackground: choose(raw.arenaBackground, U.ARENA_BACKGROUNDS.map(item => item.id), 'table'),
       arenaDim: U.normalizeArenaDim(raw.arenaDim),
       playmat: choose(raw.playmat, U.PLAYMATS.map(item => item.id), 'felt'),
