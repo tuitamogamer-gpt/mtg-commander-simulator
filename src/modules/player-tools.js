@@ -19,6 +19,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     { id: 'ember', label: 'Ember', detail: 'Black basalt · warm copper', url: './assets/cardbacks/ember.webp' },
   ].map(item => Object.freeze(item)));
   U.ARENA_BACKGROUNDS = Object.freeze([
+    { id: 'observatory', label: 'Starfall Court', group: 'Scenes', detail: 'A brass astrolabe in a sunken observatory' },
     { id: 'table', label: 'Commander table', group: 'Scenes', detail: 'The familiar stone battlefield' },
     { id: 'war-room', label: 'War room', group: 'Scenes', detail: 'Warm light over a waiting table' },
     { id: 'moonlit-grove', label: 'Moonlit grove', group: 'Scenes', detail: 'Ancient ruins beneath a silver moon' },
@@ -54,7 +55,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       contrast: raw.contrast === true,
       combatAnimationEnabled: raw.combatAnimationEnabled !== false,
       speed: choose(raw.speed, ['normal', 'slow', 'fast', 'turbo'], 'normal'),
-      arenaBackground: choose(raw.arenaBackground, U.ARENA_BACKGROUNDS.map(item => item.id), 'table'),
+      arenaBackground: choose(raw.arenaBackground ?? 'observatory', U.ARENA_BACKGROUNDS.map(item => item.id), 'table'),
       arenaDim: U.normalizeArenaDim(raw.arenaDim),
       playmat: choose(raw.playmat, U.PLAYMATS.map(item => item.id), 'felt'),
       playmatStrength: U.normalizePlaymatStrength(raw.playmatStrength),

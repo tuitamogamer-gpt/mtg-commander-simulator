@@ -1,5 +1,13 @@
 # Commander audio
 
+The December 20 update adds opening hand and blocking prompts. Each of the
+eleven cues is available in Fish Studio's official Sarah and Ethan voices.
+The main tracks list contains Sarah's files. The alternateVoices list pairs
+Ethan's files by cue ID. The new recordings use Fish task IDs for provenance.
+The narrator choice is stored with the local volume preferences. Narration
+starts off. Run `scripts/generate-duel-sfx.py` to rebuild the short stereo
+effects for dealing a hand, blocking and striking without external samples.
+
 The October 16 pack adds three original instrumental loops, introduces versioned
 runtime effects, and adds optional spoken cues made
 with Fish Studio's official Sarah voice. The keyword extension adds thirteen

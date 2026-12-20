@@ -13,6 +13,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   ].map(Object.freeze));
   U.SOUND_EFFECTS = Object.freeze([
     { id: 'combat', name: 'Combat', cooldown: 1200 },
+    { id: 'guard', name: 'Shield block', cooldown: 500, file: 'sfx/guard-v1.mp3' },
+    { id: 'strike', name: 'Combat hit', cooldown: 340, file: 'sfx/strike-v1.mp3' },
+    { id: 'deal', name: 'Deal a hand', cooldown: 400, file: 'sfx/deal-v1.mp3' },
     { id: 'venture', name: 'Venture', cooldown: 1000 },
     { id: 'counters', name: 'Counters & proliferate', cooldown: 900 },
     { id: 'counterspell', name: 'Counterspell', cooldown: 900 },
@@ -38,6 +41,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   ].map(effect => Object.freeze({ ...effect, file: effect.file || `sfx/${effect.id}-v3.mp3` })));
   U.VOICE_CUES = Object.freeze([
     { id: 'your-turn', name: 'Your turn' },
+    { id: 'opening', name: 'Opening hand' },
+    { id: 'defend', name: 'Choose blockers' },
     { id: 'victory', name: 'Victory' },
     { id: 'defeat', name: 'Defeat' },
     { id: 'massive-hit', name: 'A massive hit', kind: 'commentary' },
@@ -58,6 +63,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
   U.normalizeAudioPreferences = raw => ({
     track: U.MUSIC_TRACKS.some(item => item.id === raw?.track) ? raw.track : 'council-at-dusk',
+    narrator: raw?.narrator === 'ethan' ? 'ethan' : 'sarah',
     music: level(raw?.music, 18), effects: level(raw?.effects, 38), narration: level(raw?.narration, 0), muted: raw?.muted === true,
   });
   U.audioVoiceForEvent = (event, game) => {
@@ -84,6 +90,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // must not influence a sound, even on the controller's own device.
   const ordinaryCuesForEvent = (event, game) => {
     if (!event) return [];
+    if (event.type === 'combat' && event.kind === 'blockersDeclared' && event.blocks?.length) {
+      return [{ id: 'guard', priority: 2, volume: .8 }];
+    }
     if (event.type === 'combat') return event.kind === 'attackersDeclared' && event.count > 0
       ? [{ id: 'combat', priority: 2, volume: .7 }] : [];
     if (event.type === 'dungeon') return [{ id: 'venture', priority: 3, volume: .8 }];
@@ -120,6 +129,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     if (event.kind === 'damage' && amount >= 10) {
       return [{ id: event.combat ? 'heavy-impact' : 'explosion', priority: 3 }];
+    }
+    if (event.kind === 'damage' && event.combat && amount > 0 && Number.isInteger(event.combatIndex)) {
+      return [{ id: 'strike', priority: 2, volume: .75 }];
     }
     // A staged wipe says when its beats fall (engine.js stageBoardWipe): the
     // charge now, the impact with its own event. An unstaged one (an instant
@@ -224,12 +236,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.narrationBus.gain.setTargetAtTime(p.muted ? 0 : p.narration / 100, at, 0.02);
     }
     configure(changes) {
+      const previousVoice = this.preferences.narrator;
       this.preferences = U.normalizeAudioPreferences({ ...this.preferences, ...changes });
       let saved = true;
       try { this.env.localStorage.setItem('mtgAudioPreferences', JSON.stringify(this.preferences)); } catch { saved = false; }
       this.applyVolumes();
       if (this.preferences.muted || this.preferences.effects === 0) this.clearEffects();
-      if (this.preferences.muted || this.preferences.narration === 0) this.clearNarration();
+      if (this.preferences.muted || this.preferences.narration === 0 || previousVoice !== this.preferences.narrator) this.clearNarration();
       void this.syncMusic(); this.notify(); return saved;
     }
     async load(key) {
@@ -302,6 +315,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (event?.type === 'turn' && !id && this.narrationId === 'your-turn') this.clearNarration();
         if (id) void this.playNarration(id);
       }
+    }
+    prompt(game, question, current) {
+      const deal = question.type === 'mulligan';
+      if (!deal && (question.type !== 'blockers' || question.chosenByAttacker)) return;
+      if (game !== this.game || game?._simulation || this.resultAnnounced) return;
+      // The first paint and browser audio unlock can run in the same task.
+      // Never wait for the mixer before accepting the player's decision.
+      this.env.setTimeout(() => {
+        if (game !== this.game || this.resultAnnounced || !current()) return;
+        if (deal) this.enqueue({ id: 'deal', priority: 1, volume: .7 });
+        if (this.narrationId || (deal && (question.mulls || question.free === false))) return;
+        void this.playNarration(deal ? 'opening' : 'defend', { current });
+      }, 90);
     }
     enqueue(cue) {
       if (!EFFECTS.has(cue.id) || !this.canPlay()) return;
@@ -425,9 +451,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (source) { try { source.stop(); } catch { /* Already ended. */ } }
       this.applyVolumes();
     }
-    async playNarration(id, { preview = false } = {}) {
+    async playNarration(id, { preview = false, current } = {}) {
       if (!NARRATION.has(id) || !this.canPlay('narration')) return;
-      const now = this.env.performance.now(), key = 'voice/' + id;
+      const now = this.env.performance.now(), key = 'voice/' + (this.preferences.narrator === 'ethan' ? 'ethan-' : '') + id;
       const commentary = COMMENTARY.has(id);
       if (!preview && commentary && (this.resultAnnounced || this.narrationId || now - (this.commentaryAt ?? -Infinity) < 18000)) return;
       if (!preview && (now - (this.recent.get(key) ?? -Infinity) < 5000 || id === 'your-turn' && (this.narrationId || this.resultAnnounced))) return;
@@ -439,7 +465,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const epoch = this.narrationEpoch, game = this.game;
       try {
         const buffer = await this.load(key);
-        if (!this.canPlay('narration') || game !== this.game || epoch !== this.narrationEpoch || this.env.performance.now() - now > 1500) {
+        if (!this.canPlay('narration') || game !== this.game || epoch !== this.narrationEpoch || this.env.performance.now() - now > 1500 || (current && !current())) {
           if (epoch === this.narrationEpoch) this.narrationId = null;
           return;
         }

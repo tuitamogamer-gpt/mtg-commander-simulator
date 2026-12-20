@@ -73,7 +73,7 @@ try {
   await openPicker();
   assert.equal(await picker().getAttribute('role'), 'dialog');
   assert.equal(await picker().getAttribute('aria-modal'), 'true');
-  assert.equal(await page.locator('.arenabackgroundchoice').count(), 11);
+  assert.equal(await page.locator('.arenabackgroundchoice').count(), 12);
   const names = await page.locator('.arenabackgroundchoice').evaluateAll(nodes => nodes.map(node => node.dataset.arenaBackground));
   const paints = [];
   for (const id of names) {
@@ -83,7 +83,7 @@ try {
     assert.equal(await page.evaluate(() => MTG.playerPreferences().arenaBackground), id);
     paints.push(await page.locator('#game').evaluate(node => getComputedStyle(node).backgroundImage));
   }
-  assert.equal(new Set(paints).size, 11, 'Every background has a distinct rendered image');
+  assert.equal(new Set(paints).size, 12, 'Every background has a distinct rendered image');
   assert.ok(paints.every(paint => paint !== 'none'));
   await choose('moonlit-grove');
   await page.locator('#arena-background-dim').focus();
@@ -99,7 +99,7 @@ try {
   assert.equal(await page.evaluate(() => _ui.pending === window._backgroundPending), true);
   assert.equal(await page.evaluate(() => MTG.activeAccountMatch.decisions.length), before);
   assert.deepEqual(await page.evaluate(() => _ui.me.hand.map(card => card.iid)), await page.evaluate(() => window._backgroundHand));
-  check('11 local scenes and mana backgrounds; immediate selection; keyboard dimmer; pending game decision preserved');
+  check('12 local scenes and mana backgrounds; immediate selection; keyboard dimmer; pending game decision preserved');
   await page.locator('.arenabackgrounddone').focus();
   await page.keyboard.press('Tab');
   assert.equal(await page.evaluate(() => document.activeElement.getAttribute('aria-label')), 'Close arena backgrounds');

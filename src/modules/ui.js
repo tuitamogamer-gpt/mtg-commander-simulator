@@ -582,6 +582,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             ui.pendings = ui.pendings || [];
             ui.pendings.push({ q, resolve, sel: [], assigns: new Map(), mode: null });
             ui.render();
+            if (!ui.accountReplay) MTG.audio?.prompt?.(g, q, () => !ui.accountReplay && ui.pending?.q === q);
             ui.scrollPromptIntoView();
           });
         },
@@ -4240,6 +4241,31 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const zones = el('aside', 'handzones');
       zones.setAttribute('aria-label', 'Revealed and exiled cards');
       const row = el('div', 'hand');
+      // Move focus in visual order, including playable cards from other zones.
+      row.onkeydown = event => {
+        if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+            !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+        const card = event.target.closest('.hcard');
+        if (!card) return;
+        const next = event.key === 'Home' ? row.firstElementChild : event.key === 'End' ? row.lastElementChild :
+          event.key === 'ArrowLeft' ? card.previousElementSibling : card.nextElementSibling;
+        event.preventDefault();
+        event.stopPropagation();
+        if (next) {
+          next.focus({ preventScroll: true });
+          next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        }
+      };
+      // A mouse wheel can reach the end of an oversized hand. Leave trackpad,
+      // zoom gestures and the phone's vertically scrolling full-hand view alone.
+      row.onwheel = event => {
+        if (event.ctrlKey || event.shiftKey || event.deltaX || row.scrollWidth <= row.clientWidth ||
+            row.scrollHeight > row.clientHeight + 1) return;
+        const before = row.scrollLeft;
+        const unit = event.deltaMode === 1 ? 20 : event.deltaMode === 2 ? row.clientWidth : 1;
+        row.scrollLeft += event.deltaY * unit;
+        if (row.scrollLeft !== before) event.preventDefault();
+      };
       const pd = this.pending;
       const actionQ = this.actionQuestion();
       const castable = new Map();
@@ -4348,9 +4374,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (phoneHand) for (const [c, info] of this.offZoneHandCards(g, actionQ, exilePlayable)) {
         row.appendChild(this.renderOffZoneHandCard(g, c, info, castable.has(c)));
       }
-      for (const c of MTG.sortHandForDisplay(me.hand, this.handSort)) {
+      const visibleHand = MTG.sortHandForDisplay(me.hand, this.handSort);
+      const fan = visibleHand.length > 1 && visibleHand.length <= 10 && !row.childElementCount;
+      row.classList.toggle('is-fanned', fan);
+      if (fan) row.style.setProperty('--hand-count', String(visibleHand.length));
+      for (const [index, c] of visibleHand.entries()) {
         const canSuspendNow = suspendReady.has(c);
         const d = el('div', 'hcard' + (canSuspendNow ? ' suspendready' : '') + (this.threatTargets && this.threatTargets.has(c.iid) ? ' threatened' : ''));
+        // Signed distance from center in half-card steps. Sorting is visual only.
+        if (fan) d.style.setProperty('--hand-position', String(2 * index + 1 - visibleHand.length));
         const colors = c.colors.length ? c.colors : ['C'];
         d.style.setProperty('--frame', colors.length > 1 ? `linear-gradient(135deg, ${colors.map(x => COLHEX[x]).join(',')})` : COLHEX[colors[0]]);
         const suspendTag = c.def.suspend
@@ -5307,9 +5339,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
 
       if (q.type === 'mulligan') {
-        m.appendChild(el('div', 'mtitle', `Opening hand (${q.free ? 'free mulligan' : 'mulligan #' + (q.mulls + 1)})`));
-        U.SoloCoach?.addOpening(this, m);
+        ov.classList.add('opening-table');
+        // The modal redraw key includes its classes. Deal again only on a new draw.
+        m.classList.add(q.free ? 'opening-first' : 'opening-redraw-' + (q.mulls || 0));
+        const keep = Math.max(0, q.player.hand.length - (q.mulls || 0));
+        m.appendChild(el('div', 'mtitle', 'Opening hand'));
+        m.appendChild(el('div', 'opening-choice', q.free ? 'Your first mulligan is free.' :
+          `Keep ${keep} now or mulligan to ${Math.max(0, keep - 1)}.`));
         m.appendChild(this.cardGrid(g, q.player.hand, null));
+        U.SoloCoach?.addOpening(this, m);
         const row = el('div', 'btnrow decision-footer');
         row.appendChild(btn('Keep ✓', () => this.resolvePending(false), 'primary'));
         row.appendChild(btn('Mulligan ↺', () => this.resolvePending(true), 'danger'));
@@ -5317,8 +5355,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         return ov;
       }
       if (q.type === 'bottomCards') {
+        ov.classList.add('opening-table');
         m.classList.add('cardselectionmodal');
-        m.appendChild(el('div', 'mtitle', `Put ${q.n} on the bottom of your library`));
+        const keep = Math.max(0, q.player.hand.length - q.n);
+        m.appendChild(el('div', 'mtitle', `Keep ${keep} card${keep === 1 ? '' : 's'}`));
+        m.appendChild(el('div', 'opening-choice', `Choose ${q.n} to put on the bottom of your library.`));
         m.appendChild(this.cardGrid(g, q.player.hand, { min: q.n, max: q.n }));
         const summary = el('div', 'selectionreview', `<b>${pd.sel.length} / ${q.n} selected</b><span>${pd.sel.length ? pd.sel.map(card => esc(card.name)).join(' · ') : 'Select the exact cards, then confirm.'}</span>`);
         summary.setAttribute('role', 'status');

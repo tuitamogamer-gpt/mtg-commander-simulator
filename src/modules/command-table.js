@@ -40,6 +40,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return element;
   };
   const commanders = player => player.commanders?.length ? player.commanders : player.command || [];
+  const setVitals = (heading, player, game) => {
+    heading.style.setProperty('--life-fill', Math.max(0, Math.min(100, player.life * 2.5)) + '%');
+    heading.classList.toggle('ct-acting', player === game.turnPlayer);
+  };
   const portrait = player => {
     const commander = commanders(player)[0];
     const element = node('img', 'ct-portrait');
@@ -230,6 +234,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         head.onclick = () => { this.playerSheet = player; this.render(); };
       }
       head.prepend(portrait(player));
+      setVitals(head, player, game);
       if (player === game.turnPlayer) head.querySelector('.oppname')?.append(node('span', 'ct-turn-badge', 'Active turn'));
       const partnerNames = !mobileLayout.matches && commanders(player).length > 1;
       const shortName = commanders(player).map(card => card.name.split(',')[0]).join(' + ');
@@ -285,6 +290,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const myBoard = root.querySelector('.myboard');
     if (myBoard) {
       const heading = node('div', 'ct-player-head');
+      setVitals(heading, this.me, game);
       const label = node('div', 'ct-player-name');
       label.append(node('small', '', 'Your battlefield'), node('b', '', commanders(this.me).map(card => card.name.split(',')[0]).join(' + ') || this.me.name));
       if (this.me === game.turnPlayer) label.querySelector('small').append(node('span', 'ct-turn-badge', 'Your turn'));

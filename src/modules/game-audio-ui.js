@@ -48,6 +48,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       row.append(title, output, input); controls.appendChild(row); sliders[key] = { input, output };
     }
     const actions = node('div', 'audioactions');
+    const voiceRow = node('div', 'audioeffectpicker');
+    const voiceLabel = node('label', '', 'Narrator · Fish Audio'); voiceLabel.htmlFor = 'audio-voice';
+    const narrator = node('select', ''); narrator.id = 'audio-voice';
+    for (const name of ['Sarah', 'Ethan']) {
+      const option = node('option', '', name); option.value = name.toLowerCase(); narrator.appendChild(option);
+    }
+    voiceRow.append(voiceLabel, narrator);
     const pickerRow = node('div', 'audioeffectpicker');
     const pickerLabel = node('label', '', 'Preview sound'); pickerLabel.htmlFor = 'audio-effect';
     const picker = node('select', ''); picker.id = 'audio-effect';
@@ -60,11 +67,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     picker.appendChild(voices); picker.onchange = () => update();
     pickerRow.append(pickerLabel, picker);
+    narrator.onchange = () => {
+      if (!picker.value.startsWith('voice/')) picker.value = 'voice/your-turn';
+      change({ narrator: narrator.value });
+    };
     const mute = node('button', 'pbtn audiomute'); mute.type = 'button'; mute.onclick = () => change({ muted: !audio.preferences.muted });
     const preview = node('button', 'pbtn audiopreview', 'Test effects'); preview.type = 'button';
     preview.onclick = () => { void (picker.value.startsWith('voice/') ? audio.previewNarration(picker.value.slice(6)) : audio.preview(picker.value)); };
-    actions.append(mute, preview); body.append(controls, pickerRow, actions, status);
-    body.appendChild(node('p', 'audiohint', 'Short effects mark combat abilities and big plays. Narration is off by default: turn it up for your turn, occasional comments on major plays, and game results. Spoken cues never overlap; music softens briefly while they play.'));
+    actions.append(mute, preview); body.append(controls, voiceRow, pickerRow, actions, status);
+    body.appendChild(node('p', 'audiohint', 'Raise narration volume to hear your opening hand, turns, blocks, major plays and results. The music softens while your narrator speaks.'));
     const footer = node('footer', 'audiofooter');
     const back = node('button', 'pbtn', '← Arena controls'); back.type = 'button';
     back.onclick = () => { ui.quickMenuOpen = true; ui.render(); document.querySelector('.audiosettingsopen')?.focus({ preventScroll: true }); };
@@ -76,6 +87,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     function update() {
       const p = audio.preferences, state = audio.status();
+      if (narrator.value !== p.narrator) narrator.value = p.narrator;
       for (const button of tracks.children) button.setAttribute('aria-pressed', String(button.dataset.track === p.track));
       for (const [key, slider] of Object.entries(sliders)) {
         if (slider.input.value !== String(p[key])) slider.input.value = String(p[key]);

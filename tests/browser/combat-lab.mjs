@@ -8,7 +8,8 @@ try {
     const page = await browser.newPage({ viewport:{width,height}, hasTouch:width<900, reducedMotion: width===320 ? 'reduce' : 'no-preference' });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    page.on('response', r => { if (r.status() >= 400 && /assets\/(cards|menu)/.test(r.url())) errors.push(r.url()); });
+    page.on('response', r => { if (r.status() >= 400 && /assets\/(cards|menu|audio)/.test(r.url())) errors.push(r.url()); });
+    if (width === 320) await page.addInitScript(() => localStorage.setItem('mtgAudioPreferences', '{"muted":true}'));
     const url = new URL(process.env.GAME_URL || 'http://127.0.0.1:8249/');
     if (width === 390) url.searchParams.set('practice','combat');
     await page.goto(url.href,{ waitUntil:'domcontentloaded' });
@@ -16,6 +17,14 @@ try {
     const lab = page.getByRole('dialog',{name:/Hold the line/});
     await lab.waitFor();
     const active = page.locator('dialog.combat-lab');
+    const toggle = active.getByRole('button', {name:'Practice sounds'});
+    if (width === 320) assert.equal(await toggle.count(), 0);
+    else {
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-pressed'), 'true');
+    }
     for (const [i, index] of [0,1,1,0,1].entries()) {
       if (i === 0) {
         await active.locator('.lab-target').nth(1).click();

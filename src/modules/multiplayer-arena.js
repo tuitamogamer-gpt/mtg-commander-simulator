@@ -258,6 +258,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (saved || !this.ui.openReactWindow(this.game, q, resolve, false)) {
           this.ui.focusDecisionView();
           this.ui.pendings = [{ q, resolve, sel: [], assigns: new Map(), mode: null }];
+          if (!saved && !descriptor.error) U.audio?.prompt?.(this.game, q, () =>
+            this.ui.pending?.q === q && this.room?.phase === 'running' && !this.sending);
           if (saved) {
             Object.assign(this.ui.pending, this.decodeSelection(saved));
             // The board/Details choice is set when the combat draft is initialized.

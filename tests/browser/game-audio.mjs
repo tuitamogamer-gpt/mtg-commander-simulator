@@ -20,6 +20,7 @@ const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`
 const manifest = JSON.parse(readFileSync(`${root}assets/audio/manifest.json`));
 const effectIds = manifest.tracks.filter(track => track.kind === 'sfx').map(track => track.id);
 const voiceIds = manifest.tracks.filter(track => track.kind === 'voice').map(track => track.id);
+const allTracks = [...manifest.tracks, ...manifest.alternateVoices.map(track => ({ ...track, id: 'ethan-' + track.id }))];
 const check = label => { checks.push(label); console.log('PASS ' + label); };
 let activePage;
 try {
@@ -35,7 +36,7 @@ try {
     page.on('console', message => { if (message.type() === 'error') errors.push(`${message.text()} (${message.location().url})`); });
     page.on('response', response => { if (response.status() >= 400 && response.url().includes('/assets/audio/')) errors.push(response.url()); });
     const click = async locator => width === 390 ? locator.tap() : locator.click();
-    await page.goto(base + '/?smokeDeck=Quick%20Draw&seed=9077&smokeScenario=audioFixture');
+    await page.goto(new URL('/?smokeDeck=Quick%20Draw&seed=9077&smokeScenario=audioFixture', base).href);
     await page.waitForFunction(() => window._ui?.pending?.q.type === 'mulligan', null, { timeout: 45000 });
     await click(page.locator('.modal .pbtn.primary'));
     await page.evaluate(() => { _game.speedFactor = 0; });
@@ -48,6 +49,7 @@ try {
     await page.waitForFunction(() => MTG.audio.status().state === 'playing');
     assert.equal(await page.evaluate(() => MTG.audio.preferences.track), 'council-at-dusk');
     assert.equal(await page.evaluate(() => MTG.audio.preferences.narration), 0);
+    assert.equal(await page.evaluate(() => MTG.audio.preferences.narrator), 'sarah');
     await page.evaluate(() => { window.__audioPending = _ui.pending; window.__audioDecisionCount = MTG.activeAccountMatch.decisions.length; });
     await click(page.locator('.menubutton'));
     await click(page.locator('[data-settings-tab="appearance"]'));
@@ -69,16 +71,28 @@ try {
       assert.ok(await page.evaluate(() => MTG.audio.voices.size <= 1), 'Previews replace the previous effect');
     }
     await page.locator('#audio-effect').selectOption('voice/your-turn');
+    const narrator = page.locator('#audio-voice');
+    assert.equal(await narrator.inputValue(), 'sarah');
     assert.equal(await page.locator('.audiopreview').isDisabled(), true, 'Narration starts off');
     await page.locator('#audio-narration').fill('42');
     await page.locator('#audio-effects').fill('0');
     assert.equal(await page.locator('.audiopreview').isDisabled(), false, 'Voice volume is independent of effects');
-    for (const id of voiceIds) {
-      await page.locator('#audio-effect').selectOption('voice/' + id);
-      await click(page.locator('.audiopreview'));
-      await page.waitForFunction(id => MTG.audio.history.at(-1)?.id === id && MTG.audio.history.at(-1)?.channel === 'voice', id);
-      assert.equal(await page.evaluate(() => MTG.audio.status().activeNarration), 1);
-      assert.ok(await page.evaluate(() => MTG.audio.musicBus.gain.value < MTG.audio.preferences.music / 100), 'Music softens during narration');
+    for (const name of ['sarah', 'ethan']) {
+      await narrator.selectOption(name);
+      assert.equal(await page.evaluate(() => MTG.audio.preferences.narrator), name);
+      assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('mtgAudioPreferences')).narrator), name);
+      for (const id of voiceIds) {
+        await page.locator('#audio-effect').selectOption('voice/' + id);
+        await click(page.locator('.audiopreview'));
+        await page.waitForFunction(id => MTG.audio.history.at(-1)?.id === id && MTG.audio.history.at(-1)?.channel === 'voice', id);
+        const key = 'voice/' + (name === 'ethan' ? 'ethan-' : '') + id;
+        assert.equal(await page.evaluate(async key => {
+          const buffer = await MTG.audio.cache.get(key);
+          return !!buffer && MTG.audio.narration?.buffer === buffer;
+        }, key), true, `Playing ${key}`);
+        assert.equal(await page.evaluate(() => MTG.audio.status().activeNarration), 1);
+        assert.ok(await page.evaluate(() => MTG.audio.musicBus.gain.value < MTG.audio.preferences.music / 100), 'Music softens during narration');
+      }
     }
     await click(page.locator('.audiomute'));
     await page.waitForFunction(() => MTG.audio.preferences.muted, null, { timeout: 5000 });
@@ -97,7 +111,7 @@ try {
     assert.equal(await page.evaluate(() => _ui.pending === __audioPending && MTG.activeAccountMatch.decisions.length === __audioDecisionCount), true);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({ path: `${out}/${width}-audio-menu.png` });
-    check(`${width}: six tracks, ${effectIds.length} exclusive effect previews, ${voiceIds.length} opt-in Fish voices, independent levels, mute and pending decision preservation`);
+    check(`${width}: six tracks, ${effectIds.length} exclusive effects, ${voiceIds.length} cues per narrator, independent levels, mute and pending decision preservation`);
     if (width === 390) {
       await page.setViewportSize({ width: 320, height: 568 });
       const fit = await page.locator('.audiofooter').boundingBox(); assert.ok(fit.y >= 0 && fit.y + fit.height <= 568);
@@ -122,12 +136,12 @@ try {
       const outputRms = Math.sqrt(wave.reduce((sum, n) => sum+n*n, 0)/wave.length);
       MTG.audio.musicBus.disconnect(analyser);
       return { result, outputRms };
-    }, manifest.tracks);
-    assert.equal(media.result.length, manifest.tracks.length);
+    }, allTracks);
+    assert.equal(media.result.length, allTracks.length);
     for (const item of media.result) { assert.ok(item.duration > .1 && item.peak > .015 && item.peak < .99, JSON.stringify(item)); }
     assert.ok(media.outputRms > .0001, 'The browser audio graph produces sound');
     writeFileSync(`${out}/${width}-media.json`, JSON.stringify(media, null, 2));
-    check(`${width}: all ${manifest.tracks.length} MP3s decode, non-silent output, conservative peaks`);
+    check(`${width}: all ${allTracks.length} MP3s decode, non-silent output, conservative peaks`);
     // Exercise the production onEvent callback through a normal human land play.
     const land = await page.evaluate(() => _ui.pending.q.lands[0].iid);
     const beforeLand = await page.evaluate(() => MTG.audio.history.length);
@@ -218,8 +232,9 @@ try {
     assert.equal(final.done, true); assert.equal(final.paid, 6); assert.equal(final.aiPaid, 6); assert.equal(final.aiZone, 'battlefield');
     assert.equal(final.combatLife, 34); assert.equal(final.preventedLife, 34);
     assert.equal(stackSeen, true); assert.equal(reviewSeen, true); assert.equal(final.fallback, false);
-    for (const id of ['summon', 'combat', 'explosion']) assert.ok(final.cues.some(cue => cue.id === id), id);
-    assert.ok(final.cues.every(cue => ['summon', 'combat', 'explosion'].includes(cue.id)), 'Small damage, prevention and ordinary exile stay silent');
+    for (const id of ['summon', 'combat', 'strike', 'explosion']) assert.ok(final.cues.some(cue => cue.id === id), id);
+    assert.equal(final.cues.filter(cue => cue.id === 'strike').length, 1, 'Only the six damage dealt in combat lands a strike');
+    assert.ok(final.cues.every(cue => ['summon', 'combat', 'strike', 'explosion'].includes(cue.id)), 'Prevention and ordinary exile stay silent');
     await page.screenshot({ path: `${out}/${width}-gameplay.png` });
     writeFileSync(`${out}/${width}-gameplay.json`, JSON.stringify(final, null, 2));
     writeFileSync(`${out}/${width}-state.json`, await page.evaluate(() => render_game_to_text()));

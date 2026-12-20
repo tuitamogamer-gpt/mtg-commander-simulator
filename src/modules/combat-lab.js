@@ -35,16 +35,41 @@
     lab.setAttribute('aria-labelledby','lab-title');
     document.body.append(lab);
     let current = 0, score = 0, missed = false;
+    // Practice is available before the game mixer or a match exists. Reuse
+    // its local clips and levels, keeping lab mute independent of the match.
+    const soundPrefs = U.readPreference('mtgAudioPreferences', {});
+    const volume = soundPrefs.muted === true ? 0 : Number.isFinite(soundPrefs.effects)
+      ? Math.min(100, Math.max(0, soundPrefs.effects)) / 100 : .38;
+    let sound = volume > 0 && U.readPreference('mtgCombatLabAudio', true) !== false;
+    let clip;
+    function impact(won) {
+      clip?.pause();
+      if (!sound || document.hidden || typeof Audio === 'undefined') return;
+      clip = new Audio('./assets/audio/sfx/' + (won ? 'guard' : 'strike') + '-v1.mp3');
+      clip.volume = volume * .75;
+      void clip.play().catch(() => {});
+    }
     const get = selector => lab.querySelector(selector);
     const stars = () => Math.max(0,Math.min(lessons.length,Number(U.readPreference(bestKey,0)) || 0));
     const photo = c => `<img src="./assets/cards/${c.image}.webp" alt="" draggable="false">`;
     function panel(body) {
       lab.innerHTML = `<header><div><span>MTG Pod</span><b>Combat Lab</b></div>
         <small>Best ${Math.max(score,stars())}/${lessons.length}</small>
+        ${volume ? `<button class="lab-sound" type="button" aria-label="Practice sounds" aria-pressed="${sound}">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/>
+          </svg></button>` : ''}
         <button type="button" class="lab-close" aria-label="Close Combat Lab">×</button></header>
         <div class="lab-progress" aria-hidden="true">${lessons.map((_,i)=>`<i class="${i<current?'done':i===current?'active':''}"></i>`).join('')}</div>
         ${body}`;
       get('.lab-close').onclick = () => lab.close();
+      const toggle = get('.lab-sound');
+      if (toggle) toggle.onclick = () => {
+        sound = !sound;
+        toggle.setAttribute('aria-pressed', String(sound));
+        if (!sound) clip?.pause();
+        U.writePreference('mtgCombatLabAudio', sound);
+      };
       lab.scrollTop = 0;
     }
     function finish() {
@@ -77,6 +102,7 @@
         const hp = s.after[picked];
         const lethalCommander = s.commander && picked !== s.commanderIndex;
         const won = hp > 0 && !lethalCommander;
+        impact(won);
         if (!won) missed = true;
         else if (!missed) score++;
         const feedback = get('.lab-result');
@@ -115,7 +141,7 @@
         const spark = document.createElement('span'); spark.className = 'duel-muse'; art.append(spark);
       };
     }
-    lab.addEventListener('close', () => { lab.remove(); });
+    lab.addEventListener('close', () => { clip?.pause(); lab.remove(); });
     lab.addEventListener('click', e => {
       const r = lab.getBoundingClientRect();
       if (e.target === lab && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) lab.close();

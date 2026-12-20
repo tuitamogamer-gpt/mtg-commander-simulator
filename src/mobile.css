@@ -361,7 +361,8 @@
 }
 
 @media (min-width: 600px) and (max-width: 900px) and (max-height: 500px) {
-  body.game-active #game.command-table[data-mobile-view='combat'] { grid-template-rows: 44px minmax(0, 1fr) auto 44px !important; }
+  #game.command-table[data-mobile-view='mine'] .hand.is-empty .emptyrow small { display: none; }
+  body.game-active #game.command-table[data-mobile-view='combat'] { grid-template-rows: 44px minmax(0, 1fr) auto var(--ct-tabs) !important; }
   #game.command-table[data-mobile-view='combat'] .ct-mobile-combat { display: grid; grid-template-columns: minmax(210px, 40%) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   #game.command-table .ct-mobile-combat-head { grid-column: 1; padding: 6px 10px; }
   #game.command-table .ct-mobile-combat-head h2 { font-size: 16px; }

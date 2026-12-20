@@ -1,0 +1,149 @@
+/* The command strip shares the seven stops in the turn tracker. Keep the
+   step markers separate from the controls that advance the game. */
+#game.command-table .ct-decision-rail {
+  --turn-light: #83ded5;
+  --step: 0;
+}
+#game.command-table.human-turn .ct-decision-rail { --turn-light: #ffcf84; }
+#game[data-phase="untap"] .ct-decision-rail { --step: 1; }
+#game[data-phase="upkeep"] .ct-decision-rail { --step: 2; }
+#game[data-phase="draw"] .ct-decision-rail { --step: 3; }
+#game[data-phase="main1"] .ct-decision-rail { --step: 4; }
+#game[data-phase="combat"] .ct-decision-rail { --step: 5; }
+#game[data-phase="main2"] .ct-decision-rail { --step: 6; }
+#game:is([data-phase="end"], [data-phase="cleanup"]) .ct-decision-rail { --step: 7; }
+
+body.game-active:not(.high-contrast) #game.command-table:not(.ct-expanded-decision) .ct-decision-rail {
+  background:
+    radial-gradient(ellipse 290px 100% at 100% 100%, #ac762729, transparent),
+    linear-gradient(98deg, #10252b, #0b171d 43%, #0a1318);
+  border-top: 1px solid #395053;
+  box-shadow: inset 0 1px #ffffff09, 0 -3px 16px #0002;
+}
+#game.command-table .ct-decision-rail .promptbar .ptext > .tmark:first-child {
+  color: var(--turn-light);
+  margin-right: 2px;
+}
+#game.command-table .ct-decision-rail .promptbar .ptext > b { color: var(--turn-light); }
+body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .pbtn.primary:not(:disabled) {
+  background: linear-gradient(180deg, #ffdf9f, #f6c477 57%, #e4a353);
+  color: #241806;
+  border: 1px solid #ffdc9e;
+  box-shadow: inset 0 1px #fff0c9, inset 0 -2px #ad672966, 0 0 16px #ffbb5a22;
+  font-weight: 750;
+}
+body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .pbtn.primary:not(:disabled):hover {
+  background: linear-gradient(180deg, #ffedc7, #ffcd83);
+}
+body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .promptbar.reacting .btnrow > .pbtn:not(.primary,.danger,:disabled) {
+  color: #b2f3eb;
+  border: 1px solid #438781;
+  background: linear-gradient(#163738, #102527);
+}
+#game.command-table .ct-decision-rail .pbtn:focus-visible {
+  outline: 2px solid #a2fff5;
+  outline-offset: -4px;
+}
+#game.command-table .ct-decision-rail .pbtn.primary:focus-visible { outline-color: #372412; }
+
+#game.command-table:not(.ct-expanded-decision) .ct-decision-rail:not(.has-targets,.has-review) .waitownership[data-wait-kind="human"]::after {
+  content: "";
+  display: block;
+  width: 98px;
+  height: 3px;
+  background: linear-gradient(to right, var(--turn-light) calc(var(--step) * 100% / 7), #385154 0);
+  mask-image: repeating-linear-gradient(to right, #000 0 78%, transparent 78% 100%);
+  mask-size: calc(100% / 7) 100%;
+}
+
+@media (min-width: 901px) {
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .utilityrail {
+    padding: 0 14px 0 0;
+    border: 0;
+    border-right: 1px solid #334a50;
+  }
+  #game.command-table .ct-decision-rail .utilitybutton {
+    color: #acd2cf;
+    background: #102329;
+    border: 1px solid #315056;
+    border-radius: 7px;
+  }
+  #game.command-table .ct-decision-rail .utilitybutton:hover {
+    border-color: var(--turn-light);
+    color: var(--turn-light);
+  }
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .waitownership strong {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: 700 12px/1.25 var(--ds-font-body);
+    color: var(--turn-light);
+  }
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .waitownership strong::before {
+    background: currentColor;
+    border-radius: 1px;
+    transform: rotate(45deg);
+  }
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .waitownership[data-wait-kind="human"] {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    margin: 0;
+  }
+  body.game-active #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar .ptext {
+    font-size: 14px !important;
+    line-height: 1.35;
+    color: #e2eceb;
+  }
+  body.game-active #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar > .btnrow:not(.offzone,.priorityabilities,.faceupactions) > .pbtn {
+    min-height: 40px;
+    border-radius: 8px;
+    font-size: 13px;
+    padding-block: 6px;
+  }
+  body.game-active #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar > .btnrow:not(.offzone,.priorityabilities,.faceupactions) > .pbtn.primary:only-child {
+    min-width: 172px;
+    max-width: 224px;
+    font-size: 14px;
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 900px) {
+  #game.command-table:not(.ct-expanded-decision) .ct-decision-rail:not(.has-targets,.has-review) .waitownership[data-wait-kind="human"]::after {
+    width: 42px;
+    align-self: center;
+  }
+  #game.command-table.ct-phone .ct-decision-rail .promptbar.reacting > .waitownership {
+    margin: 0;
+  }
+  #game.command-table .ct-decision-rail .promptbar .waitownership strong {
+    color: var(--turn-light);
+    font-size: 12px;
+  }
+  body.game-active #game.command-table.ct-phone .ct-decision-rail .promptbar.ct-one-action > .btnrow > .pbtn {
+    border-radius: 10px;
+    padding-inline: 10px;
+    font-size: clamp(12px, 3.5vw, 14px);
+    text-wrap: balance;
+  }
+  /* Keep response buttons in view when the stack text wraps on a short
+     phone. Only the description scrolls for an unusually long message. */
+  body.game-active #game.command-table.ct-phone .ct-decision-rail:not(.has-review,.has-targets) .promptbar.reacting:not(.ct-one-action):has(> .waitownership:first-child + .ptext + .btnrow:last-child) {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    row-gap: 3px;
+  }
+  #game.command-table.ct-phone .ct-decision-rail .promptbar.reacting > .ptext {
+    overflow-y: auto;
+    font-size: 13px !important;
+    line-height: 1.22 !important;
+  }
+  #game.command-table.ct-phone .ct-decision-rail .promptbar.reacting > .btnrow {
+    margin: 0;
+  }
+  body.game-active #game.command-table.ct-phone .ct-decision-rail .promptbar.reacting > .btnrow > .pbtn {
+    min-height: 44px;
+    border-radius: 9px;
+  }
+}

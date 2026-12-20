@@ -19,6 +19,10 @@ body:has(.combat-lab[open]) { overflow:hidden }
 .combat-lab header span { color:var(--lab-gold); margin-right:12px; padding-right:12px; border-right:1px solid var(--lab-line); font:600 20px/1 Spectral,Georgia,serif; letter-spacing:-.05em }
 .combat-lab header small { margin-left:auto; color:#bdd0d1; font-size:12px }
 .combat-lab .lab-close { background:transparent; border:1px solid var(--lab-line); border-radius:50%; width:40px; height:40px; font:400 23px/1 Arial }
+.combat-lab .lab-sound { display:grid; place-items:center; background:transparent; border:0; color:var(--lab-gold); width:40px; height:40px; flex:none }
+.combat-lab .lab-sound[aria-pressed="false"] { color:#a3b5bc }
+.lab-sound[aria-pressed="true"] .sound-off,.lab-sound[aria-pressed="false"] .sound-waves { display:none }
+@media(max-width:374px) { .combat-lab header span { display:none } }
 .lab-progress { display:flex; gap:5px }
 .lab-progress i { height:3px; flex:1; background:#283d40 }
 .lab-progress .active { background:var(--lab-gold) }

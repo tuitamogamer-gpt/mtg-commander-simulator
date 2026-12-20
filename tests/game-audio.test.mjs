@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { loadEngine } from './helpers/load-engine.mjs';
@@ -46,8 +47,125 @@ test('audio preferences validate corrupt storage and clamp independent levels', 
   assert.equal(U.normalizeAudioPreferences({}).narration, 0);
   assert.equal(U.normalizeAudioPreferences({ narration: 500 }).narration, 100);
   assert.equal(U.normalizeAudioPreferences({ narration: '35' }).narration, 0);
+  assert.equal(U.normalizeAudioPreferences({}).narrator, 'sarah');
+  assert.equal(U.normalizeAudioPreferences({ narrator: '../other' }).narrator, 'sarah');
+  assert.equal(U.normalizeAudioPreferences({ narrator: 'ethan' }).narrator, 'ethan');
   for (const track of ['moonlit-grove', 'astral-library', 'ember-sanctum', 'council-at-dusk', 'aether-tides', 'emberwatch']) {
     assert.equal(U.normalizeAudioPreferences({ track }).track, track, 'Existing and new track selections survive upgrades');
+  }
+});
+
+test('both narrators cover the same public cues and duel effects ship with the registered files', () => {
+  const manifest = JSON.parse(readFileSync(new URL('../assets/audio/manifest.json', import.meta.url)));
+  const primary = manifest.tracks.filter(row => row.kind === 'voice');
+  const alternate = manifest.alternateVoices;
+  const ids = Array.from(U.VOICE_CUES, row => row.id).sort();
+  assert.equal(new Set(ids).size, 11);
+  assert.ok(ids.includes('opening') && ids.includes('defend'));
+  const verify = (entry, file) => {
+    assert.equal(entry.file, 'assets/audio/' + file);
+    const data = readFileSync(new URL('../' + entry.file, import.meta.url));
+    assert.equal(data.length, entry.bytes);
+    assert.equal(createHash('sha256').update(data).digest('hex'), entry.sha256);
+  };
+  for (const [rows, prefix] of [[primary, ''], [alternate, 'ethan-']]) {
+    assert.deepEqual(rows.map(row => row.id).sort(), ids);
+    for (const row of rows) verify(row, 'voice/' + prefix + row.id + '.mp3');
+  }
+  for (const id of ['guard', 'strike', 'deal']) {
+    const file = U.SOUND_EFFECTS.find(row => row.id === id)?.file;
+    assert.equal(file, 'sfx/' + id + '-v1.mp3');
+    const entries = manifest.tracks.filter(row => row.kind === 'sfx' && row.id === id);
+    assert.equal(entries.length, 1);
+    verify(entries[0], file);
+  }
+});
+
+test('switching narrator persists independently and previews reuse only the selected voice buffer', async () => {
+  const f = audioFixture();
+  f.audio.configure({ narrator: 'ethan' });
+  await f.audio.previewNarration('opening');
+  assert.equal(f.audio.preferences.narration, 0);
+  assert.equal(f.downloads.some(url => url.includes('/voice/')), false);
+  const restored = new U.GameAudio(f.env);
+  assert.equal(restored.preferences.narrator, 'ethan');
+  restored.dispose();
+  f.audio.configure({ narration: 35 });
+  await f.audio.previewNarration('opening');
+  const ethan = f.audio.narration.buffer;
+  assert.equal(ethan, await f.audio.cache.get('voice/ethan-opening'));
+  f.audio.configure({ narrator: 'sarah' });
+  assert.equal(f.audio.status().activeNarration, 0, 'The previous narrator stops when the voice changes');
+  await f.audio.previewNarration('opening');
+  assert.notEqual(f.audio.narration.buffer, ethan);
+  assert.equal(f.audio.narration.buffer, await f.audio.cache.get('voice/opening'));
+  f.audio.configure({ narrator: 'ethan' });
+  await f.audio.previewNarration('opening');
+  assert.equal(f.audio.narration.buffer, ethan);
+  await f.audio.previewNarration('defend');
+  assert.equal(f.audio.narrationId, 'defend');
+  assert.equal(f.audio.status().activeNarration, 1);
+  assert.equal(f.audio.preferences.narration, 35);
+  assert.deepEqual(f.downloads.filter(url => url.includes('/voice/')), [
+    './assets/audio/voice/ethan-opening.mp3', './assets/audio/voice/opening.mp3', './assets/audio/voice/ethan-defend.mp3',
+  ]);
+  f.audio.dispose();
+});
+
+test('only a live opening hand or local block choice gets prompted, and redraws deal without repeating speech', async () => {
+  const f = audioFixture();
+  let now = 0;
+  f.env.performance = { now: () => now };
+  f.audio.configure({ narrator: 'ethan', narration: 35 });
+  await f.audio.unlock();
+  // Advance prompt and effect batching separately from the cooldown clock.
+  const timers = [];
+  f.env.setTimeout = callback => timers.push(callback);
+  const runTimers = async () => {
+    while (timers.length) {
+      timers.shift()();
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  };
+  const opening = { type: 'mulligan', free: true, mulls: 0 };
+  const ids = () => Array.from(f.audio.history, cue => cue.id);
+  f.audio.prompt(f.game, opening, () => false);
+  f.audio.prompt(f.game, { type: 'blockers', chosenByAttacker: true }, () => true);
+  f.game._simulation = true;
+  f.audio.prompt(f.game, opening, () => true);
+  delete f.game._simulation;
+  await runTimers();
+  assert.deepEqual(ids(), []);
+  f.audio.prompt(f.game, opening, () => true);
+  await runTimers();
+  assert.deepEqual(ids().sort(), ['deal', 'opening']);
+  assert.equal(f.audio.narration.buffer, await f.audio.cache.get('voice/ethan-opening'));
+  f.audio.narration.stop();
+  now = 6000;
+  f.audio.prompt(f.game, { ...opening, free: false }, () => true);
+  await runTimers();
+  assert.deepEqual(ids().slice(2), ['deal']);
+  f.audio.prompt(f.game, { type: 'blockers' }, () => true);
+  await runTimers();
+  assert.deepEqual(ids().slice(3), ['defend']);
+  assert.equal(f.audio.narration.buffer, await f.audio.cache.get('voice/ethan-defend'));
+  f.audio.dispose();
+});
+
+test('blocking and confirmed combat damage have distinct cues without reading card identities', () => {
+  const hidden = { get def() { throw new Error('Hidden card read'); } };
+  const block = blocks => cues({ type: 'combat', kind: 'blockersDeclared', blocks });
+  assert.deepEqual(block([]), []);
+  assert.deepEqual(block(undefined), []);
+  assert.deepEqual(block([{ card: hidden, target: hidden }, { card: hidden, target: hidden }]), ['guard']);
+  const hit = props => cues({ type: 'gameEffect', kind: 'damage', source: hidden,
+    amount: 1, combat: true, combatIndex: 0, ...props });
+  assert.deepEqual(hit({}), ['strike']);
+  assert.deepEqual(hit({ amount: 9, combatIndex: 2 }), ['strike']);
+  assert.deepEqual(hit({ amount: 10 }), ['heavy-impact']);
+  for (const change of [{ amount: 0 }, { kind: 'damagePrevented' }, { combat: false },
+    { combatIndex: undefined }, { combatIndex: null }, { combatIndex: '0' }, { combatIndex: NaN }]) {
+    assert.deepEqual(hit(change), []);
   }
 });
 
@@ -603,7 +721,7 @@ test('paid human and local-AI actions keep routine plays and prevented damage si
     events.length = 0;
     await game.damageAny(card, opponent, 6, { combat: true });
     assert.equal(opponent.life, 34);
-    assert.ok(events.every(event => cues(event).length === 0));
+    assert.deepEqual(events.flatMap(event => cues(event)), ['strike']);
     events.length = 0;
     game.untilEffects.push({ kind: 'preventAllCombat' });
     await game.damageAny(card, opponent, 6, { combat: true });
