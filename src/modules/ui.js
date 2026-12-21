@@ -7743,6 +7743,16 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z };
     }
 
+    // A tapped card's screen rectangle includes the corners of the rotation.
+    // Keep its centre, but size upright artwork from the untransformed box.
+    // offsetWidth/Height are already in layout pixels, even on a zoomed table.
+    fxCardBox(node, rect = this.fxRect(node)) {
+      if (!rect || !node?.offsetWidth || !node.offsetHeight) return rect;
+      const width = node.offsetWidth, height = node.offsetHeight;
+      return {left: rect.left + (rect.width - width) / 2,
+        top: rect.top + (rect.height - height) / 2, width, height};
+    }
+
     fxViewport() {
       const z = this.viewportZoom(this.gameEffectLayer());
       return { width: window.innerWidth / z, height: window.innerHeight / z };
@@ -7799,6 +7809,9 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
             document.querySelector('.ct-commander-dock, .meinfo') : null;
         // A phone's Combat or Stack view hides the zones: a hidden pile has
         // no box and the card would fly to the screen's corner.
+        if (this.fxShown(zone)) return zone;
+      } else if (Number.isInteger(owner?.idx) && ['graveyard', 'exile', 'hand', 'library'].includes(event.toZone)) {
+        const zone = document.querySelector(`#game .opprow[data-player-id="${owner.idx}"] .zonecounter[data-z="${event.toZone}"]`);
         if (this.fxShown(zone)) return zone;
       }
       return this.gameEffectPlayerAnchor(owner) || document.querySelector('#game');
@@ -7862,7 +7875,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const heavy = tier === 'big' || tier === 'huge' || lethal;
       const sourceNode = !calm && this.gameEffectCardArt(this.gameEffectCardAnchor(event.source));
       const sourceRect = this.fxRect(sourceNode);
-      const staged = (heavy || calm) && U.stageDamageImpact?.(this, event, impact,
+      const staged = (heavy || calm || (event.combat && event.targetKind === 'player')) && U.stageDamageImpact?.(this, event, impact,
         { vp, rect, sourceRect, x, y, hitX, hitY, amount, delay, charging, calm, lethal, fan });
       layer.appendChild(impact);
       later(() => impact.remove(), staged || 940);
@@ -7910,12 +7923,13 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         if (event.combat) {
           const ghost = el('div', `gamefx-combatghost step-${event.combatStep || 'normal'}`);
           // The phone's Combat view anchors a whole row; only its art lunges.
-          const art = this.gameEffectCardArt(sourceNode), artRect = this.fxRect(art) || sourceRect;
+          const art = this.gameEffectCardArt(sourceNode), artRect = this.fxCardBox(art) || sourceRect;
+          const travel = Math.min(.2, 52 / Math.max(1, Math.hypot(dx, dy)));
           ghost.appendChild(art.cloneNode(true));
           ghost.style.left = `${artRect.left}px`; ghost.style.top = `${artRect.top}px`;
           ghost.style.width = `${artRect.width}px`; ghost.style.height = `${artRect.height}px`;
-          ghost.style.setProperty('--combat-x', `${dx * .2}px`);
-          ghost.style.setProperty('--combat-y', `${dy * .2}px`);
+          ghost.style.setProperty('--combat-x', `${dx * travel}px`);
+          ghost.style.setProperty('--combat-y', `${dy * travel}px`);
           ghost.style.animationDelay = `${delay}ms`;
           layer.appendChild(ghost);
           later(() => {
@@ -8013,7 +8027,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
 
     showZoneMoveEffect(event) {
       const sourceNode = this.gameEffectCardArt(this.gameEffectCardAnchor(event.card));
-      const sourceRect = this.fxRect(sourceNode);
+      const sourceRect = this.fxCardBox(sourceNode);
       const removal = this.removalOf(event);
       if (!sourceRect) {
         if (!removal) return;

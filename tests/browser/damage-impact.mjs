@@ -60,6 +60,35 @@ async function check(width, height, phone) {
   assert.equal(first.totals, 1);
   assert.equal(first.duplicates, 0);
   await page.waitForSelector('.gamefx-impact', {state: 'detached'});
+  const melee = await page.evaluate(async () => {
+    const target = _game.players[1], sources = _game.creatures(_ui.me);
+    const before = target.life;
+    const anchor = _ui.gameEffectPlayerAnchor(target);
+    const box = anchor.getBoundingClientRect();
+    const life = (anchor.querySelector('.ct-seat-life b') || anchor).getBoundingClientRect();
+    await _game.damageBatch([2, 3, 6].map((n, i) => ({src: sources[i], target, n, opts: {combatIndex: i}})),
+      {combat: true, combatStep: 'first', deferSBA: true});
+    const hit = document.querySelector('.seat-hit');
+    const readout = hit.querySelector('.damage-readout');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const r = readout.getBoundingClientRect();
+    const halo = getComputedStyle(hit, '::after');
+    const zoom = _ui.viewportZoom(document.querySelector('.gamefxlayer'));
+    return {loss: before - target.life, text: readout.querySelector('strong').textContent,
+      label: readout.querySelector('small').textContent,
+      hits: document.querySelectorAll('.gamefx-impact').length,
+      duplicate: !!document.querySelector('.gamefx-combattrail, .gamefx-combatghost, .damage-burst'),
+      clear: r.right <= life.left || r.left >= life.right || r.bottom <= life.top || r.top >= life.bottom,
+      visible: r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight,
+      distance: Math.hypot((parseFloat(hit.style.left) + parseFloat(halo.left)) * zoom - box.left - box.width / 2,
+        (parseFloat(hit.style.top) + parseFloat(halo.top)) * zoom - box.top - box.height / 2)};
+  });
+  assert.equal(melee.loss, 11);
+  assert.equal(melee.text, '−11');
+  assert.equal(melee.label, 'FIRST STRIKE');
+  assert.equal(melee.hits, 1);
+  assert.ok(!melee.duplicate && melee.visible && melee.clear && melee.distance < 2, JSON.stringify(melee));
+  await page.waitForSelector('.gamefx-impact', {state: 'detached'});
   const rush = await page.evaluate(async () => {
     _game.speedFactor = .390625;
     const target = _game.players[1];
@@ -85,6 +114,15 @@ async function check(width, height, phone) {
   assert.equal(rush.canvases, phone ? 2 : 3);
   assert.equal(rush.totals, 10);
   await page.waitForSelector('.gamefx-impact', {state: 'detached'});
+  const rescued = await page.evaluate(async () => {
+    const target = _game.players[1];
+    _ui.showDamageEffect({kind: 'damage', targetKind: 'player', target, amount: 18, combat: true});
+    target.life = 5;
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    return document.querySelector('.seat-hit small').textContent;
+  });
+  assert.equal(rescued, 'COMBAT', 'a life total restored before the frame is not lethal');
+  await page.waitForSelector('.gamefx-impact', {state: 'detached'});
   await page.emulateMedia({reducedMotion: 'reduce'});
   await page.evaluate(() => {
     const event = {kind: 'damage', targetKind: 'player', target: _ui.me, amount: 11};
@@ -98,12 +136,17 @@ async function check(width, height, phone) {
   assert.equal(await page.locator('.gamefx-impact strong').count(), 1);
   assert.equal(await page.locator('.damage-pulse.is-still strong').textContent(), '11');
   assert.equal(await page.locator('.damage-pulse.is-still small').textContent(), 'INFECT');
+  await page.evaluate(() => _ui.showDamageEffect({
+    kind: 'damage', targetKind: 'player', target: _ui.me, amount: 1, combat: true,
+  }));
+  assert.equal(await page.locator('.seat-hit.is-still .damage-readout').evaluate(node => getComputedStyle(node).animationName), 'none');
   await page.close();
   console.log('PASS ' + width + 'px damage, trajectory, finisher, cleanup, burst limits and reduced motion');
 }
 
 try {
   await check(1366, 815, false);
+  await check(1920, 1080, false);
   await check(390, 844, true);
   assert.deepEqual(errors, []);
 } finally {

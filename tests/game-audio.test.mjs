@@ -35,7 +35,7 @@ function audioFixture({ asyncEnded = false } = {}) {
     createGain() { return node(); }
     createDynamicsCompressor() { return { ...node(), ...Object.fromEntries(['threshold','knee','ratio','attack','release'].map(key => [key, param()])) }; }
     createBufferSource() {
-      const source = { ...node(), playbackRate: param(), start() { sources.push(this); }, stop() {
+      const source = { ...node(), playbackRate: param(), start(at, offset) { this.offset = offset; sources.push(this); }, stop() {
         if (asyncEnded) setTimeout(() => this.onended?.(), 0); else this.onended?.();
       } };
       return source;
@@ -178,9 +178,79 @@ test('blocking and confirmed combat damage have distinct cues without reading ca
   assert.deepEqual(hit({ amount: 9, combatIndex: 2 }), ['strike']);
   assert.deepEqual(hit({ amount: 10 }), ['heavy-impact']);
   for (const change of [{ amount: 0 }, { kind: 'damagePrevented' }, { combat: false },
-    { combatIndex: undefined }, { combatIndex: null }, { combatIndex: '0' }, { combatIndex: NaN }]) {
+    { combatIndex: undefined }, { combatIndex: null }, { combatIndex: '0' }, { combatIndex: NaN },
+    { combatIndex: -1 }, { amount: Infinity }]) {
     assert.deepEqual(hit(change), []);
   }
+});
+
+test('attack, guard and hit use one short contact each and keep the effects level', async () => {
+  const f = audioFixture();
+  f.env.performance = { now: () => 0 };
+  f.audio.configure({ effects: 21, music: 0 });
+  await f.audio.unlock();
+  const hit = amount => ({ type: 'gameEffect', kind: 'damage', combat: true, combatIndex: 0, amount });
+  for (const event of [{ type: 'combat', kind: 'attackersDeclared', count: 24 },
+    { type: 'combat', kind: 'blockersDeclared', blocks: Array(24).fill({}) }, hit(1)]) {
+    f.audio.handle(event, f.game);
+    await flush();
+  }
+  assert.deepEqual(f.sources.map(source => source.audioCueId), ['combat', 'guard', 'strike']);
+  assert.ok(f.sources.every(source => source.offset > 0 && source.offset < .1 && source.playbackRate.value > 1));
+  assert.equal(f.audio.effectsBus.gain.value, .21);
+  f.audio.handle(hit(15), f.game);
+  await flush();
+  assert.equal(f.sources.length, 3, 'Different damage tiers share a contact cooldown');
+  f.audio.configure({ muted: true });
+  assert.equal(f.audio.voices.size, 0);
+  f.audio.dispose();
+});
+
+test('a combat batch uses its largest confirmed hit and a deeper accent only after life falls to zero', async () => {
+  const f = audioFixture();
+  let clock = 0;
+  f.env.performance = { now: () => clock };
+  f.audio.configure({ music: 0 });
+  await f.audio.unlock();
+  const strike = (amount, targetPlayer, combatIndex = 0) => f.audio.handle({
+    type: 'gameEffect', kind: 'damage', combat: true, combatIndex, amount,
+    targetKind: targetPlayer ? 'player' : 'permanent', targetPlayer,
+  }, f.game);
+  const protectedPlayer = { life: 4 };
+  strike(7, protectedPlayer);
+  for (let i = 1; i < 30; i++) strike(1, protectedPlayer, i);
+  protectedPlayer.life = 1;
+  await flush();
+  assert.equal(f.sources.length, 1);
+  assert.equal(f.sources[0].audioCueId, 'strike');
+  assert.ok(f.sources[0].playbackRate.value < 1, 'Trailing small hits cannot erase the seven-point impact');
+  clock += 3000;
+  strike(12);
+  await flush();
+  assert.equal(f.sources.at(-1).audioCueId, 'heavy-impact');
+  clock += 3000;
+  const M = loadEngine(), game = new M.Game({ seed: 9031, paced: false });
+  const attacker = game.addPlayer('Attacker', {}, null, false);
+  const target = game.addPlayer('Defender', {}, null, false);
+  const other = game.addPlayer('Other', {}, null, false);
+  target.life = 3;
+  game.turnPlayer = attacker;
+  const hits = [2, 1, 8].map((n, combatIndex) => {
+    const src = new M.CardInst(M.DEFS['Grizzly Bears'], attacker);
+    src.zone = 'battlefield'; game.battlefield.push(src);
+    return { src, n, target: combatIndex === 2 ? other : target, opts: { combatIndex } };
+  });
+  game.recalc();
+  f.audio.attach(game);
+  game.onEvent = event => f.audio.handle(event, game);
+  await game.damageBatch(hits, { combat: true, deferSBA: true });
+  assert.equal(target.life, 0);
+  assert.equal(other.life, 32);
+  await flush();
+  assert.deepEqual(f.sources.map(source => source.audioCueId), ['strike', 'heavy-impact', 'heavy-impact']);
+  assert.ok(f.sources[2].playbackRate.value < f.sources[1].playbackRate.value);
+  assert.equal(f.audio.history.length, 3, 'No separate follow-up sound');
+  f.audio.dispose();
 });
 
 test('voice cues describe only the local seat’s public turn and game result', () => {
@@ -477,6 +547,7 @@ test('simultaneous explosion suppresses the damage/death pile-up and hidden tabs
   const f = audioFixture(); await f.audio.unlock(); await flush();
   for (let n = 0; n < 30; n++) {
     f.audio.handle({ type: 'gameEffect', kind: 'damage', amount: 10, combat: true }, f.game);
+    f.audio.handle({ type: 'gameEffect', kind: 'damage', amount: 1, combat: true, combatIndex: n }, f.game);
     f.audio.handle({ type: 'gameEffect', kind: 'zoneMove', fromZone: 'battlefield', toZone: 'graveyard' }, f.game);
   }
   f.audio.handle({ type: 'gameEffect', kind: 'boardWipe', count: 30 }, f.game); await flush();

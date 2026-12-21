@@ -6,6 +6,7 @@
   if (typeof document === 'undefined' || !U?.UI) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const lastBatchHit = new WeakMap();
+  const seatHits = new WeakMap();
   const tau = 2 * Math.PI;
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const unit = x => clamp(x, 0, 1);
@@ -176,7 +177,128 @@
     requestAnimationFrame(frame);
   }
 
+  // One simultaneous combat step can contain dozens of hits. The engine
+  // emits the final, post-prevention damage for each recipient before the
+  // life changes settle. Never combine across steps, seats or infect.
+  function seatImpact(ui, event, impact, options) {
+    const { vp, rect, x, y, hitX, hitY, calm, delay, fan } = options;
+    const game = ui.game, player = event.targetPlayer || event.target;
+    const batch = game?._damageEventQueue;
+    const type = event.infect ? 'infect' : 'damage';
+    let hits;
+    if (batch && player) {
+      if (!seatHits.has(batch)) seatHits.set(batch, new Map());
+      const players = seatHits.get(batch);
+      hits = players.get(player);
+      if (!hits || hits.step !== event.combatStep) {
+        hits = { step: event.combatStep };
+        players.set(player, hits);
+      }
+    }
+    const previous = hits?.[type];
+    const amount = options.amount + (previous?.amount || 0);
+    const slot = previous?.slot ?? (hits ? Number(!!(hits.damage || hits.infect)) : fan % 2);
+    const wait = previous?.wait ?? delay;
+    previous?.impact.remove();
+    if (hits) hits[type] = { impact, amount, slot, wait };
+
+    const number = impact.querySelector('strong'), caption = impact.querySelector('small');
+    const readout = document.createElement('div');
+    readout.className = 'damage-readout';
+    number.textContent = (event.infect ? '' : '−') + amount;
+    readout.append(number, caption);
+    impact.append(readout);
+    impact.classList.add('damage-pulse', 'seat-hit');
+    impact.classList.toggle('is-still', calm);
+    impact.classList.toggle('heavy-hit', amount >= 5);
+    impact.classList.toggle('critical-hit', amount >= 10);
+    impact.classList.toggle('infect-hit', !!event.infect);
+    impact.classList.toggle('self-hit', !event.infect && player === ui.me);
+    impact.classList.toggle('secondary-hit', slot > 0);
+
+    // The normal and first-strike labels describe damage, not a predicted
+    // elimination. Lifelink and effects that preserve life settle in the
+    // batch, sometimes after an interactive decision.
+    const label = event.infect ? 'INFECT' : event.combatStep === 'first' ? 'FIRST STRIKE' : 'COMBAT';
+    const finish = lethal => {
+      impact.classList.toggle('lethal', lethal);
+      caption.textContent = lethal ? 'LETHAL' : label;
+    };
+    finish(false);
+    if (!event.infect) requestAnimationFrame(() => {
+      if (!impact.isConnected || ui.game !== game || game?._damageEventQueue || ui.pending) return;
+      finish(typeof player?.life === 'number' && player.life <= 0);
+    });
+
+    // fxRect / fxViewport are already in the fixed effect layer's zoomed
+    // coordinate space. Keep the halo on the captured anchor. On a wide
+    // header put the number in the gap before the zone counters; on a
+    // narrow seat move it outside the life total, toward the board.
+    const phone = vp.width <= 900;
+    const size = Math.round((phone ? 22 : 26) * (amount >= 10 ? 1.16 : 1) * Math.min(1, 4 / String(amount).length));
+    let inset = Math.min(vp.width / 2, phone ? 56 : 70);
+    const above = y > vp.height * .55;
+    let px = x, py = y + (above ? -1 : 1) * ((rect?.height || 0) / 2 + 28 + slot * 46);
+    const anchor = ui.gameEffectPlayerAnchor(player);
+    const head = anchor?.closest('.opphead, .ct-player-head, .ct-mobile-combat-head, .ct-seat');
+    // A large hit sends one wave out from the life counter across its seat.
+    // The local edge light can never cover a neighbouring player or the hand.
+    if (head && !calm && !slot && amount >= 5 && !event.infect) {
+      const area = ui.fxRect(head);
+      const wave = document.createElement('div');
+      wave.className = 'seat-wave';
+      Object.assign(wave.style, {left:area.left - hitX + 'px', top:area.top - hitY + 'px',
+        width:area.width+'px', height:area.height+'px'});
+      impact.prepend(wave);
+    }
+    if (head && !phone && !slot) {
+      const zones = ui.fxRect(head.querySelector('.ct-player-zones, .zbtns'));
+      const name = ui.fxRect(head.querySelector('.oppname, .ct-player-name'));
+      if (zones && name && Math.abs(zones.top + zones.height / 2 - y) < 8) {
+        const space = zones.left - name.left;
+        if (space > 2 * inset + 180) {
+          px = zones.left - inset - 6;
+          py = y;
+        } else if (space >= 220 && !event.infect) {
+          impact.classList.add('compact-hit');
+          px = zones.left - 36;
+          py = y;
+        }
+      }
+    } else if (head && phone && !slot && !event.infect) {
+      // In the mobile Combat view the header can hold a hit between its
+      // title and life. On the Mine tab use the seat portrait so that the
+      // card faces and scrolling land controls are still visible.
+      const title = ui.fxRect(head.querySelector('h2'));
+      const portrait = ui.fxRect(head.querySelector('.ct-portrait'));
+      if (title && rect && rect.left - title.left - title.width >= 70) {
+        impact.classList.add('compact-hit');
+        px = rect.left - 35;
+        py = y;
+      } else if (portrait?.width >= 29 && Math.abs(portrait.top + portrait.height / 2 - y) < 8) {
+        impact.classList.add('compact-hit', 'portrait-hit');
+        inset = 22;
+        px = portrait.left + portrait.width / 2;
+        py = y;
+      }
+    }
+    const scale = clamp(Math.sqrt((game?.speedFactor ?? 1) / 1.56), .48, 1.14);
+    const duration = calm ? 720 : Math.max(525, Math.round((amount >= 10 ? 1030 : 880) * scale));
+    const css = impact.style;
+    css.setProperty('--seat-x', x - hitX + 'px');
+    css.setProperty('--seat-y', y - hitY + 'px');
+    css.setProperty('--seat-width', Math.max(30, rect?.width || 0) + 'px');
+    css.setProperty('--seat-height', Math.max(22, rect?.height || 0) + 'px');
+    css.setProperty('--damage-x', clamp(px, inset, vp.width - inset) - hitX + 'px');
+    css.setProperty('--damage-y', clamp(py, 28, vp.height - 28) - hitY + 'px');
+    css.setProperty('--damage-size', size + 'px');
+    css.setProperty('--damage-time', duration + 'ms');
+    css.setProperty('--combat-delay', wait + 'ms');
+    return duration;
+  }
+
   U.stageDamageImpact = (ui, event, impact, options) => {
+    if (event.combat && event.targetKind === 'player') return seatImpact(ui, event, impact, options);
     const { vp, sourceRect, x, y, hitX, hitY, amount, calm, delay, charging, lethal, fan } = options;
     const phone = vp.width <= 700;
     const combat = !!event.combat;

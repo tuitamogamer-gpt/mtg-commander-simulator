@@ -1,5 +1,5 @@
 // Live combat on the table: a real damage step at Normal speed. Each attacker
-// charges its blocker or the defending player and lands as the damage is
+// lunges in its lane and sends a strike to the defender as the damage is
 // dealt; nothing covers or locks the table, and no replay window opens.
 // On a phone the Combat view stands in for the table: hits land on each row's
 // picture, rows keep their place while damage is marked, and a dying blocker
@@ -89,12 +89,14 @@ function fight(page) {
       if (document.querySelector('#game .fx-charging')) marks.faded = t;
       const guardFace = visible(`.ct-mobile-combat-card[data-iid="${guard.iid}"] .ct-mobile-combat-art, .mini[data-iid="${guard.iid}"]`);
       const life = visible('.ct-mobile-combat-life') || visible('.ct-player-head .melife');
-      if (dragonCopy && guardFace) {
-        const d = gap(centre(dragonCopy), centre(guardFace));
+      const dragonTip = document.querySelector(`.duel-bolt[data-iid="${dragon.iid}"]`);
+      const bearsTip = document.querySelector(`.duel-bolt[data-iid="${bears.iid}"]`);
+      if (dragonTip && guardFace) {
+        const d = gap(centre(dragonTip), centre(guardFace));
         if (d < near.dragon) { near.dragon = d; marks.dragonContact = t; }
       }
-      if (bearsCopy && life) {
-        const d = gap(centre(bearsCopy), centre(life));
+      if (bearsTip && life) {
+        const d = gap(centre(bearsTip), centre(life));
         if (d < near.bears) { near.bears = d; marks.bearsContact = t; }
       }
       if (marks.damage == null && human.life < 40) marks.damage = t;
@@ -137,7 +139,7 @@ function fight(page) {
       near: {dragon: round(near.dragon), bears: round(near.bears)}, inert, replay, hit, ghost, rows, seen,
       viewport: {width: innerWidth, height: innerHeight},
       life: human.life, guard: guard.zone, view: ui.mobileView,
-      after: {copies: document.querySelectorAll('.actionfx-charge').length, faded: document.querySelectorAll('#game .fx-charging').length},
+      after: {copies: document.querySelectorAll('.actionfx-charge, .duel-bolt, .duel-sight').length, faded: document.querySelectorAll('#game .fx-charging').length},
       replayAvailable: ui.hasCombatReplay()};
   });
 }
@@ -163,8 +165,8 @@ function sideFight(page) {
     const anchor = () => [...document.querySelectorAll(`.opprow[data-player-id="${other.idx}"] .opplife, .ct-mobile-combat-assignment[data-defender-player="${other.idx}"]`)]
       .find(node => node.getBoundingClientRect().width > 0);
     const tick = () => {
-      const copy = document.querySelector(`.actionfx-charge[data-iid="${bears.iid}"]`), target = anchor();
-      if (copy && target) { const a = centre(copy), b = centre(target); near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y)); }
+      const tip = document.querySelector(`.duel-bolt[data-iid="${bears.iid}"]`), target = anchor();
+      if (tip && target) { const a = centre(tip), b = centre(target); near = Math.min(near, Math.hypot(a.x - b.x, a.y - b.y)); }
       const hit = document.querySelector('.gamefx-impact.player');
       if (hit && !impact && target) { const a = centre(hit), b = centre(target); impact = Math.round(Math.hypot(a.x - b.x, a.y - b.y)); }
       if (running) requestAnimationFrame(tick);
@@ -217,11 +219,9 @@ try {
     const label = `${width}px`;
     assert.ok(marks.charge != null && marks.charge < marks.damage, `${label}: both attackers charge before the damage: ${JSON.stringify(result)}`);
     assert.ok(marks.faded != null, `${label}: the real attackers fade while their copies charge`);
-    // The copy stops when its leading edge meets the blocker (action-effects.js):
-    // their centres are then under half a card apart, whatever size the board
-    // draws its cards at (a desktop board with few cards draws them large).
+    // The energy trail reaches the target. The card stays in its own lane.
     assert.ok(near.dragon < Math.max(70, result.ghost.height * .5), `${label}: Shivan Dragon reaches its blocker: ${JSON.stringify(result)}`);
-    assert.ok(near.bears < 90, `${label}: Grizzly Bears reach the defending player's life total: ${JSON.stringify(result)}`);
+    assert.ok(near.bears < 12, `${label}: Grizzly Bears reach the defending player's life total: ${JSON.stringify(result)}`);
     assert.ok(Math.abs(marks.dragonContact - marks.damage) < 450, `${label}: the hit lands with the damage: ${JSON.stringify(marks)}`);
     assert.ok(marks.chargeEnd != null && marks.chargeEnd <= marks.died, `${label}: the copies are home before the blocker dies: ${JSON.stringify(marks)}`);
     assert.equal(result.life, 38);
@@ -263,7 +263,7 @@ try {
 
     const side = await sideFight(page);
     assert.equal(side.life, 38);
-    assert.ok(side.near < 90, `${label}: an attack on another opponent charges that player: ${JSON.stringify(side)}`);
+    assert.ok(side.near < 12, `${label}: an attack on another opponent charges that player: ${JSON.stringify(side)}`);
     assert.ok(side.impact != null && side.impact < 90, `${label}: the damage number appears at that player: ${JSON.stringify(side)}`);
     console.log(`PASS ${label} an opponent attacked by another opponent is charged and hit where they are shown`);
 

@@ -91,10 +91,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const ordinaryCuesForEvent = (event, game) => {
     if (!event) return [];
     if (event.type === 'combat' && event.kind === 'blockersDeclared' && event.blocks?.length) {
-      return [{ id: 'guard', priority: 2, volume: .8 }];
+      return [{ id: 'guard', priority: 2, volume: .68 }];
     }
     if (event.type === 'combat') return event.kind === 'attackersDeclared' && event.count > 0
-      ? [{ id: 'combat', priority: 2, volume: .7 }] : [];
+      ? [{ id: 'combat', priority: 2, volume: .74 }] : [];
     if (event.type === 'dungeon') return [{ id: 'venture', priority: 3, volume: .8 }];
     if (event.type === 'cardPlayed') {
       if (event.kind !== 'spell' || event.card?.faceDown) return [];
@@ -127,11 +127,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         return [{ id: 'counters', priority: 1, volume: .6 }];
       }
     }
-    if (event.kind === 'damage' && amount >= 10) {
-      return [{ id: event.combat ? 'heavy-impact' : 'explosion', priority: 3 }];
-    }
-    if (event.kind === 'damage' && event.combat && amount > 0 && Number.isInteger(event.combatIndex)) {
-      return [{ id: 'strike', priority: 2, volume: .75 }];
+    if (event.kind === 'damage' && amount > 0 && Number.isFinite(amount)) {
+      if (!event.combat) return amount >= 10 ? [{ id: 'explosion', priority: 3 }] : [];
+      if (amount >= 10) return [{ id: 'heavy-impact', priority: 3, hit: amount, rate: .95, volume: .88 }];
+      if (Number.isInteger(event.combatIndex) && event.combatIndex >= 0) {
+        const weight = amount >= 5 ? { rate: .91, volume: .88 } : amount >= 3 ? { rate: 1, volume: .78 } : { rate: 1.1, volume: .68 };
+        return [{ id: 'strike', priority: 2, hit: amount, ...weight }];
+      }
     }
     // A staged wipe says when its beats fall (engine.js stageBoardWipe): the
     // charge now, the impact with its own event. An unstaged one (an instant
@@ -175,6 +177,26 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // their higher priority when several effects share the same sound batch.
     return keyword ? [{ id: 'keyword-' + keyword, priority: 2.5, volume: .6 }, ...ordinary] : ordinary;
   };
+
+  // The contacts in these recordings peak at 100, 40 and 110 ms. Keep a
+  // little of the swing, fade in at the cut and damp the ring between hits.
+  // The heavy sample already opens on impact. Leave its low tail intact.
+  const contacts = {
+    combat: { offset: .060, rate: 1.1, release: .115 },
+    guard: { offset: .016, rate: 1.05, release: .090 },
+    strike: { offset: .078, rate: 1, release: .115 },
+  };
+  function startEffect(source, cue, at) {
+    const volume = cue.volume ?? 1, gain = source.audioGain.gain;
+    const contact = contacts[cue.id];
+    gain.value = volume;
+    if (cue.rate || contact) source.playbackRate.value = cue.rate ?? contact.rate;
+    if (!contact) return source.start();
+    gain.setValueAtTime(0, at);
+    gain.linearRampToValueAtTime(volume, at + .004);
+    gain.setTargetAtTime(0, at + contact.release, .045);
+    source.start(at, contact.offset);
+  }
 
   class GameAudio {
     constructor(env = globalThis) {
@@ -320,7 +342,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         this.resultAnnounced = true;
         if (this.narrationId && !['victory', 'defeat'].includes(this.narrationId)) this.clearNarration();
       }
-      if (this.canPlay()) for (const cue of U.audioCuesForEvent(event, game)) this.enqueue(cue);
+      if (this.canPlay()) for (const cue of U.audioCuesForEvent(event, game)) {
+        const target = cue.hit && event.targetKind === 'player' && !event.infect && (event.targetPlayer || event.target);
+        this.enqueue(cue, target?.life > 0 ? target : null);
+      }
       const sequence = this.canPlay() && U.audioSequenceForEvent(event, game);
       if (sequence) void this.play(sequence);
       if (this.canPlay('narration')) {
@@ -342,20 +367,33 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         void this.playNarration(deal ? 'opening' : 'defend', { current });
       }, 90);
     }
-    enqueue(cue) {
+    enqueue(cue, hitPlayer = null) {
       if (!EFFECTS.has(cue.id) || !this.canPlay()) return;
       const now = this.env.performance.now();
       // Coalesce counter batches and copies; retain longer gaps for big impacts.
       const gap = EFFECTS.get(cue.id).cooldown;
       if (now - (this.recent.get(cue.id) ?? -Infinity) < gap) return;
-      this.pending.set(cue.id, cue);
+      // A crowd gets one contact, weighted by the strongest actual hit.
+      if (cue.id === 'heavy-impact' && now - (this.recent.get('strike') ?? -Infinity) < EFFECTS.get('strike').cooldown) return;
+      const key = hitPlayer || cue.id;
+      if (cue.hit && this.pending.get(key)?.hit >= cue.hit) return;
+      this.pending.set(key, cue);
       if (this.batchTimer) return;
       this.batchTimer = this.env.setTimeout(() => {
         this.batchTimer = null;
-        const cues = [...this.pending.values()].sort((a, b) => (b.priority || 0) - (a.priority || 0));
+        // Combat reports damage before simultaneous life changes. Accent a
+        // confirmed drop to zero, never a prediction from assigned damage.
+        const cues = Array.from(this.pending, ([key, item]) =>
+          item.hit && Number.isFinite(key.life) && key.life <= 0
+            ? { id: 'heavy-impact', priority: 3.25, volume: .96, rate: .8, hit: item.hit } : item);
+        cues.sort((a, b) => b.priority - a.priority || (b.hit || 0) - (a.hit || 0));
         this.pending.clear();
-        for (const item of cues.slice(0, 1)) {
-          this.recent.set(item.id, this.env.performance.now()); void this.play(item);
+        const [item] = cues;
+        if (item) {
+          const now = this.env.performance.now();
+          this.recent.set(item.id, now);
+          if (item.id === 'heavy-impact') this.recent.set('strike', now);
+          void this.play(item);
         }
       }, 45);
     }
@@ -386,6 +424,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (retired.size) {
             const at = this.context.currentTime;
             for (const source of retired) {
+              source.audioGain.gain.cancelScheduledValues(at);
               source.audioGain.gain.setTargetAtTime(0, at, 0.006);
               try { source.stop(at + 0.025); } catch { /* Already ended. */ }
             }
@@ -402,10 +441,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const source = this.context.createBufferSource(), gain = this.context.createGain();
           source.buffer = buffer;
           source.audioPriority = priority; source.audioGain = gain; source.audioCueId = cue.id;
-          gain.gain.value = cue.volume ?? 1;
           source.connect(gain); gain.connect(this.effectsBus); this.voices.add(source);
           source.onended = () => { this.voices.delete(source); source.disconnect(); gain.disconnect(); };
-          source.start();
+          startEffect(source, cue, this.context.currentTime);
           if (priority >= 3) this.effectFocus = { request: Math.max(request, this.effectFocus?.request || 0), priority, until: this.env.performance.now() + 180 };
           this.history.push({ id: cue.id, at: Math.round(this.env.performance.now()) });
           if (this.history.length > 40) this.history.shift();

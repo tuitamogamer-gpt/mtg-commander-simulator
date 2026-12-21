@@ -9,44 +9,90 @@
   mix-blend-mode:screen;
   animation: duel-film 960ms steps(8,end) both, duel-fade 960ms linear both;
 }
+/* A fixed effects layer is its own blending group. Use each frame's
+   luminance as opacity so the black matte doesn't cover the blocker. */
+@supports (mask-mode:luminance) {
+  .duel-contact .duel-muse {
+    mask-image:url('../assets/menu/spell-clash.webp');
+    mask-mode:luminance; mask-size:800% 800%; mask-repeat:no-repeat;
+  }
+}
 @keyframes duel-film {
-  0%       { background-position:0 0 }
-  12.499%  { background-position:114.285714% 0 }
-  12.5%    { background-position:0 14.285714% }
-  24.999%  { background-position:114.285714% 14.285714% }
-  25%      { background-position:0 28.571428% }
-  37.499%  { background-position:114.285714% 28.571428% }
-  37.5%    { background-position:0 42.857143% }
-  49.999%  { background-position:114.285714% 42.857143% }
-  50%      { background-position:0 57.142857% }
-  62.499%  { background-position:114.285714% 57.142857% }
-  62.5%    { background-position:0 71.428571% }
-  74.999%  { background-position:114.285714% 71.428571% }
-  75%      { background-position:0 85.714286% }
-  87.499%  { background-position:114.285714% 85.714286% }
-  87.5%    { background-position:0 100% }
-  100%     { background-position:114.285714% 100% }
+  0%       { background-position:0 0; mask-position:0 0 }
+  12.499%  { background-position:114.285714% 0; mask-position:114.285714% 0 }
+  12.5%    { background-position:0 14.285714%; mask-position:0 14.285714% }
+  24.999%  { background-position:114.285714% 14.285714%; mask-position:114.285714% 14.285714% }
+  25%      { background-position:0 28.571428%; mask-position:0 28.571428% }
+  37.499%  { background-position:114.285714% 28.571428%; mask-position:114.285714% 28.571428% }
+  37.5%    { background-position:0 42.857143%; mask-position:0 42.857143% }
+  49.999%  { background-position:114.285714% 42.857143%; mask-position:114.285714% 42.857143% }
+  50%      { background-position:0 57.142857%; mask-position:0 57.142857% }
+  62.499%  { background-position:114.285714% 57.142857%; mask-position:114.285714% 57.142857% }
+  62.5%    { background-position:0 71.428571%; mask-position:0 71.428571% }
+  74.999%  { background-position:114.285714% 71.428571%; mask-position:114.285714% 71.428571% }
+  75%      { background-position:0 85.714286%; mask-position:0 85.714286% }
+  87.499%  { background-position:114.285714% 85.714286%; mask-position:114.285714% 85.714286% }
+  87.5%    { background-position:0 100%; mask-position:0 100% }
+  100%     { background-position:114.285714% 100%; mask-position:114.285714% 100% }
 }
 @keyframes duel-fade { 0%,100% { opacity:0 } 19%,54% { opacity:1 } }
-.duel-wake {
-  position:absolute; overflow:visible;
-  color:#ffc374; stroke:currentColor; stroke-width:3; stroke-linecap:round;
-  fill:none;
+/* The narrow score line leaves the replay button exposed on the right. */
+.duel-matchup {
+  --duel-ink:#ffce82; --duel-hue:222,148,63;
+  position:absolute; display:flex; align-items:center; gap:14px; padding-left:14px;
+  background:linear-gradient(96deg,rgba(var(--duel-hue),.25),transparent 55%),var(--ds-table);
+  color:#fff1dc; font:800 13px/1 var(--ds-font-body); white-space:nowrap;
 }
-.duel-wake.is-guard { color:#75e9e6 }
-.duel-wake path:not(.duel-guide) { stroke-dasharray:100 100; filter:drop-shadow(0 0 5px currentColor) }
-.duel-guide { stroke-width:1.5; stroke-dasharray:3 7; opacity:.6 }
+.duel-matchup.incoming { --duel-ink:#ff9d83; --duel-hue:240,82,44 }
+.duel-step {
+  color:var(--duel-ink); font:800 11px/1 var(--ds-font-body); letter-spacing:.12em; text-transform:uppercase;
+  padding-right:15px; border-right:1px solid rgba(var(--duel-hue),.55);
+}
+.duel-direction { display:flex; color:var(--duel-ink) }
+.duel-direction .gameicon { width:15px; height:15px }
+.duel-attacker, .duel-defender { min-width:0; text-overflow:ellipsis; overflow:hidden }
+.duel-defender { color:#b8ecff }
+.duel-count { color:#e4e7ed; font-weight:600; font-size:12px; font-variant-numeric:tabular-nums }
+/* Life totals stay visible in the centre of the targeting brackets. */
+.duel-sight {
+  position:absolute; translate:-50% -50%; border-radius:50%; color:#ffd993;
+  border:2px solid currentColor; filter:drop-shadow(0 0 5px currentColor);
+  clip-path:polygon(0 0,41% 0,41% 23%,59% 23%,59% 0,100% 0,100% 41%,77% 41%,77% 59%,100% 59%,100% 100%,59% 100%,59% 77%,41% 77%,41% 100%,0 100%,0 59%,23% 59%,23% 41%,0 41%);
+}
+.duel-sight.incoming { color:#ff8165 }
+/* Move a single bright tip. Its tapered trail stays short on ultrawide
+   tables and follows the tangent of the attack instead of scaling a card. */
+.duel-bolt {
+  --fire:#ffad4f; --flame:#ff6c1c; --core:#fffae7; --beam:6px;
+  position:absolute; inset:0 auto auto 0; width:0; height:0; z-index:3;
+  pointer-events:none; mix-blend-mode:screen;
+}
+.duel-bolt.is-guard { --fire:#76f6ff; --flame:#289bff }
+.duel-bolt.is-heavy { --beam:9px }
+.duel-bolt::before, .duel-bolt::after {
+  content:""; position:absolute; right:0; top:0; translate:0 -50%; border-radius:50%;
+}
+.duel-bolt::before {
+  width:var(--tail); height:calc(5 * var(--beam));
+  background:
+    radial-gradient(ellipse 16% 48% at 87% 50%,var(--core),var(--fire) 22%, transparent 99%),
+    linear-gradient(90deg,transparent,var(--flame) 46%,var(--fire) 74%,var(--core));
+  clip-path:polygon(0 48%,70% 40%,32% 16%,82% 34%,90% 14%,100% 50%,90% 86%,82% 66%,25% 84%,70% 57%,0 52%);
+}
+.duel-bolt::after {
+  width:calc(var(--beam) * 3); height:var(--beam); background:var(--core);
+  box-shadow:0 0 3px 1px white,0 0 8px 4px var(--fire),-10px 0 21px 9px var(--flame);
+}
 .actionfx-charge { --edge:#ffd691; --shine:#ed92259c }
 .actionfx-charge.is-guard { --edge:#99fff7; --shine:#31c2ca96 }
 .actionfx-layer .actionfx-charge > * {
-  box-shadow:0 15px 23px #0009,0 0 0 2px var(--edge),0 0 22px var(--shine);
+  box-shadow:0 12px 18px #0009,0 0 0 2px var(--edge),0 0 16px var(--shine);
+  opacity:1; animation:none !important; transition:none !important;
+  min-width:0; min-height:0; max-width:none; max-height:none; scale:none; rotate:none; translate:none;
 }
-.actionfx-charge::before {
-  content:""; position:absolute; left:50%; top:50%; width:138%; height:52%;
-  background:linear-gradient(90deg,transparent,var(--shine));
-  transform: translate(-95%,-50%) rotate(var(--flight-angle,0deg));
-  transform-origin:95% 50%; clip-path:polygon(0% 45%,100% 0%,100% 100%);
-  opacity:.58;
+.actionfx-charge .mini > img,
+.gamefx-combatghost .mini > img, .gamefx-cardghost .mini > img {
+  inset:0; width:100%; height:100%; object-fit:contain; object-position:top;
 }
 .duel-contact { position:absolute; z-index:3; mix-blend-mode:screen; color:#ffbc61 }
 .duel-ember {

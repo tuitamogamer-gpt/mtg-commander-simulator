@@ -138,12 +138,8 @@ const label = (effect, point, title, detail, width, height) => {
     {opacity: 1, transform: 'translate(-50%, 0)', offset: .2}, {opacity: 1, offset: .7},
     {opacity: 0, transform: 'translate(-50%, -5px)'}], 760, 80);
 };
-// Live combat on the table: just before a damage step, every attacker charges
-// its blockers or the defending player. The engine waits 700 ms × game speed
-// before it deals the damage (engine2.js combatPace), so the charge lands as
-// the damage is dealt; the numbers, life totals and deaths then follow on the
-// table itself (ui.js showDamageEffect, zone moves). The card that moves is a
-// copy; the real card stays in place, faded, and is never touched.
+// The engine pauses for 700 ms × speed before the damage step. Only the
+// visual layer waits for the strike. No additional game delay or controls.
 const phone = window.matchMedia('(max-width: 900px)');
 const liveCombat = ui => ui.combatAnimationEnabled !== false && Number(ui.game?.speedFactor) > 0;
 const pace = ui => Number(ui.game?.speedFactor) || 1;
@@ -168,59 +164,96 @@ const playerElement = (ui, player) => {
   return null;
 };
 const chargingCards = iid => document.querySelectorAll(`.mini[data-iid="${iid}"], .ct-mobile-combat-card[data-iid="${iid}"] .ct-mobile-combat-art`);
-// Sample one curved flight for both the raised card and its wake. No per-frame
-// layout reads. The leading edge is pinned to the measured contact point.
-function flight(effect, ghost, start, x, y, ux, uy, index, approach, hold, recoil, guard) {
-  const len = Math.hypot(x, y);
-  const side = index % 2 ? -1 : 1;
-  const lift = Math.min(64, len * .16, innerWidth * .055);
-  const stagger = Math.min(approach * .16, index * 38);
-  const prep = Math.min(300, (approach - stagger) * .32);
-  const dash = approach - stagger - prep;
-  const angle = Math.atan2(uy, ux) * 180 / Math.PI;
-  const startX = -ux * Math.min(14, len * .12), startY = -uy * Math.min(14, len * .12);
-  const transform = (dx, dy, tilt, scale) =>
-    `perspective(650px) translate3d(${dx}px,${dy}px,0) rotateX(${uy * tilt}deg) rotateY(${-ux * tilt}deg) rotateZ(${side * tilt * .48}deg) scale(${scale})`;
-  const home = transform(0, 0, 0, 1);
-  const ready = transform(startX, startY, -7, 1.09);
-  const touch = transform(x, y, 0, 1.06);
-  const frames = [{transform: home, offset: 0, easing: 'cubic-bezier(.2,.75,.35,1)'}];
-  const path = [];
-  for (let i = 0; i <= 14; i++) {
-    const t = i / 14, p = t * t * (1.65 - .65 * t);
-    const arc = 4 * p * (1 - p) * side * lift;
-    const dx = startX * (1 - p) + p * x - uy * arc, dy = startY * (1 - p) + p * y + ux * arc;
-    const pose = transform(dx, dy, -7 * (1 - p) + 15 * Math.sin(Math.PI * p), 1.09 + .11 * Math.sin(Math.PI * p) - .03 * p);
-    const offset = (prep + t * dash) / (prep + dash);
-    frames.push({transform: i === 0 ? ready : i === 14 ? touch : pose, offset});
-    path.push([start.x + dx, start.y + dy, p, offset]);
-  }
-  timeline(effect, ghost, frames, prep + dash, stagger, 'linear');
-  const returning = ghost.animate([
-    {transform: touch, offset: 0},
-    {transform: transform(x - ux * 6, y - uy * 6, -3, 1.02), offset: .33 * hold / (hold + recoil)},
-    {transform: touch, offset: hold / (hold + recoil), easing: 'cubic-bezier(.18,.67,.2,1)'},
-    {transform: home, offset: 1},
-  ], {duration: hold + recoil, delay: approach, fill: 'forwards'});
-  effect.animations.push(returning);
-  if (len < 45) return;
-  // Keep the stroke local to the span of the flight, even on a 4K desktop.
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const stroke = document.createElementNS(svg.namespaceURI, 'path');
-  const x0 = Math.min(...path.map(row => row[0])) - 12, y0 = Math.min(...path.map(row => row[1])) - 12;
-  const w = Math.max(...path.map(row => row[0])) - x0 + 12, h = Math.max(...path.map(row => row[1])) - y0 + 12;
-  svg.setAttribute('class', 'duel-wake' + (guard ? ' is-guard' : ''));
-  Object.assign(svg.style, {left: x0+'px', top: y0+'px', width: w+'px', height: h+'px'});
-  stroke.setAttribute('d', path.map(([px,py],i) => (i ? 'L' : 'M') + (px-x0) + ' ' + (py-y0)).join(' '));
-  stroke.setAttribute('pathLength','100');
-  const guide = stroke.cloneNode(); guide.setAttribute('class','duel-guide');
-  svg.append(guide, stroke); effect.element.append(svg);
-  timeline(effect, stroke, path.map(([, , p, offset]) => ({offset, strokeDashoffset: String(100 * (1 - p)), opacity: Math.min(1, 5 * p)})),
-    prep + dash, stagger, 'linear');
-  timeline(effect, svg, [{opacity:0}, {opacity:1, offset:.23}, {opacity:1, offset:approach / (approach + 250)}, {opacity:0}], approach + 250);
-  ghost.style.setProperty('--flight-angle', angle + 'deg');
+// Keep the card rigid. Translation comes first so a long shot can never
+// amplify tilt. Only a light trail crosses the space between the two seats.
+function lunge(effect, ghost, box, direction, reach, rest, release, approach, recoil, delay) {
+  const {x, y} = direction;
+  const home = `rotate(${rest.angle}deg) scale(${rest.scale})`;
+  const pose = (distance, turn, scale) =>
+    `translate3d(${x * distance}px,${y * distance}px,0) rotate(${turn}deg) scale(${scale})`;
+  // At the viewport edge reserve room for the lifted corners before
+  // pulling back. The first creature often stands only 8 px from the edge.
+  const margin = Math.min(box.left, box.top, effect.element.parentNode.clientWidth - box.left - box.width,
+    effect.element.parentNode.clientHeight - box.top - box.height);
+  const back = Math.min(10, reach * .24, box.width * .13, Math.max(0, margin - box.height * .08));
+  const duration = approach + recoil - delay;
+  const at = ms => (ms - delay) / duration;
+  const tilt = x * 3.5;
+  timeline(effect, ghost, [
+    {transform: 'translate3d(0,0,0) ' + home, easing:'cubic-bezier(.18,.72,.22,1)'},
+    {transform:pose(-back, rest.angle - tilt, 1.035), offset:at(delay + (release - delay) * .66),
+      easing:'cubic-bezier(.55,0,.8,.6)'},
+    {transform:pose(reach, tilt, 1.055), offset:at(release), easing:'cubic-bezier(.15,.7,.25,1)'},
+    {transform:pose(reach * .65, tilt * .55, 1.025), offset:at(approach), easing:'cubic-bezier(.2,.8,.25,1)'},
+    {transform:'translate3d(0,0,0) ' + home},
+  ], duration, delay, 'linear');
 }
 
+// The tip follows an arc, with its tail tangent to that arc. Sample the
+// curve once. The browser handles the rest without layout reads per frame.
+function strike(effect, iid, origin, target, guard, index, release, approach, heavy) {
+  const dx = target.x - origin.x, dy = target.y - origin.y;
+  const length = Math.hypot(dx, dy);
+  if (length < 4) return;
+  const bend = Math.min(length * .13, 48) * (index % 2 ? -1 : 1);
+  const bolt = node('duel-bolt' + (guard ? ' is-guard' : '') + (heavy ? ' is-heavy' : ''), effect.element);
+  bolt.dataset.iid = String(iid);
+  bolt.style.setProperty('--tail', Math.min(heavy ? 176 : 134, length * .42) + 'px');
+  const angle = Math.atan2(dy, dx);
+  const frames = [];
+  for (let i = 0; i <= 20; i++) {
+    const t = i / 20, p = .5 * t * (1 + t), arc = 4 * bend * p * (1 - p);
+    const x = origin.x + dx * p - dy * arc / length;
+    const y = origin.y + dy * p + dx * arc / length;
+    const turn = angle + Math.atan2(4 * bend * (1 - 2 * p), length);
+    frames.push({offset:t, opacity:Math.min(t * 8, 1, (1 - t) * 14),
+      transform:`translate3d(${x}px,${y}px,0) rotate(${turn}rad)`});
+  }
+  timeline(effect, bolt, frames, approach - release, release, 'linear');
+}
+
+// Draw a single bracket around a threatened life counter. Multiple attackers
+// may share it, but the number itself should stay legible throughout.
+function markDefender(effect, point, rect, z, approach, incoming) {
+  const sight = node('duel-sight' + (incoming ? ' incoming' : ''), effect.element);
+  const size = Math.min(64, Math.max(34, Math.max(rect.width, rect.height) / z + 7));
+  Object.assign(sight.style, {left:point.x+'px', top:point.y+'px', width:size+'px', height:size+'px'});
+  timeline(effect, sight, [
+    {opacity:0, transform:'scale(1.35) rotate(-22deg)'},
+    {opacity:.9, transform:'scale(1.08) rotate(-9deg)', offset:.32},
+    {opacity:1, transform:'scale(1) rotate(0deg)', offset:.88},
+    {opacity:0, transform:'scale(1.15) rotate(4deg)'},
+  ], approach, 0, 'linear');
+}
+
+// Use the existing ticker's space while the strike is live. These are
+// public block assignments, not a forecast of damage or eliminations.
+function matchup(effect, ui, event, z, duration) {
+  if (phone.matches) return;
+  const bar = rect('#game .ticker');
+  if (!bar || bar.width / z < 640) return;
+  const name = player => player === ui.me ? 'You' : player?.name;
+  const attacker = name(event.pairs[0].card?.ctrl || event.player);
+  const targets = [...new Set(event.pairs.map(pair => pair.target).filter(Boolean))];
+  if (!attacker || !targets.length) return;
+  const defending = targets.length === 1
+    ? targets[0].faceDown ? 'Defender' : name(targets[0])
+    : targets.length + ' defenders';
+  const blocked = event.pairs.filter(pair => pair.targets?.length || pair.card?.wasBlocked).length;
+  const duel = node('duel-matchup', effect.element);
+  Object.assign(duel.style, {left:bar.left/z+'px', top:bar.top/z+'px',
+    width:bar.width/z-150+'px', height:bar.height/z+'px'});
+  duel.classList.toggle('incoming', targets.includes(ui.me));
+  node('duel-step', duel).textContent = event.combatStep === 'first' ? 'First strike' : 'Combat';
+  node('duel-attacker', duel).textContent = attacker;
+  node('duel-direction', duel).innerHTML = U.icon('attack');
+  node('duel-defender', duel).textContent = defending || 'Defender';
+  node('duel-count', duel).textContent = blocked + ' blocked  ·  ' + (event.pairs.length - blocked) + ' unblocked';
+  timeline(effect, duel, [
+    {opacity:0, transform:'translateX(-10px)'}, {opacity:1, transform:'none', offset:.09},
+    {opacity:1, offset:.85}, {opacity:0},
+  ], duration, 0, 'linear');
+}
 function impact(effect, point, approach, guard, index, angle, size) {
   const burst = node('duel-contact' + (guard ? ' is-guard' : ''), effect.element);
   Object.assign(burst.style, {left:point.x+'px', top:point.y+'px', transform:`rotate(${angle}rad)`});
@@ -250,6 +283,7 @@ function charge(effect, ui, pairs, z, late = 0) {
   const speed = pace(ui), approach = Math.round(Math.min(3000, Math.max(220, 700 * speed - late - 60)));
   const hold = Math.round(150 * speed), recoil = Math.round(Math.min(900, Math.max(200, 260 * speed)));
   let charged = 0;
+  const marked = new Set();
   // Which attackers charged and why others did not (inspectable in tests).
   const record = U.lastCombatCharge = {charged: [], skipped: []};
   for (const {card, targets = [], target, guard} of pairs.slice(0, 10)) {
@@ -272,23 +306,49 @@ function charge(effect, ui, pairs, z, late = 0) {
     const distance = Math.hypot(dx, dy);
     if (distance < 8) { record.skipped.push({iid: card.iid, reason: 'already at its target'}); continue; }
     record.charged.push(card.iid);
-    // Stop at contact: the copy's leading edge meets the target, not its centre.
-    const reach = Math.max(0, distance - Math.min(60, Math.min(from.height, to.height) / z * .42));
-    const ux = dx / distance, uy = dy / distance, x = ux * reach, y = uy * reach;
+    const origin = center(from, z), aim = center(to, z);
+    const ux = dx / distance, uy = dy / distance;
+    const box = ui.fxCardBox(source, {left:from.x/z, top:from.y/z, width:from.width/z, height:from.height/z});
+    const transform = getComputedStyle(source).transform;
+    const matrix = new DOMMatrixReadOnly(transform === 'none' ? undefined : transform);
+    const rest = {angle: Math.atan2(matrix.b, matrix.a) * 180 / Math.PI,
+      scale: Math.min(1.08, Math.max(.9, Math.hypot(matrix.a, matrix.b)))};
+    // The blade leaves from the leading half of the card. Do not cross
+    // nearby targets or sweep through other lanes on a wide table.
+    const reach = Math.min(58, box.width * .46, distance * .22);
+    const launch = Math.min(distance * .45, reach + box.width * .28);
+    const tip = {x:origin.x + ux * launch, y:origin.y + uy * launch};
+    const blocked = blockers.length > 0;
+    const playerHit = !targets.length && target?.iid == null;
+    const inset = playerHit ? 0 : Math.min(distance * .25, Math.min(to.width, to.height) / z * .3);
+    const contact = {x:aim.x - ux * inset, y:aim.y - uy * inset};
+    const delay = Math.min(approach * .17, charged * 38);
+    const release = approach * .55 + delay * .5;
     const ghost = node('actionfx-charge', effect.element);
     ghost.dataset.iid = String(card.iid);
-    Object.assign(ghost.style, {left: `${from.x / z}px`, top: `${from.y / z}px`, width: `${from.width / z}px`, height: `${from.height / z}px`});
+    Object.assign(ghost.style, {left:box.left+'px', top:box.top+'px', width:box.width+'px', height:box.height+'px'});
     // A picture of the card, not a second control: no ids, focus or buttons.
     const copy = source.cloneNode(true);
     for (const el of [copy, ...copy.querySelectorAll('[id], [tabindex], [role]')]) { el.removeAttribute('id'); el.removeAttribute('tabindex'); el.removeAttribute('role'); }
     copy.querySelectorAll('button, a[href], input, select, textarea').forEach(el => el.replaceWith(...el.childNodes));
+    // Never inherit a source hover, tap or entrance animation on the copy.
+    copy.removeAttribute('data-iid');
+    for (const image of copy.querySelectorAll('img')) image.loading = 'eager';
     ghost.append(copy);
     source.classList.add('fx-charging');
     effect.charging.push(card.iid);
     if (guard) ghost.classList.add('is-guard');
-    flight(effect, ghost, center(from, z), x, y, ux, uy, charged, approach, hold, recoil, guard);
-    const contact = {x: (from.x + from.width / 2) / z + x, y: (from.y + from.height / 2) / z + y};
-    impact(effect, contact, approach, blockers.length > 0, charged++, Math.atan2(dy, dx), from.width / z);
+    lunge(effect, ghost, box, {x:ux, y:uy}, reach, rest, release, approach, recoil, delay);
+    strike(effect, card.iid, tip, contact, guard, charged, release, approach, card.power >= 5);
+    if (playerHit && !marked.has(destination)) {
+      markDefender(effect, aim, to, z, approach, target === ui.me);
+    }
+    // One spark burst per destination keeps swarm hits readable.
+    if (!marked.has(destination)) {
+      impact(effect, contact, approach, blocked, charged, Math.atan2(dy, dx), box.width);
+      marked.add(destination);
+    }
+    charged++;
     if (blockers.length) {
       clash(effect, contact, approach - 40);
       for (const blocker of blockers.slice(0, 3)) {
@@ -299,9 +359,9 @@ function charge(effect, ui, pairs, z, late = 0) {
         timeline(effect, brace, [{opacity: 0, transform: 'translate(0, 0)'}, {opacity: 1, transform: `translate(${bx}px, ${by}px)`, offset: .5},
           {opacity: 0, transform: 'translate(0, 0)'}], approach * .7 + hold, approach * .45);
       }
-    } else ring(effect, contact, 'meet', approach - 60);
+    } else if (!playerHit) ring(effect, contact, 'meet', approach - 60);
   }
-  return charged ? approach + Math.max(700, hold + recoil + 80) : 0;
+  return charged ? approach + Math.max(700, recoil + 80) : 0;
 }
 // A phone shows a combat in its Combat view. The view opens for the charge
 // (openPhoneCombat) and for a combat decision (battlefield-combat.js, through
@@ -443,6 +503,7 @@ function paint(state, event, kind, shownAt = performance.now()) {
     if (!live) banner(effect, {x: width / 2, y: height * .45}, event.combatStep === 'first' ? 'first-strike' : 'attack', step, detail);
     const length = live ? charge(effect, ui, combatFlights(event), z, performance.now() - shownAt) : 0;
     if (length) {
+      matchup(effect, ui, event, z, length);
       effect.timer = setTimeout(() => effect.remove(), Math.max(1180, length));
       closePhoneCombat(ui, length + 900);
       return;
