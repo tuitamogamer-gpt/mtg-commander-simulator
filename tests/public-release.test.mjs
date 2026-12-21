@@ -32,7 +32,7 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
   assert.doesNotMatch(index, /id="desktop-only"/);
   assert.match(index, /type="module" src="\.\/src\/public-entry\.js"/);
   assert.doesNotMatch(index, /type="module" src="\.\/src\/(?:app|data)\.js"/);
-  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/eclipse\.webp" type="image\/webp" fetchpriority="high"/);
+  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/dragonfall\.webp" type="image\/webp" fetchpriority="high"/);
   assert.match(main, /function renderMainMenu\(\)/);
   assert.match(main, /renderMainMenu\(\);[\s\S]*const smoke = initialParams/);
   assert.match(main, /data-menu-action="solo"/);
@@ -153,7 +153,7 @@ test('cold and warm landing menus share public sections and the same accessibili
   assert.match(landing, /addEventListener\('scroll', refresh, \{ passive: true \}\)/);
   assert.match(landing, /class="mainmenu-livecheck"[^>]*role="status" aria-live="polite"/);
   for (const source of [index, main]) {
-    assert.match(source, /Your deck\.<br><em>Your legend\.<\/em>/);
+    assert.match(source, /Commander<br><em>Simulator<\/em>/);
     assert.match(source, /class="mainmenu-trust"/);
     assert.match(source, /data-menu-action="solo"/);
     assert.match(source, /data-menu-action="live"/);
@@ -163,7 +163,7 @@ test('cold and warm landing menus share public sections and the same accessibili
 test('share previews and the official fan-project notice are present', () => {
   assert.match(index, /name="description"/);
   assert.match(index, /property="og:title"/);
-  assert.match(index, /property="og:image" content="https:\/\/www\.mtgpod\.xyz\/assets\/menu\/eclipse\.webp"/);
+  assert.match(index, /property="og:image" content="https:\/\/www\.mtgpod\.xyz\/assets\/menu\/dragonfall\.webp"/);
   assert.match(index, /name="twitter:card" content="summary_large_image"/);
   assert.match(landing, /unofficial Fan Content permitted under the/);
   assert.match(landing, /company\.wizards\.com\/en\/legal\/fancontentpolicy/);

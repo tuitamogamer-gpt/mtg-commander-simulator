@@ -51,9 +51,20 @@ async function run(label, viewport) {
   await page.goto(base);
   await page.locator('[data-menu-action="solo"]').first().click();
   await page.locator('.deckentry .deckcard').first().waitFor({timeout: 120000});
+  if (label === 'desktop') {
+    const blue = page.locator('.deckmanafilters [data-mana="U"]');
+    await blue.click();
+    assert.equal(await blue.getAttribute('aria-pressed'), 'true');
+    const colors = await page.locator('.deckentry:visible').evaluateAll(items => items.map(node => node.dataset.colors));
+    assert.ok(colors.length && colors.every(value => value.includes('U')));
+    await blue.click();
+    assert.equal(await page.locator('[data-filter="color"]').inputValue(), 'all');
+    assert.equal(await blue.getAttribute('aria-pressed'), 'false');
+    check('Desktop mana filters narrow the full catalog and toggle off');
+  }
   await page.locator('#deck-search').fill('Quick Draw');
-  await page.locator('.deckentry:visible .deckcard').click();
-  await page.locator('.deckspotlightcontinue').click();
+  await page.locator('.deckentry:visible .deckchoose').click();
+  assert.equal(await page.locator('.deckspotlight').count(), 0);
   await page.locator('.podconfiguration').waitFor();
   assert.equal(await page.locator('.botconfig').count(), 3);
   assert.equal(await page.locator('.podtableoptions .difficultyrow').isVisible(), true);
@@ -97,6 +108,18 @@ async function run(label, viewport) {
   assert.equal(await page.locator('[data-difficulty="hard"]').getAttribute('aria-pressed'), 'true');
   await page.locator('[data-ai-count="3"]').click();
   await page.getByRole('combobox', {name: 'AI Raven deck', exact: true}).selectOption('Doom Prevails');
+  await page.locator('[data-ai-count="2"]').click();
+  const wolfDeal = page.locator('.botconfig').nth(1).locator('.botdeal');
+  const wolfDeck = page.getByRole('combobox', {name: 'AI Wolf deck', exact: true});
+  const used = new Set(['Quick Draw', 'Elven Council', 'Doom Prevails']);
+  for (let i = 0; i < 2; i++) {
+    await wolfDeal.click();
+    const name = await wolfDeck.inputValue();
+    assert.ok(name && !used.has(name), `Unexpected AI deck ${name}`);
+    used.add(name);
+    await page.waitForFunction(() => document.activeElement?.classList.contains('botdeal'));
+  }
+  check(`${label}: dealing and redealing keep other seats and never duplicate an assigned deck`);
   await page.locator('[data-ai-count="1"]').click();
   await page.locator('[data-ai-count="3"]').click();
   assert.equal(await page.getByRole('combobox', {name: 'AI Raven deck', exact: true}).inputValue(), 'Doom Prevails');

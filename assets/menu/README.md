@@ -1,5 +1,15 @@
 # Landing imagery
 
+The menu offers three original backgrounds. Dragonfall (ImageGen) and the
+arcane duelist (OpenArt, Nano Banana 3) are WebP illustrations. The
+observatory is a five-second silent H.264 clip (Higgsfield, Muse Video 2.0)
+with a WebP still. Reduced motion and data saver use the still. The video
+plays once when selected or while the table is loading. The first-turn
+walkthrough also seeks through the same video as you scroll. Its 24 fps
+encode has a keyframe at least every ten frames for short reverse seeks.
+The menu remembers the scene in this browser. These illustrations appear
+outside the cards.
+
 The game also uses three original VFX sequences generated with Muse Video
 2.0 on Higgsfield. Each was recorded at 720 × 720 over black and encoded
 as an eight-column WebP frame sheet. The animation clock in
@@ -19,7 +29,7 @@ The existing `invisible-woman.webp`, `galadriel-elven-queen.webp`, and
 `zimone-infinite-analyst.webp` are the original Scryfall card images. Their image
 files are unchanged by the Command Table redesign.
 
-On 2026-12-20 we captured three unedited Chromium screenshots of the same
+On 2026-12-21 we captured three unedited Chromium screenshots of the same
 turn using a board fixture adapted from `tests/browser/command-table.mjs`.
 The Quick Draw player has seven cards in hand in the first main phase of
 turn eight, facing Temur Roar, Squirreled Away and Blood Rites. The table
@@ -44,5 +54,5 @@ and quiet for typography. No text, logos, cards, characters, faces, dragons,
 weapons, UI, screens, circles, portals, or fake screenshots. Background only.
 
 The collection uses existing local Scryfall art crops for Galadriel, Elven-Queen;
-Prosper, Tome-Bound; and Abaddon the Despoiler. Selecting one opens its built-in
+Prosper, Tome-Bound, Atarka, World Render and Abaddon the Despoiler. Selecting one opens its built-in
 deck in Solo setup and preserves that choice through first-game onboarding.

@@ -114,7 +114,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       button.onclick = () => openDeck(name);
       shelf.appendChild(button);
     }
-    page.querySelector('.mainmenu-hero')?.after(shelf);
+    page.querySelector('.lobby-intro, .mainmenu-hero')?.after(shelf);
   };
   const podKey = () => `mtgSavedPods:${globalThis.MTGAccount?.user?.id || 'guest'}`;
   U.savedPods = () => {

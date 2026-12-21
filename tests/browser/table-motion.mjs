@@ -70,6 +70,7 @@ const change = (page, action, argument) => page.evaluate(async ({source, argumen
       // A flying copy is a picture: no card identity, focus stop or control.
       plain: !layer.querySelector('[data-iid], [data-stack-iid], [data-cname], [id], [tabindex], [role], button, a[href], input, select'),
       flights: layer.querySelectorAll('.motion-flight').length,
+      landings: layer.querySelectorAll('.motion-touchdown').length,
       numbers: [...layer.querySelectorAll('.motion-number')].map(node => node.textContent),
       plates: layer.querySelectorAll('.motion-plate').length,
       veils: layer.querySelectorAll('.motion-veil').length,
@@ -123,6 +124,7 @@ try {
     assert.deepEqual({hidden: report.layer.hidden, clickThrough: report.layer.clickThrough, plain: report.layer.plain, flights: report.layer.flights},
       {hidden: true, clickThrough: true, plain: true, flights: 1}, JSON.stringify(report.layer));
     assert.equal(report.layer.text, report.result, 'the copy shows the card it copies and nothing else');
+    assert.equal(report.layer.landings, 1, 'one edge accent follows the card onto the battlefield');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(`.mini[data-iid="${__land}"]`)).opacity), '0',
       'the real card waits for the copy to land');
     await settle(page);
@@ -170,6 +172,20 @@ try {
     await page.mouse.move(1, 1);
     await settle(page);
     check('1440px a redrawn card under the pointer is not treated as moved');
+
+    const newlyPlayable = await page.evaluate(() => {
+      const ui = _ui, q = ui.pending.q;
+      q.casts = _game.castableList(ui.me);
+      ui.render();
+      const active = () => [...document.querySelectorAll('.hand .hcard.castable')].filter(card =>
+        card.getAnimations().some(animation => animation.effect.getKeyframes().some(frame => frame.boxShadow)));
+      const marked = active();
+      ui.render();
+      return {count: marked.length, same: active().every(card => marked.includes(card))};
+    });
+    assert.ok(newlyPlayable.count > 0 && newlyPlayable.same, JSON.stringify(newlyPlayable));
+    await settle(page);
+    check('1440px newly available hand cards are highlighted without changing their slots');
 
     // A permanent that leaves play is carried by the engine's own effect: no second copy.
     report = await change(page, async () => { await _game.move(_game.creatures(_ui.me)[1], 'graveyard'); });

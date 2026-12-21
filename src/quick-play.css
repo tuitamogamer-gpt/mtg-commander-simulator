@@ -58,3 +58,241 @@ body.game-active #game.command-table .hand > .hcard:has(> .quick-land-actions):f
     }
   }
 }
+
+/* Keep the next phase as the only primary action. Available plays is a
+   secondary control that also fits beside it on the smallest phone. */
+#game.command-table .ct-decision-rail .promptbar .plays-prompt {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  min-width: 0;
+}
+#game .plays-hint { min-width: 0; }
+#game .plays-open, #game .plays-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid #4e938f;
+  background: #163b40;
+  color: #c5fff4;
+  border-radius: var(--ds-r-sm);
+  font: 750 13px/1.35 var(--ds-font-body);
+  cursor: pointer;
+  transition: background var(--ds-t-fast), border-color var(--ds-t-fast);
+}
+#game .plays-open {
+  flex: none;
+  min-height: 38px;
+  padding: 5px 11px;
+  margin-left: auto;
+}
+#game .plays-open .gameicon { width: 17px; height: 17px; }
+#game .plays-open kbd {
+  color: #a6ebdf;
+  font: 600 11px/1 var(--ds-font-mono);
+  border: 1px solid #74bfb680;
+  border-radius: 4px;
+  padding: 3px 5px;
+}
+#game :is(.plays-open, .plays-action):not(:disabled):hover {
+  border-color: #89e3d4;
+  background: #215558;
+}
+#game .plays-action:disabled { cursor: default; opacity: .6; }
+#game .plays-overlay {
+  display: grid;
+  place-items: center;
+  padding: max(12px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+    max(12px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+#game .quickmenu.plays-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 100%);
+  min-width: 0;
+  max-height: min(740px, calc(100 * var(--dvhu) - 36px - env(safe-area-inset-top) - env(safe-area-inset-bottom)));
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-line);
+  border-radius: var(--ds-r-lg);
+  background: var(--ds-dialog);
+  box-shadow: var(--ds-shadow-dialog);
+  color: var(--ds-text);
+  text-align: left;
+}
+#game .plays-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 19px 20px 0;
+}
+#game .plays-head span, #game .plays-group {
+  color: var(--ds-accent-bright);
+  font: 750 11px/1.3 var(--ds-font-body);
+  text-transform: uppercase;
+  letter-spacing: .13em;
+}
+#game .plays-head h2 { font: 700 28px/1.15 var(--ds-font-display); margin: 3px 0 0; }
+#game .plays-note {
+  margin: 6px 0 0;
+  padding: 0 20px 15px;
+  border-bottom: 1px solid var(--ds-line);
+  color: var(--ds-copy);
+  font: 500 13px/1.45 var(--ds-font-body);
+}
+#game .plays-list {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 20px 12px;
+}
+#game .plays-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 18px 0 4px;
+}
+#game .plays-group span {
+  color: var(--ds-copy);
+  letter-spacing: 0;
+  font: 600 12px/1.4 var(--ds-font-mono);
+}
+#game .plays-group::after {
+  content: "";
+  height: 1px;
+  flex: 1;
+  background: var(--ds-line);
+}
+#game .plays-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(50%);
+  align-items: center;
+  gap: 12px;
+  padding-block: 6px;
+  overflow-wrap: anywhere;
+}
+#game .plays-row + .plays-row { border-top: 1px solid var(--ds-line-soft); }
+#game .plays-inspect {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 40px auto;
+  gap: 12px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--ds-text);
+  cursor: pointer;
+  border-radius: 5px;
+}
+#game .plays-inspect:hover { color: var(--ds-accent-bright); background: var(--ds-panel-raised); }
+#game .plays-inspect b { display: block; font: 650 16px/1.25 var(--ds-font-display); }
+#game .plays-inspect small { display: block; color: var(--ds-muted); font: 600 12px/1.5 var(--ds-font-body); }
+#game .plays-inspect :is(img, .tokenface) { width: 40px; height: 56px; object-fit: cover; border-radius: 3px; }
+#game .plays-action {
+  display: block;
+  min-width: 104px;
+  min-height: 44px;
+  padding: 8px 12px;
+  text-wrap: pretty;
+}
+#game :is(.plays-inspect, .plays-action, .plays-open):focus-visible {
+  outline: 2px solid var(--ds-focus);
+  outline-offset: 2px;
+}
+/* The prompt and Proceed stay on one line. Full ability text and extra
+   zone actions have their own row instead of squeezing the prompt to zero. */
+@media (min-width: 901px) {
+  body.game-active #game.command-table:not(.ct-expanded-decision) .ct-decision-rail
+    .promptbar:has(> .plays-prompt):has(> :is(.priorityabilities,.offzone,.faceupactions,.abilitybtn)) {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr) max-content;
+    row-gap: 6px;
+  }
+  #game.command-table:not(.ct-expanded-decision) .promptbar:has(.plays-prompt) > .btnrow:last-child {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  #game.command-table:not(.ct-expanded-decision) .promptbar:has(.plays-prompt) > :is(.priorityabilities,.offzone,.faceupactions,.abilitybtn) {
+    grid-column: 1 / -1;
+    margin-top: 0;
+    min-width: 0;
+  }
+  #game.command-table.ct-expanded-decision .promptbar > .plays-priority {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  #game.command-table.ct-expanded-decision .plays-open { margin: 0 0 8px; }
+}
+#game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar:has(.plays-prompt) > :is(.priorityabilities,.offzone,.faceupactions) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+}
+#game.command-table:not(.ct-expanded-decision) .promptbar:has(.plays-prompt) > :is(.priorityabilities,.offzone,.faceupactions) > .pbtn {
+  flex: 0 0 auto;
+  max-width: min(460px, 90%);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 900px) {
+  #game .plays-open kbd, #game .plays-main .plays-hint { display: none; }
+  #game .plays-open { min-height: 44px; margin-left: 0; }
+  #game .plays-open:focus-visible { outline-offset: -3px; }
+  body.game-active #game.command-table .ct-decision-rail .promptbar:has(> .plays-priority) {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    max-height: 144px;
+  }
+  #game.command-table .ct-decision-rail .promptbar:has(.plays-priority) > :is(.waitownership, .plays-prompt, .btnrow) {
+    flex: none;
+    margin: 0;
+  }
+  #game.command-table .promptbar:has(.plays-priority) > .btnrow:last-child {
+    order: -1;
+    flex-wrap: nowrap;
+  }
+  #game.command-table .promptbar:has(.plays-priority) > .btnrow:last-child > .pbtn {
+    min-width: 0;
+    padding: 5px 8px;
+    line-height: 1.25;
+  }
+  #game.command-table .promptbar:has(.plays-priority) > .plays-prompt { order: -2; justify-content: space-between; }
+  #game.command-table .promptbar:has(.plays-priority) > .waitownership,
+  #game.command-table.ct-phone .ct-decision-rail .promptbar.ct-one-action:has(.plays-main) > .waitownership {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  #game.command-table.ct-phone .ct-decision-rail .promptbar.ct-one-action > .plays-main {
+    grid-row: 1 / -1;
+    align-self: center;
+    overflow: visible;
+  }
+  #game.command-table.ct-phone .promptbar.ct-one-action .plays-open {
+    width: min(100%, 188px);
+    min-height: 46px;
+    font-size: 14px;
+  }
+  #game .plays-head { padding: 14px 12px 0; }
+  #game .plays-note { padding: 0 12px 12px; }
+  #game .plays-list { padding: 0 12px 10px; }
+  #game .plays-row { gap: 8px; }
+  #game .plays-inspect { grid-template-columns: 34px auto; gap: 7px; }
+  #game .plays-inspect :is(img, .tokenface) { width: 34px; height: 48px; }
+  #game .plays-inspect b { font-size: 14px; }
+  #game .plays-action { min-width: 76px; padding: 6px 9px; }
+}
+@media (max-width: 900px) and (min-height: 721px) {
+  #game.command-table.ct-phone .ct-decision-rail:not(.has-review):has(.plays-priority) { max-height: 192px; }
+  body.game-active #game.command-table.ct-phone .ct-decision-rail .promptbar:has(> .plays-priority) { max-height: 172px; }
+}
+@media (max-height: 420px) {
+  #game .plays-note, #game .plays-head span { display: none; }
+  #game .plays-head { padding-block: 5px; }
+  #game .plays-head h2 { font-size: 21px; }
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#07090c">
+<meta name="theme-color" content="#080c16">
 <meta name="color-scheme" content="dark">
 <meta name="description" content="Play four-player Commander in your browser with 180 tested decks, visible priority and stack decisions, local AI opponents, and private Live rooms.">
 <meta name="robots" content="index,follow">
@@ -13,17 +13,17 @@
 <meta property="og:title" content="MTG Pod | Play Commander online">
 <meta property="og:description" content="Choose a tested deck and play Commander with local AI or in a private room for up to four human players.">
 <meta property="og:url" content="https://www.mtgpod.xyz/">
-<meta property="og:image" content="https://www.mtgpod.xyz/assets/menu/eclipse.webp">
-<meta property="og:image:width" content="3061">
-<meta property="og:image:height" content="1312">
-<meta property="og:image:alt" content="A commander casting a spell under a golden eclipse">
+<meta property="og:image" content="https://www.mtgpod.xyz/assets/menu/dragonfall.webp">
+<meta property="og:image:width" content="2043">
+<meta property="og:image:height" content="770">
+<meta property="og:image:alt" content="A wizard faces a dragon above a mountain citadel">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="MTG Pod | Play Commander online">
 <meta name="twitter:description" content="Commander with tested decks, local AI, visible rules decisions, and private 2–4 player Live rooms.">
-<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/menu/eclipse.webp">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/menu/dragonfall.webp">
 <title>MTG Pod | Play Commander online</title>
 <link rel="icon" href="./assets/menu/pod-mark.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="./assets/menu/eclipse.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" href="./assets/menu/dragonfall.webp" type="image/webp" fetchpriority="high">
 <link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-normal.woff2">
 <link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-italic.woff2">
 <link rel="stylesheet" href="./src/public-menu.css">
@@ -95,23 +95,26 @@
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
         <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
-        <a href="?practice=combat" data-combat-lab>Combat Lab</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
+        <a href="#the-table" data-spy="#the-table">Table preview</a>
       </nav>
       <div class="mainmenu-navtools">
         <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import" aria-label="My Library"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
+      <div class="lobby-scene" aria-hidden="true"><img src="./assets/menu/dragonfall.webp" alt="" fetchpriority="high"></div>
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker">Commander Simulator</span>
-        <h1 id="mainmenu-title">Your deck.<br><em>Your legend.</em></h1>
-        <p>Play Commander with friends or face up to three AI opponents. Choose from <span data-catalog-decks>180</span> decks or bring your own.</p>
+        <span class="mainmenu-kicker" aria-hidden="true">
+          <img src="./assets/mana/W.svg" alt=""><img src="./assets/mana/U.svg" alt=""><img src="./assets/mana/B.svg" alt=""><img src="./assets/mana/R.svg" alt=""><img src="./assets/mana/G.svg" alt="">
+        </span>
+        <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
+        <p>Play with friends or face up to three AI opponents. Pick from <span data-catalog-decks>180</span> decks or bring your own.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
-          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
+          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
-        <div class="mainmenu-trust"><span>Free to play</span><span>No account required</span></div>
+        <div class="mainmenu-trust"><span>No account required</span></div>
       </div>
     </section>
   </main>

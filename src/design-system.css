@@ -2,29 +2,27 @@
 
 @layer commander.tokens {
   :root {
-    /* Eclipse (2026-12-20 refresh). One cool blue-black material,
-       one warm brass accent, mist text. Every stylesheet reads these tokens;
-       no colour is hard-coded elsewhere. */
-    --ds-table: #080e12;
-    --ds-panel: #0e191e;
-    --ds-panel-raised: #19282f;
-    --ds-dialog: #121e25;
-    --ds-table-rgb: 8, 14, 18;
-    --ds-panel-rgb: 14, 25, 30;
-    --ds-panel-raised-rgb: 25, 40, 47;
-    --ds-line: #374452;
-    --ds-line-soft: #25303b;
+    /* Night sky, champagne gold and mist. Shared by the lobby and the table. */
+    --ds-table: #080c16;
+    --ds-panel: #101828;
+    --ds-panel-raised: #1b2840;
+    --ds-dialog: #131d31;
+    --ds-table-rgb: 8, 12, 22;
+    --ds-panel-rgb: 16, 24, 40;
+    --ds-panel-raised-rgb: 27, 40, 64;
+    --ds-line: #394861;
+    --ds-line-soft: #253048;
     --ds-text: #f3f1ec;
-    --ds-copy: #cbd2d9;
-    --ds-muted: #a1adba;
-    --ds-accent: #e9b368;
-    --ds-accent-bright: #ffd494;
+    --ds-copy: #d1d9e8;
+    --ds-muted: #aebbd1;
+    --ds-accent: #e9ba78;
+    --ds-accent-bright: #ffda98;
     --ds-accent-soft: #c8ac87;
     --ds-accent-ink: #1c0c05;
     --ds-accent-ink-rgb: 28, 12, 5;
     --ds-accent-glow: #ffebc4;
-    --ds-accent-rgb: 233, 179, 104;
-    --ds-accent-bright-rgb: 255, 212, 148;
+    --ds-accent-rgb: 233, 186, 120;
+    --ds-accent-bright-rgb: 255, 218, 152;
     --ds-accent-soft-rgb: 200, 172, 135;
     /* Legacy names kept for older rules and inline styles. */
     --ds-brass: var(--ds-accent);

@@ -74,7 +74,8 @@ async function run(size){
   await editor.dispatchEvent('drop',{dataTransfer});
   await dataTransfer.dispose();
  }
- await page.waitForFunction(text=>document.querySelector('.mainmenu-deckimport-text')?.value===text,deckText);
+ // The browser exposes textarea values with LF even for a Windows CRLF file.
+ await page.waitForFunction(text=>document.querySelector('.mainmenu-deckimport-text')?.value===text,deckText.replace(/\r\n/g,'\n'));
  assert.equal(await page.locator('.deckimportdraftcount progress').evaluate(el=>el.value),100);
  assert.match(await page.locator('.deckimportcommander').innerText(),/Yuriko/);
  await page.locator('.mainmenu-deckimport-name').fill(`Night-table-${size}`);await page.locator('.mainmenu-deckimport-check').click();

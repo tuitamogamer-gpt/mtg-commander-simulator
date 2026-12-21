@@ -1,0 +1,4 @@
+# The build checks this generated file against its canonical text.
+/src/live-config.js text eol=lf
+# Hostinger runs these files on Linux. Keep shell and multiline configuration intact.
+/deploy/hostinger/* text eol=lf

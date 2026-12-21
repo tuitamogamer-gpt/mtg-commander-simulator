@@ -73,6 +73,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     const basics = content.get('essentials');
     entry(basics, 'cards', 'Play and inspect', 'Select a card in your hand to see its available actions, such as Cast, Play land, or Cycling. Highlighted actions are legal now. Inspecting a card does not play it.');
+    entry(basics, 'effects', 'Find a play', 'Select the plays count or press P to see the lands, spells and abilities you can use now. Choose a name to inspect the card or use the action beside it to play. You still choose targets and pay costs.');
     entry(basics, 'mana', 'Choose how to pay', 'MANA switches between automatic payment and choosing exact mana sources. You still choose targets and any other required options before a spell is cast.');
     entry(basics, 'crown', 'Your commander', 'Select your commander in the command zone to cast it. Each previous cast from the command zone adds {2} to its cost. When it changes zones, the game offers the command-zone choice when the rules allow it.');
     entry(basics, 'effects', 'Abilities and targets', 'Select a permanent to inspect its available abilities, including Equip, Crew, and token creation. When choosing targets, select a highlighted card or player, then confirm your choice.');
@@ -98,6 +99,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     for (const [keys, label] of [
       [['⌘ K', 'Ctrl K', '/'], 'Find a card or command'],
       [['?'], 'Open this guide'],
+      [['P'], 'Show or hide available plays'],
       [['R'], 'Arm HOLD between decisions, or take an open response window'],
       [['Space', 'Enter'], 'Activate the focused control; otherwise, use the current Proceed action'],
       [['Tab', 'Shift Tab'], 'Move between available controls'],

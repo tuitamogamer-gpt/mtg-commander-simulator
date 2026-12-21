@@ -53,6 +53,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     element.onerror = event => U.imgFail(event.currentTarget);
     return element;
   };
+  // When a lane is vacant, carry that seat's public commander art across
+  // the far edge. The label stays intact for assistive technology and the
+  // empty lane remains a single drop target.
+  const markEmptyLane = (board, heading) => {
+    if (mobileLayout.matches) return;
+    const empty = board.querySelector('.emptystrip, .mybattlefieldmain > .emptyrow');
+    if (!empty) return;
+    const art = heading.querySelector('.ct-portrait')?.src;
+    if (art && art !== U.BLANK_PX) empty.style.setProperty('--empty-art', `url(${JSON.stringify(art)})`);
+  };
 
   P.renderCommanderDock = function (commandZone) {
     const cards = [...new Map([...commanders(this.me), ...this.me.command].map(card => [card.iid, card])).values()];
@@ -139,7 +149,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return ribbon;
   };
 
-  P.commandLandCards = function (game, player) {
+  P.commandLandCards = function (game, player, resources) {
     // Lands are public permanents. Keep every copy individually inspectable
     // and targetable; animated lands already belong to the creature lane.
     const colorOrder = ['W', 'U', 'B', 'R', 'G'];
@@ -154,7 +164,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const targeting = this.pending?.q.type === 'chooseTargets';
     const pickable = card => targeting && (this.isCandidate(card) || this.selectedTargetIndex(card) >= 0);
     const entries = [], piles = new Map();
-    for (const card of game.lands(player).filter(card => !card.is('Creature')).sort((a, b) =>
+    const lands = game.lands(player).filter(card => !card.is('Creature'));
+    // Count the individual lands before grouping tapped copies. The other
+    // mana sources here are separate, and a land can produce any amount.
+    const label = resources?.querySelector('.boardlanelabel');
+    if (lands.length && label) {
+      const untapped = lands.filter(card => !card.tapped).length;
+      const count = node('span', 'ct-land-count', `${untapped}/${lands.length}`);
+      count.title = `Untapped lands in this lane · ${untapped} of ${lands.length}`;
+      count.setAttribute('role', 'meter');
+      count.setAttribute('aria-label', 'Untapped lands in this lane');
+      count.setAttribute('aria-valuemin', '0');
+      count.setAttribute('aria-valuemax', String(lands.length));
+      count.setAttribute('aria-valuenow', String(untapped));
+      count.setAttribute('aria-valuetext', `${untapped} of ${lands.length}`);
+      label.append(count);
+    }
+    for (const card of lands.sort((a, b) =>
       colorKey(a) - colorKey(b) || a.name.localeCompare(b.name) || Number(a.tapped) - Number(b.tapped) || a.iid - b.iid)) {
       const item = this.permanentPile(game, card, { sm: true });
       item.classList.add('ct-land-card');
@@ -235,6 +261,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       head.prepend(portrait(player));
       setVitals(head, player, game);
+      markEmptyLane(row, head);
       if (player === game.turnPlayer) head.querySelector('.oppname')?.append(node('span', 'ct-turn-badge', 'Active turn'));
       const partnerNames = !mobileLayout.matches && commanders(player).length > 1;
       const shortName = commanders(player).map(card => card.name.split(',')[0]).join(' + ');
@@ -272,11 +299,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       const landCount = row.querySelector('.oppLands');
       if (landCount) {
-        const lands = game.lands(player).filter(card => !card.is('Creature'));
         if (mobileLayout.matches) {
+          const lands = game.lands(player).filter(card => !card.is('Creature'));
           landCount.replaceChildren(icon('mana'), node('span', '', `${lands.filter(card => !card.tapped).length}/${lands.length} lands`));
           this.makeKeyboardButton(landCount, `${player.name}: inspect lands and player details`);
-        } else landCount.replaceWith(...this.commandLandCards(game, player));
+        } else landCount.replaceWith(...this.commandLandCards(game, player, landCount.closest('.oppresourcelane')));
       }
       if (!mobileLayout.matches) {
         const resources = row.querySelector('.oppresourcelane');
@@ -326,12 +353,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }
       }
       myBoard.prepend(heading);
+      markEmptyLane(myBoard, heading);
       if (!mobileLayout.matches) {
         const resourceRow = myBoard.querySelector('.landrow');
         const resources = resourceRow.querySelector('.resourcezone');
         if (resources) {
           const lands = resources.querySelector('.landstrip') || node('div', 'landstrip');
-          lands.replaceChildren(...this.commandLandCards(game, this.me));
+          lands.replaceChildren(...this.commandLandCards(game, this.me, resources));
           const mana = resources.querySelector('.manaartifactstrip');
           if (mana) { lands.append(...mana.children); mana.remove(); }
           resources.append(lands);

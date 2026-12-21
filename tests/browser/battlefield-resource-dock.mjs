@@ -42,6 +42,13 @@ try {
       assert.ok(board.cards.every(card => card.visible && card.reachable), JSON.stringify(board));
       const lands = page.locator('.myboard .landstrip .ct-land-card');
       assert.equal(await lands.count(), 17, 'identical lands remain separate controls');
+      const totals = page.locator('.myboard .ct-land-count');
+      assert.equal(await totals.textContent(), '11/17', 'count individual untapped lands, excluding mana artifacts');
+      assert.deepEqual(await page.locator('.opprow .ct-land-count').allTextContents(), ['5/5', '5/5', '5/5']);
+      assert.ok(await totals.evaluate(el => {
+        const box = el.getBoundingClientRect(), dock = el.closest('.ct-resource-dock').getBoundingClientRect();
+        return box.width > 0 && box.right <= dock.right && box.bottom <= dock.bottom;
+      }), 'totals fit in the resource column');
       const tapState = await page.locator('.myboard .landstrip').evaluate(strip => {
         const cards = [...strip.querySelectorAll('.mini')];
         const angle = card => {
@@ -89,6 +96,7 @@ try {
       }));
       assert.equal(horizontal, true, 'phone battlefield retains horizontal scrolling');
       assert.ok(await page.locator('.myboard .landstack').count() > 0, 'phone retains compact land groups');
+      assert.equal(await page.locator('.ct-land-count').count(), 0, 'phone keeps land counts on the groups');
     }
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
     await page.screenshot({path: `${output}/${width}.png`});

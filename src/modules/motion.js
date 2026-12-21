@@ -76,6 +76,7 @@ function measure(node) {
   if (!r.width || !r.height) return null;
   const style = getComputedStyle(node);
   return {node, x: r.left + r.width / 2, y: r.top + r.height / 2, rw: r.width, rh: r.height,
+    handSlot: node.classList.contains('hcard') ? [node.offsetLeft, node.offsetTop, style.getPropertyValue('--hand-position')].join('|') : null,
     w: node.offsetWidth || r.width, h: node.offsetHeight || r.height, transform: style.transform, opacity: Number(style.opacity)};
 }
 
@@ -199,6 +200,8 @@ const tidy = () => { const node = document.querySelector('#game > .motionlayer')
 // A picture of a card for the layer: no ids, focus, controls or state marks.
 function picture(node) {
   const copy = node.cloneNode(true);
+  // The quick-action labels belong to the dock, never to the flying card.
+  copy.querySelectorAll('.quick-land-actions, .arenadragbadge').forEach(el => el.remove());
   for (const el of [copy, ...copy.querySelectorAll('*')]) {
     for (const name of ['id', 'tabindex', 'role', 'aria-label', 'title', 'data-iid', 'data-stack-iid', 'data-cname']) el.removeAttribute(name);
     if (el.tagName === 'IMG') { el.loading = 'eager'; el.decoding = 'sync'; }
@@ -255,10 +258,27 @@ function fly(ui, key, from, to, {delay = 0, appear = false, face = null} = {}) {
   // The real card appears under the copy as it lands; the copy then fades.
   const fade = ghost.animate([{opacity: appear ? 0 : 1}, {opacity: 1, offset: appear ? .16 : 0}, {opacity: 1, offset: (travel + 40) / total}, {opacity: 0}],
     {duration: total, delay, easing: 'linear', fill: 'both'});
-  // The card rises off the table on the way and is set down.
-  const rise = Math.min(20, 5 + distance * .035);
-  lift.animate([{transform: 'none'}, {transform: `translateY(${-rise}px) scale(${forward > 1 ? forward * .92 : 1.06})`, offset: forward > 1 ? .5 : .46}, {transform: 'none'}],
-    {duration: travel, delay, easing: 'ease-in-out', fill: 'both'});
+  // Tilt toward the direction of travel, straighten before touching down
+  // and briefly settle under the card's weight. Keep the outer transform
+  // independent so a permanent entering tapped still lands at its true angle.
+  const rise = Math.min(30, 6 + distance * .045);
+  const bank = Math.max(-9, Math.min(9, (to.x - from.x) / z / 40));
+  const liftScale = Math.max(1.08, forward * .92);
+  lift.animate([
+    {transform: 'none'},
+    {transform: `translateY(${-rise}px) perspective(540px) rotateX(13deg) rotateY(${bank}deg) rotate(${bank * .5}deg) scale(${liftScale})`, offset: .43},
+    {transform: 'scale(.975)', offset: travel / total},
+    {transform: 'none'},
+  ], {duration: total, delay, easing: 'ease-in-out', fill: 'both'});
+  // Anchor this accent to the flight itself. It cannot detach from a card
+  // when the player scrolls or leave a second copy behind on the table.
+  if (key.startsWith('b') && !to.shared) {
+    const edge = document.createElement('span');
+    edge.className = 'motion-touchdown';
+    lift.appendChild(edge);
+    edge.animate([{opacity: 0}, {opacity: 1, offset: .46}, {opacity: 0, transform: 'scale(1.15)'}],
+      {duration: 230, delay: delay + travel - 120, fill: 'both'});
+  }
   const entry = {land: performance.now() + delay + travel, end: performance.now() + delay + total, shared: !!to.shared};
   flights.set(key, entry);
   // A count that stands for several lands stays; the card is taken into it.
@@ -535,6 +555,9 @@ function settle(ui, key, prev, next, z, count) {
   const wasX = prev.x - (from ? from.e * z : 0), wasY = prev.y - (from ? from.f * z : 0);
   const sx = prev.w / next.w, sy = prev.h / next.h;
   const turned = Math.abs(angle(from) - angle(to)) > .01, resized = Math.abs(sx - 1) > .01 || Math.abs(sy - 1) > .01;
+  // A fanned hand is drawn in perspective, then flattened on hover or
+  // keyboard focus. A change between those poses is not a change of slot.
+  if (key[0] === 'h' && !resized && prev.handSlot === next.handSlot) return false;
   const shifted = Math.hypot(wasX - homeX, wasY - homeY) > 1;
   const faded = Math.abs(prev.opacity - next.opacity) > .02;
   if (!turned && !resized && !shifted && !faded) return false;
@@ -566,6 +589,29 @@ function showBoards(root) {
   }
 }
 
+// Intermediate renders between two choices clear every "castable" class.
+// Compare successive offers instead, so playing a land calls attention only
+// to spells or abilities it just unlocked. No pulse on an idle redraw.
+function showNewPlays(ui, now) {
+  const q = ui.actionQuestion();
+  if (!q) return;
+  const prior = ui._motionOffers;
+  const ids = new Set([...(q.lands || []), ...(q.casts || []).map(e => e.card), ...(q.acts || []).map(e => e.card)]
+    .map(card => String(card.iid)));
+  const turn = ui.game.turnNo;
+  ui._motionOffers = { ids, game: ui.game, turn };
+  let count = 0;
+  for (const [key, box] of now) {
+    const iid = key.slice(1);
+    if (!ids.has(iid) || key[0] === 's' || box.shared || !onScreen(box) ||
+        prior?.game === ui.game && turn === prior.turn && prior.ids.has(iid)) continue;
+    const shadow = key[0] === 'b' ? 'rgba(var(--ds-spell-rgb), .78)' : '#7bf7d9';
+    box.node.animate([{boxShadow: `0 0 0 2px ${shadow}, 0 0 22px 2px ${shadow}`, offset: .32}],
+      {duration: design().slow + 160, delay: count * 38, easing: design().standard});
+    if (++count >= 8) break;
+  }
+}
+
 // Called by the render after the arena is committed and the lanes are fitted.
 P.playMotion = function (root) {
   const before = this._motion;
@@ -585,6 +631,7 @@ function play(ui, root, before) {
   }
   for (const [key, entry] of left) if (clock - entry.at > LEFT_FOR) left.delete(key);
   if (before.layout !== layoutKey(ui, root)) { left.clear(); showBoards(root); return; }
+  showNewPlays(ui, now);
   const z = zoomOf(ui, root), settled = new Set();
   let arrivals = 0, moved = 0;
   for (const [key, next] of now) {

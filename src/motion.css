@@ -11,12 +11,19 @@
 }
 #game > .motionlayer * { pointer-events: none !important; }
 .motion-flight { position: absolute; transform-origin: center; will-change: transform, opacity; }
-.motion-lift { width: 100%; height: 100%; transform-origin: center; }
+.motion-lift { position: relative; width: 100%; height: 100%; transform-origin: center; }
 /* The copy's box is set inline by motion.js; a card in the air casts a longer shadow. */
-.motion-lift > * {
+.motion-lift > :first-child {
   box-shadow: 0 18px 38px rgba(var(--ds-table-rgb), .62), 0 0 0 1px rgba(var(--ds-accent-bright-rgb), .34) !important;
 }
 .motion-lift > img { object-fit: cover; border-radius: 6px; }
+.motion-touchdown {
+  position: absolute;
+  inset: -2px;
+  border-radius: 8px;
+  border: 2px solid var(--ds-accent-bright);
+  box-shadow: 0 0 18px rgba(var(--ds-accent-rgb), .55), inset 0 0 10px rgba(var(--ds-accent-rgb), .32);
+}
 
 /* A life total that changed: the old number leaves as a copy (motion.js
    rollLife). The totals are boxes so the new number can slide in. */

@@ -50,6 +50,21 @@ try {
       await press(first('.sheet button[aria-label="Close card details"]'));
       assert.equal(await p.evaluate(() => _ui.me.landsPlayed), 0);
     };
+    // The plays list is available even with the optional hand shortcut off.
+    // Inspecting a land returns to its row without spending the land drop.
+    const count = await p.evaluate(() => {
+      const q = _ui.pending.q;
+      return q.lands.length + q.casts.length + q.acts.length;
+    });
+    if (touch) await press(first('.plays-open'));
+    else await p.keyboard.press('p');
+    await p.getByRole('dialog', {name: 'Available plays'}).waitFor();
+    assert.equal(await p.locator('.plays-action').count(), count);
+    await checkSheet(first('.plays-inspect'));
+    await p.waitForFunction(() => document.activeElement?.dataset.inspectPlay === '0');
+    if (touch) await press(first('.plays-panel .quickmenuclose'));
+    else await p.keyboard.press('p');
+    assert.equal(await p.locator('.plays-panel').count(), 0);
     assert.equal(await p.locator('.quick-land-play').count(), 0);
     await checkSheet(first(card));
     await toggle(false);

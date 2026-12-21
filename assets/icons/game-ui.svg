@@ -1,5 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg">
   <defs>
+    <symbol id="icon-pod" viewBox="0 0 24 24">
+      <circle cx="9" cy="8" r="3.6"/><path d="M2 20v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M16 4.8a3.5 3.5 0 0 1 0 6.7m1.7 2.2A5.7 5.7 0 0 1 22 19v1"/>
+    </symbol>
+    <symbol id="icon-duel" viewBox="0 0 24 24">
+      <path d="m15 16-12-12 0-2 4 1 11 11m-5 4 6-6m-3 4 5 5m-2 0 2-2M8 13l-3 3m0-4 6 6m-3-2-5 5m0-2 2 2m9-13 4-5 3-1v3l-5 5"/>
+    </symbol>
+    <symbol id="icon-dawn" viewBox="0 0 24 24">
+      <path d="M2 18h20M6 21h12M6 15a6 6 0 0 1 12 0M12 2v4M2 15h1m18 0h1M4 7l2.5 2.5M20 7l-2.5 2.5"/>
+    </symbol>
     <symbol id="icon-crown" viewBox="0 0 24 24">
       <path d="m3 7 4.5 4L12 4l4.5 7L21 7l-2 11H5L3 7Z"/>
       <path d="M5 18h14M7 14h10"/>

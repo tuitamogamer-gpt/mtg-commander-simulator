@@ -81,6 +81,27 @@ async function deal(page, code, names) {
   return snapshot;
 }
 try {
+  const featured = await visit(base);
+  const originalSeats = await featured.evaluate(() => {
+    const ids = ['Planar Portal', 'Elven Council', 'Grave Danger'].map(name =>
+      MTG.DAILY_DECKS.findIndex(([title]) => title === name));
+    const code = '1.2.456.' + ids.join('.');
+    MTG.writePreference('mtgQuickSeats.v1', code);
+    return code;
+  });
+  await featured.locator('[data-quick-deck="Elven Council"]').tap();
+  assert.deepEqual(await seatNames(featured), ['Elven Council', 'Planar Portal', 'Grave Danger']);
+  assert.equal(await dialog(featured).getByRole('combobox', { name: 'Difficulty' }).inputValue(), 'Hard');
+  await button(featured, /^Change AI 1/).tap();
+  await button(featured, 'Random').tap();
+  const random = await seatNames(featured);
+  assert.ok(!['Elven Council', 'Planar Portal', 'Grave Danger'].includes(random[1]));
+  assert.equal(random[0], 'Elven Council');
+  assert.equal(random[2], 'Grave Danger');
+  await button(featured, 'Close quick match').tap();
+  assert.equal(await featured.evaluate(() => MTG.readPreference('mtgQuickSeats.v1')), originalSeats);
+  await featured.close();
+  console.log('PASS featured decks swap seats, Random draws an unused deck and closing leaves the saved lineup intact');
   const first = await visit(base + '/?catalog=visitor');
   await first.getByRole('button', { name: 'Quick match', exact: true }).tap();
   await checkDialog(first);

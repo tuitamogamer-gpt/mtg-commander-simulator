@@ -1,10 +1,10 @@
 /* The command strip shares the seven stops in the turn tracker. Keep the
    step markers separate from the controls that advance the game. */
 #game.command-table .ct-decision-rail {
-  --turn-light: #83ded5;
+  --turn-light: var(--ds-spell);
   --step: 0;
 }
-#game.command-table.human-turn .ct-decision-rail { --turn-light: #ffcf84; }
+#game.command-table.human-turn .ct-decision-rail { --turn-light: var(--ds-accent-bright); }
 #game[data-phase="untap"] .ct-decision-rail { --step: 1; }
 #game[data-phase="upkeep"] .ct-decision-rail { --step: 2; }
 #game[data-phase="draw"] .ct-decision-rail { --step: 3; }
@@ -15,9 +15,9 @@
 
 body.game-active:not(.high-contrast) #game.command-table:not(.ct-expanded-decision) .ct-decision-rail {
   background:
-    radial-gradient(ellipse 290px 100% at 100% 100%, #ac762729, transparent),
-    linear-gradient(98deg, #10252b, #0b171d 43%, #0a1318);
-  border-top: 1px solid #395053;
+    radial-gradient(ellipse 320px 160% at 100% 100%, rgba(var(--ds-accent-rgb), .1), transparent),
+    var(--pod-bar);
+  border-top: 1px solid var(--pod-edge);
   box-shadow: inset 0 1px #ffffff09, 0 -3px 16px #0002;
 }
 #game.command-table .ct-decision-rail .promptbar .ptext > .tmark:first-child {
@@ -26,14 +26,14 @@ body.game-active:not(.high-contrast) #game.command-table:not(.ct-expanded-decisi
 }
 #game.command-table .ct-decision-rail .promptbar .ptext > b { color: var(--turn-light); }
 body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .pbtn.primary:not(:disabled) {
-  background: linear-gradient(180deg, #ffdf9f, #f6c477 57%, #e4a353);
-  color: #241806;
-  border: 1px solid #ffdc9e;
-  box-shadow: inset 0 1px #fff0c9, inset 0 -2px #ad672966, 0 0 16px #ffbb5a22;
+  background: linear-gradient(180deg, var(--ds-accent-bright), var(--ds-accent));
+  color: var(--ds-accent-ink);
+  border: 1px solid var(--ds-accent-bright);
+  box-shadow: inset 0 1px var(--ds-accent-glow), 0 4px 16px rgba(var(--ds-accent-rgb), .12);
   font-weight: 750;
 }
 body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .pbtn.primary:not(:disabled):hover {
-  background: linear-gradient(180deg, #ffedc7, #ffcd83);
+  background: linear-gradient(180deg, var(--ds-accent-glow), var(--ds-accent-bright));
 }
 body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .promptbar.reacting .btnrow > .pbtn:not(.primary,.danger,:disabled) {
   color: #b2f3eb;
@@ -51,7 +51,7 @@ body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .prom
   display: block;
   width: 98px;
   height: 3px;
-  background: linear-gradient(to right, var(--turn-light) calc(var(--step) * 100% / 7), #385154 0);
+  background: linear-gradient(to right, var(--turn-light) calc(var(--step) * 100% / 7), var(--ds-line) 0);
   mask-image: repeating-linear-gradient(to right, #000 0 78%, transparent 78% 100%);
   mask-size: calc(100% / 7) 100%;
 }
@@ -60,12 +60,12 @@ body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .prom
   #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .utilityrail {
     padding: 0 14px 0 0;
     border: 0;
-    border-right: 1px solid #334a50;
+    border-right: 1px solid var(--pod-edge);
   }
   #game.command-table .ct-decision-rail .utilitybutton {
-    color: #acd2cf;
-    background: #102329;
-    border: 1px solid #315056;
+    color: var(--ds-copy);
+    background: rgba(var(--ds-table-rgb), .44);
+    border: 1px solid var(--pod-edge);
     border-radius: 7px;
   }
   #game.command-table .ct-decision-rail .utilitybutton:hover {
@@ -93,7 +93,7 @@ body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .prom
   body.game-active #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar .ptext {
     font-size: 14px !important;
     line-height: 1.35;
-    color: #e2eceb;
+    color: var(--ds-text);
   }
   body.game-active #game.command-table:not(.ct-expanded-decision) .ct-decision-rail .promptbar > .btnrow:not(.offzone,.priorityabilities,.faceupactions) > .pbtn {
     min-height: 40px;

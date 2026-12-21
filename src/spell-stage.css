@@ -1,13 +1,13 @@
 #setup .mainmenu-hero .watch-spells {
-  position:absolute; right:calc((100% - var(--menu-width)) / 2); bottom:88px;
+  position:absolute; right:calc(var(--lobby-edge) + 212px); bottom:10%; z-index:2;
   display:inline-flex; gap:8px; align-items:center; padding:0 17px 0 11px; min-height:44px;
   font:700 14px/1.2 var(--ds-font-body); border:1px solid #ffd68d99; border-radius:99px;
   background:#061015c9; color:#fff1d6; text-decoration:none; box-shadow:0 3px 20px #03090a7a;
 }
 #setup .watch-spells svg { color:#ffd38a; filter:drop-shadow(0 0 5px #ffbd4899) }
 #setup .mainmenu-hero .watch-spells:is(:hover,:focus-visible) { background:#17333d; border-color:#ffdc94; color:white }
-@media(max-width:740px) {
-  #setup .mainmenu-hero .watch-spells { top:14px; bottom:auto; right:auto; left:18px; min-height:38px; font-size:12px; padding:0 12px 0 7px; gap:4px }
+@media(max-width:960px) {
+  #setup .mainmenu-hero .watch-spells { position:static; margin-top:12px; min-height:38px; font-size:12px; padding:0 12px 0 7px; gap:4px }
 }
 .wipefx-eclipse { mix-blend-mode:screen }
 .eclipse-burst {

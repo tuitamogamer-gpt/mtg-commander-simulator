@@ -70,7 +70,8 @@ test('deck selection opens an accessible, actionable spotlight without disruptin
   assert.match(main, /class="deckspotlightrhythm"/);
   assert.match(main, /class="deckspotlightfieldguide"/);
   assert.match(main, /class="deckspotlightkeys"/);
-  assert.match(main, /if \(!state\.applyingReplay\) openDeckSpotlight\(name, card\)/);
+  assert.match(main, /if \(!goToPod && !state\.applyingReplay\) openDeckSpotlight\(name, card\)/);
+  assert.match(main, /choose\.onclick = record\.selectForPod/);
   assert.match(main, /U\.enhanceDialog\(overlay, dialog/);
   assert.match(main, /event\.key !== 'Escape'/);
   assert.match(main, /deckspotlightcontinue[\s\S]*?close\('pod'\)/);

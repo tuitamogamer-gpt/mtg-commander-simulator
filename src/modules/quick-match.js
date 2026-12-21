@@ -33,12 +33,11 @@
   };
   const icons = {
     shuffle: '<path d="M3 6h2q3 0 7 6t7 6h2m-3-3 3 3-3 3M3 18h2q2 0 4-3m6-6q2-3 4-3h2m-3-3 3 3-3 3"/>',
-    bolt: '<path d="M14 2 4 14h7l-1 8 10-12h-7z"/>',
     edit: '<path d="m15 5 4 4m-16 12 5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L4 16z"/>',
   };
   const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icons[name]}</svg>`;
 
-  function open(start, shared) {
+  function open(start, shared, featuredDeck) {
     if (document.querySelector('.quickmatch')) return;
     const cached = U.readPreference('mtgQuickSeats.v1', '');
     const chosen = shared || (U.decodeQuickMatch(cached) && cached);
@@ -52,6 +51,15 @@
       seats.push(id < 0 ? draw([]) : id);
     }
     while (seats.length < 4) seats.push(draw(seats));
+    // Keep a returning player's table size, difficulty and rivals. If the
+    // requested deck is already across the table, swap those two seats.
+    const swapDeck = (seat, index) => {
+      const other = seats.indexOf(index);
+      if (other !== -1) seats[other] = seats[seat];
+      seats[seat] = index;
+    };
+    const featured = decks.findIndex(([name]) => name === featuredDeck);
+    if (featured !== -1 && !shared) swapDeck(0, featured);
     const code = () => [1,level,deal,...seats.slice(0,count)].join('.');
     const shell = create('dialog','quickmatch');
     shell.setAttribute('aria-labelledby','qm-title');
@@ -70,7 +78,7 @@
         <div class="qm-hint">Select a seat to change its deck.</div>
       </section>
       <section class="qm-editor" hidden>
-        <div><button class="qm-back">← Back</button><h3></h3></div>
+        <div><button class="qm-back">← Back</button><h3></h3><button class="qm-random" title="Choose a random unused deck">${icon('shuffle')} Random</button></div>
         <input type="search" aria-label="Find a deck or commander" placeholder="Find a deck or commander…" maxlength="120">
         <div class="qm-picks"></div>
       </section>
@@ -109,6 +117,7 @@
         'Anyone with your link can try this lineup and opening deal.';
     };
     const unsubscribe = globalThis.MTGAccount?.onChange?.(notices);
+    let displayed = [];
     function render() {
       select.selectedIndex = level;
       [...get('.qm-size').children].forEach((btn,i) => btn.setAttribute('aria-pressed', String(count === i+2)));
@@ -117,6 +126,8 @@
       share.textContent = 'Copy matchup link';
       seats.slice(0,count).forEach((i,n) => {
         const row = create('button', 'qm-slot');
+        if (displayed[n] !== i) row.classList.add('is-dealt');
+        row.style.setProperty('--seat', n);
         const name = decks[i][0];
         row.setAttribute('aria-label', `Change ${label(n)} · ${name}`);
         const art = picture(i,false);
@@ -128,10 +139,11 @@
         row.onclick = () => choose(n);
         grid.append(row);
       });
+      displayed = seats.slice(0, count);
     }
     function choose(n) {
       editor.hidden = false; table.hidden = get('footer').hidden = true;
-      get('h3').textContent = label(n) + ' · Choose a deck';
+      get('h3').textContent = label(n);
       const back = () => {
         observer?.disconnect();
         list.replaceChildren();
@@ -140,11 +152,10 @@
       };
       get('.qm-back').onclick = back;
       const pick = i => {
-        const taken = seats.indexOf(i);
-        if (taken !== -1) seats[taken] = seats[n];
-        seats[n] = i;
+        swapDeck(n, i);
         back();
       };
+      get('.qm-random').onclick = () => pick(draw(seats));
       const simplify = value => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'');
       const drawList = () => {
         observer?.disconnect();
@@ -198,6 +209,11 @@
       start(encoded);
     };
     get('.qm-dismiss').onclick = () => shell.close();
+    shell.onclick = event => {
+      if (event.target !== shell) return;
+      const box = shell.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) shell.close();
+    };
     shell.oncancel = e => { if (!editor.hidden) { e.preventDefault(); get('.qm-back').click(); } };
     shell.onclose = () => { observer?.disconnect(); unsubscribe?.(); shell.remove(); };
     render(); notices();
@@ -205,16 +221,12 @@
   }
 
   U.bindQuickMatch = (page, start, prepare) => {
-    const bar = page.querySelector('.mainmenu-trust');
-    if (!bar) return;
-    let button = bar.querySelector('.qm-open');
-    if (!button) {
-      button = create('button','qm-open');
-      button.type = 'button'; button.innerHTML = icon('bolt') + 'Quick match';
-      button.setAttribute('aria-haspopup','dialog');
-      bar.append(button);
-    }
+    const button = page.querySelector('.qm-open');
+    if (!button) return;
     button.onclick = () => { prepare?.(); open(start); };
+    page.querySelectorAll('[data-quick-deck]').forEach(action => {
+      action.onclick = () => { prepare?.(); open(start, null, action.dataset.quickDeck); };
+    });
     const url = new URL(location.href);
     const code = url.searchParams.get('match');
     if (!code || ['room','daily','practice','smokeDeck','onlineSmoke','view'].some(k => url.searchParams.has(k))) return;

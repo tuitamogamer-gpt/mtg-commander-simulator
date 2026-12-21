@@ -99,6 +99,10 @@ function showLoading(mode) {
   veil.innerHTML = `<div class="mainmenu-load-panel"><i aria-hidden="true"></i><span>OPENING THE TABLE</span><h2>${mode === 'daily' ? 'Dealing the daily pod…' : mode === 'online' ? 'Preparing Commander Live.' : mode === 'import' ? 'Opening your deck library.' : `Your next deck is waiting.`}</h2><p>This first visit may take a moment. Your decks and settings stay in place.</p><ol class="mainmenu-load-steps" aria-label="Loading steps"><li data-load-step="catalog"><b aria-hidden="true">1</b><span>Card collection<small>${MTG.landingCounts().decks} ready-to-play decks</small></span></li><li data-load-step="table"><b aria-hidden="true">2</b><span>Your table<small>Controls, rules and saved choices</small></span></li></ol><p class="mainmenu-load-status"></p></div>`;
   if (mode === 'effects') veil.querySelector('h2').textContent = 'Preparing the spell showcase…';
   root.appendChild(veil);
+  // Do not compete with the rules bundle for cached or fast loads.
+  setTimeout(() => {
+    if (veil.isConnected && !veil.classList.contains('is-error')) MTG.playObservatory(veil);
+  }, 400);
   updateLoadPhase(loadPhase);
   page.inert = true;
   root.setAttribute('aria-busy', 'true');
@@ -225,8 +229,8 @@ function openGuide(continueMode = null, deck = null) {
     <header><span>FIRST GAME GUIDE</span><h2 id="public-guide-title">Your first game</h2><p>Choose a deck, keep an opening hand and play your first turn.</p></header>
     <div class="mainmenu-onboarding-grid">
       <section><i aria-hidden="true">01</i><div><b>Your deck is complete</b><p>Each deck has 100 cards. Open Decklist to try a sample hand before you play.</p></div></section>
-      <section><i aria-hidden="true">02</i><div><b>You control one seat</b><p>Solo Coach can check your hand and suggest plays. The AI runs in your browser.</p></div></section>
-      <section><i aria-hidden="true">03</i><div><b>HOLD opens priority</b><p>Arm HOLD when you want to respond. The game also stops automatically at the priority windows you choose.</p></div></section>
+      <section><i aria-hidden="true">02</i><div><b>You control one seat</b><p>Solo Coach can check your hand. Select the plays button to see which cards and abilities you can use.</p></div></section>
+      <section><i aria-hidden="true">03</i><div><b>HOLD opens priority</b><p>Use Hold to respond to a spell or ability. Choose your automatic stops in the table settings.</p></div></section>
       <section><i aria-hidden="true">04</i><div><b>Review before you proceed</b><p>Read a spell or check the result of combat. Select Proceed when you are ready to continue.</p></div></section>
     </div>
     <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : 'Choose my first deck'}</button></footer>`;

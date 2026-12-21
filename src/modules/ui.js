@@ -278,7 +278,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.sheet = null;
       if (sheet.lastResort && this.lastResortActive) this.showJudge = true;
       if (sheet.returnZone) this.zoneBrowse = sheet.returnZone;
+      if (sheet.playsQuestion && this.actionQuestion() === sheet.playsQuestion) this.quickMenuOpen = 'plays';
       this.render();
+      if (sheet.playsQuestion) requestAnimationFrame(() => {
+        if (this.actionQuestion() === sheet.playsQuestion) document.querySelector(`[data-inspect-play="${sheet.playIndex}"]`)?.focus();
+      });
       if (sheet.returnZoneCard) requestAnimationFrame(() => {
         [...(document.querySelectorAll?.('[data-zone-card]') || [])]
           .find(node => node.dataset.zoneCard === sheet.returnZoneCard)?.focus({preventScroll: true});
@@ -559,6 +563,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const pending = this.pending;
       if (pending) return ['main', 'priority'].includes(pending.q.type) ? pending.q : null;
       return this.react?.q?.type === 'priority' ? this.react.q : null;
+    }
+
+    // Both the card sheet and the list of plays describe the same route.
+    // Price a spell for its caster, who may be playing an opponent's card.
+    castLabel(g, entry) {
+      const { card, alt, from } = entry;
+      const cost = entry.onlineCost || g.spellCost(this.me, card, { ...alt, from: alt?.from ?? from });
+      let label = alt ? (alt.adventure ? `Adventure: ${alt.name} ${U.costStr(U.parseCost(alt.cost || ''))}` : (alt.label || 'Alternative cost')) : `Cast ${U.costStr(cost)}`;
+      if (from === 'library') label = `Cast from top ${U.costStr(cost)}`;
+      if (from === 'command') label += ' (commander)';
+      if (from === 'graveyard') label += ' (from graveyard)';
+      if (from === 'exile') label = alt?.foretell
+        ? `Play from exile · Foretell ${U.costStr(cost)}${alt.zkForetellGranted ? ' (Ethereal Valkyrie)' : ''}`
+        : 'Play from exile' + (alt?.free ? ' (free)' : alt?.label ? ` · ${alt.label}` : '');
+      if (card.meta?.preparedBy) label = `Cast prepared · ${card.name} ${U.costStr(cost)}`;
+      return label;
     }
 
     submitAction(action, expectedQuestion = this.actionQuestion()) {
@@ -2707,12 +2727,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
           ev.preventDefault(); this.openCommandPalette(); return;
         }
-        // Holding a key must not consume several library checkpoints at once.
-        if (ev.repeat && (ev.key === ' ' || ev.key === 'Enter') && this.pending?.q.libraryReveal) {
-          ev.preventDefault(); return;
-        }
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(ev.target.tagName)) return;
         if (ev.target.isContentEditable || ev.metaKey || ev.ctrlKey || ev.altKey) return;
+        // One press advances one decision. A new prompt can arrive before
+        // keyup, even when the first press was on a focused control.
+        if (ev.repeat && [' ', 'Enter', 'p', 'P', 'r', 'R'].includes(ev.key)) {
+          ev.preventDefault(); return;
+        }
+        if (ev.key === 'p' || ev.key === 'P') {
+          if (this.quickMenuOpen === 'plays') {
+            this.quickMenuOpen = false;
+            this.render();
+            ev.preventDefault();
+          } else if (!this.utilityDrawerOpen && this.openPlays(this.actionQuestion())) ev.preventDefault();
+          return;
+        }
         if (ev.key === '/' || ev.key === '?') {
           ev.preventDefault();
           if (ev.key === '/') this.openCommandPalette();
@@ -2756,6 +2785,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             this.lastResortConfirm || this.utilityDrawerOpen)) return;
         // R = reaguj / armiraj HOLD; Space u prozoru reakcije = pusti dalje
         if (ev.key === 'r' || ev.key === 'R') {
+          if (this.quickMenuOpen === 'plays') return;
           if (this.react) { this.takeReactWindow(); ev.preventDefault(); return; }
           if (!this.pending) {
             this.holdNext = !this.holdNext;
@@ -3071,6 +3101,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     renderQuickMenu(g) {
       if (!this.quickMenuOpen) return null;
+      if (this.quickMenuOpen === 'plays') return this.renderPlays(g);
       if (this.quickMenuOpen === 'coach') return U.SoloCoach.panel(this);
       if (this.quickMenuOpen === 'report') return this.renderProblemReport(g);
       if (this.quickMenuOpen === 'backgrounds') return this.renderArenaBackgrounds();
@@ -4575,6 +4606,114 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return d;
     }
 
+    // The list is a view of the waiting controller's exact offers, including
+    // alternative costs and off-zone entries. Never infer plays from a card
+    // definition or enumerate a private zone on a Live client.
+    playCount(q) {
+      return (q?.lands?.length || 0) + (q?.casts?.length || 0) + (q?.acts?.length || 0);
+    }
+
+    playsAvailable(q) {
+      const g = this.game, live = this.liveSession;
+      return !!g && !!q && this.actionQuestion() === q && (!q.player || q.player === this.me) &&
+        !g.gameOver && !this.me.lost && !g.lastResortPaused && !this.accountReplay && !this.fatalError &&
+        !this.arenaDragState && !this.manualPick && !this.lastResortConfirm && !this.dungeonPanel &&
+        !this.sheet && !this.zoneBrowse && !this.playerSheet && !this.showLog && !this.showHelp &&
+        !this.showJudge && !this.showStops && !this.commandPaletteOpen && !this.diplomacyComposer &&
+        (!live || !live.sending && live.room?.phase === 'running' && !live.room.protocolMismatch);
+    }
+
+    openPlays(q) {
+      if (this.quickMenuOpen || !this.playsAvailable(q) || !this.playCount(q)) return false;
+      this.quickMenuOpen = 'plays';
+      this.render();
+      return true;
+    }
+
+    playPrompt(q, hint) {
+      const count = this.playCount(q);
+      if (!count || q.player && q.player !== this.me) return el('div', 'ptext', hint);
+      const text = el('div', 'ptext plays-prompt ' + (q.type === 'main' ? 'plays-main' : 'plays-priority'));
+      text.appendChild(el('span', 'plays-hint', hint));
+      const label = `${count} ${count === 1 ? 'play' : 'plays'}`;
+      const open = el('button', 'plays-open', `${U.icon('cards')}${label}<kbd aria-hidden="true">P</kbd>`);
+      open.type = 'button';
+      open.setAttribute('aria-label', `Show ${label} available now`);
+      open.setAttribute('aria-keyshortcuts', 'P');
+      open.setAttribute('aria-haspopup', 'dialog');
+      open.onclick = () => { if (open.isConnected) this.openPlays(q); };
+      text.appendChild(open);
+      return text;
+    }
+
+    renderPlays(g) {
+      const q = this.actionQuestion();
+      if (!this.playCount(q)) { this.quickMenuOpen = false; return null; }
+      const overlay = el('div', 'quickmenuov plays-overlay');
+      const panel = el('section', 'quickmenu plays-panel');
+      panel.dataset.decisionType = 'plays';
+      const head = el('header', 'plays-head', `<div><span>${q.type === 'main' ? 'Main phase' : 'Response window'}</span><h2>Available plays</h2></div>`);
+      const close = el('button', 'quickmenuclose', '×');
+      close.type = 'button';
+      close.setAttribute('aria-label', 'Close available plays');
+      const current = () => overlay.isConnected && this.game === g && this.quickMenuOpen === 'plays' && this.actionQuestion() === q;
+      close.onclick = () => { if (current()) { this.quickMenuOpen = false; this.render(); } };
+      overlay.onclick = event => { if (event.target === overlay) close.click(); };
+      head.appendChild(close);
+      panel.appendChild(head);
+      panel.appendChild(el('p', 'plays-note', 'Select a card to inspect it, or use the action beside it to play.'));
+      const list = el('div', 'plays-list');
+      const canAct = this.playsAvailable(q);
+      let index = 0;
+      for (const [key, title] of [['lands', 'Land drops'], ['casts', 'Spells'], ['acts', 'Abilities']]) {
+        if (!q[key]?.length) continue;
+        list.appendChild(el('h3', 'plays-group', `${title} <span>${q[key].length}</span>`));
+        for (const entry of q[key]) {
+          const card = key === 'lands' ? entry : entry.card;
+          const version = card.zoneVersion, zone = card.zone, playIndex = index++;
+          const visible = !card.presentation?.hidden && this.canLookFaceDown(card);
+          const face = visible && card.faceDown ? this.visibleFaceDownDef(card) : card;
+          const name = visible ? face.name : 'Face-down card';
+          const row = el('div', 'plays-row');
+          const location = zone === 'command' ? 'Command zone' : U.cap(zone || 'Card');
+          const owner = card.owner && card.owner !== this.me ? ' · ' + card.owner.name : '';
+          const inspect = el('button', 'plays-inspect', `${cardArtHTML(face, '', !visible)}<span><b>${esc(name)}</b><small>${esc(location + owner)}</small></span>`);
+          inspect.type = 'button';
+          inspect.dataset.inspectPlay = String(playIndex);
+          inspect.setAttribute('aria-label', 'Inspect ' + name);
+          inspect.disabled = !canAct;
+          const offered = () => current() && this.playsAvailable(q) && card.zoneVersion === version &&
+            card.zone === zone && q[key]?.includes(entry);
+          inspect.onclick = () => {
+            if (!offered()) return;
+            this.quickMenuOpen = false;
+            this.sheet = { card, playsQuestion: q, playIndex };
+            this.render();
+          };
+          row.appendChild(inspect);
+          const label = key === 'lands' ? 'Play land' : key === 'casts'
+            ? (visible ? this.castLabel(g, entry) : 'Cast') : (visible ? this.activationLabel(entry) : 'Activate');
+          const action = el('button', 'plays-action', esc(label));
+          action.type = 'button';
+          action.disabled = !canAct;
+          action.setAttribute('aria-label', `${name} · ${label}`);
+          action.onclick = () => {
+            if (!offered()) return;
+            if (key === 'lands' && !g.onlinePresentation && !g.playableLands(this.me).includes(card)) return;
+            this.quickMenuOpen = false;
+            this.submitAction(key === 'lands' ? { kind: 'land', card } : key === 'casts'
+              ? { kind: 'cast', card, alt: entry.alt, from: entry.from }
+              : { kind: 'activate', entry }, q);
+          };
+          row.appendChild(action);
+          list.appendChild(row);
+        }
+      }
+      panel.appendChild(list);
+      overlay.appendChild(panel);
+      return overlay;
+    }
+
     // ---------- prompt bar ----------
     renderPromptBar(g) {
       const bar = el('div', 'promptbar');
@@ -4697,13 +4836,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }
         case 'main': {
           const additionalMain = g.phase === 'main2' && g.step === 'additional';
-          let hint = additionalMain
-            ? '◆ Additional main phase: choose a card to act'
-            : g.phase === 'main1' ? '🎴 Main phase 1: choose a card to act' : '🎴 Main phase 2';
-          if (this.arenaDragEnabled) hint = hint.replace('choose a card to act', 'drag a playable card to act now, or choose one for its actions');
-          if (this.actable && this.actable.size) hint += ` · <span class="hintact">⚙️ = ability (${this.actable.size})</span>`;
+          const name = additionalMain ? '◆ Additional main phase' : g.phase === 'main1' ? '🎴 Main phase 1' : '🎴 Main phase 2';
+          const instruction = !this.playCount(q) ? 'no plays available'
+            : this.arenaDragEnabled ? 'drag to play or select a card for details' : 'choose a card to act';
+          let hint = `${name}: ${instruction}`;
           if ((q.casts || []).some(entry => entry.card.meta?.preparedBy)) hint += ' · Choose a prepared creature to cast its spell';
-          bar.appendChild(el('div', 'ptext', hint));
+          bar.appendChild(this.playPrompt(q, hint));
           const oz = offZoneRow();
           if (oz) bar.appendChild(oz);
           const faceUpActions = (q.acts || []).filter(entry => entry.turnFaceUp);
@@ -4727,7 +4865,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }
         case 'priority': {
           const top = g.stack[g.stack.length - 1];
-          const nOpt = (q.casts || []).length + (q.acts || []).length;
           let label;
           if (top) {
             label = `⚡ On the stack: <b>${esc(top.name)}</b> <span class="who">(${esc(top.ctrl.name)})</span>. Respond?`;
@@ -4746,16 +4883,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           } else {
             label = '⚡ Priority: you may respond.';
           }
-          const ozc = MTG.offZoneCasts ? MTG.offZoneCasts(q.casts) : [];
-          const inHandN = (q.casts || []).length - ozc.length;
           const actN = (q.acts || []).length;
-          const where = [inHandN ? (this.arenaDragEnabled ? 'drag or choose a card in your hand' : 'choose a card in your hand') : '',
-            (q.casts || []).some(entry => entry.card.meta?.preparedBy) ? 'choose a prepared creature to cast its spell' : '', actN ? 'or use an ability below' : '']
-            .filter(Boolean).join(' ');
-          const hint = nOpt
-            ? ` <span class="hintact">${nOpt} option${nOpt === 1 ? '' : 's'}${where ? ': ' + where : ''}</span>`
-            : '';
-          bar.appendChild(el('div', 'ptext', label + hint));
+          bar.appendChild(this.playPrompt(q, label));
           // Sposobnost sa table u priority prozoru nije bila nigdje ponuđena:
           // igrač je vidio samo "klikni kartu u ruci", pa se npr. Stella Lee
           // (tap: kopiraj vlastiti instant sa stacka) nije mogla ni naći.
@@ -4783,12 +4912,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const row = el('div', 'btnrow');
           row.appendChild(btn(MTG.isLastEndStepBeforeMyTurn(g, this.me) ? 'Continue to my turn ▶' : 'Proceed ▶',
             () => this.resolvePending({ kind: 'pass' }), 'primary'));
-          row.appendChild(btn('🔕 Stop interrupting me', () => {
+          const disableStops = btn('🔕 Turn off stops', () => {
             this.prioMode = 'off';
             MTG.captureAccountSideAction?.({ type: 'settings', prioMode: this.prioMode });
-            this.toast('🔕 No more prompts. Stop manually with 🖐️ or the R key.');
+            this.toast('Optional stops off. Use Hold to pause at the next priority window.');
             this.resolvePending({ kind: 'pass' });
-          }));
+          });
+          disableStops.title = 'Pass now and skip optional response windows. Required reviews still pause.';
+          row.appendChild(disableStops);
           bar.appendChild(row);
           break;
         }
@@ -6614,15 +6745,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const q = actionQ;
         for (const e of (q.casts || [])) {
           if (e.card !== card) continue;
-          const cost = g.spellCost(card.owner, card, e.alt ? Object.assign({}, e.alt) : {});
-          let label = e.alt ? (e.alt.adventure ? `Adventure: ${e.alt.name} ${U.costStr(U.parseCost(e.alt.cost || ''))}` : (e.alt.label || 'Alternative cost')) : `Cast ${U.costStr(cost)}`;
-          if (e.from === 'library') label = `Cast from top ${U.costStr(cost)}`;
-          if (e.from === 'command') label += ' (commander)';
-          if (e.from === 'graveyard') label += ' (from graveyard)';
-          if (e.from === 'exile') label = e.alt?.foretell
-            ? `Play from exile · Foretell ${U.costStr(cost)}${e.alt.zkForetellGranted ? ' (Ethereal Valkyrie)' : ''}`
-            : 'Play from exile' + (e.alt && e.alt.free ? ' (free)' : '');
-          if (card.meta?.preparedBy) label = `Cast prepared · ${card.name} ${U.costStr(cost)}`;
+          const label = this.castLabel(g, e);
           const b = el('button', 'pbtn primary wide', esc(label));
           b.onclick = () => submitAction({ kind: 'cast', card, alt: e.alt, from: e.from });
           acts.appendChild(b);

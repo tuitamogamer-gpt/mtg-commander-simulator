@@ -8,7 +8,11 @@ Choose a ready-to-play precon or import your own supported deck. Build a pod, pi
 
 **Daily pod** gives everyone the same four decks, AI styles and opening deal for a UTC date. Select a recent day, copy a challenge link or try to win in fewer turns. Results stay on this browser. Starting a challenge uses the normal solo save slot.
 
-**[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck or swap two seats. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview and waits for Start match. Starting a game uses your Solo save slot.
+**[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck, draw a random unused deck or swap two seats. The lightning button on a featured deck puts it in your seat and keeps your last difficulty and table size. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview and waits for Start match. Starting a game uses your Solo save slot.
+
+On the home page, scroll to fan out the cards or select **How to play** for a sample first turn with Draconic Destruction. Scroll in either direction or select steps 01–03 to see the hand, play Forest and cast Sol Ring. Reduced motion keeps the instructions in a static list.
+
+On your turn or when responding, select the **plays** count or press **P** to see your legal land drops, spells and activated abilities. Select a card to inspect it or use the action beside it. The land totals on each desktop battlefield show untapped lands out of all lands in that lane.
 
 Use **Compare** in the gallery or deck spotlight to check two lists side by side. Compare their mana curves, opening land odds and shared cards, then take either deck into the pod. The gallery keeps your search and page.
 

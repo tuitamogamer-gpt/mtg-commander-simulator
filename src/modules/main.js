@@ -263,23 +263,26 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
         <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
-        <a href="?practice=combat" data-combat-lab>Combat Lab</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
+        <a href="#the-table" data-spy="#the-table">Table preview</a>
       </nav>
       <div class="mainmenu-navtools">
         <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import" aria-label="My Library"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
+      <div class="lobby-scene" aria-hidden="true"><img src="./assets/menu/dragonfall.webp" alt="" fetchpriority="high"></div>
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker">Commander Simulator</span>
-        <h1 id="mainmenu-title">Your deck.<br><em>Your legend.</em></h1>
-        <p>Play Commander with friends or face up to three AI opponents. Choose from <span data-catalog-decks>180</span> decks or bring your own.</p>
+        <span class="mainmenu-kicker" aria-hidden="true">
+          <img src="./assets/mana/W.svg" alt=""><img src="./assets/mana/U.svg" alt=""><img src="./assets/mana/B.svg" alt=""><img src="./assets/mana/R.svg" alt=""><img src="./assets/mana/G.svg" alt="">
+        </span>
+        <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
+        <p>Play with friends or face up to three AI opponents. Pick from <span data-catalog-decks>180</span> decks or bring your own.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
-          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-deals"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
+          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
-        <div class="mainmenu-trust"><span>Free to play</span><span>No account required</span></div>
+        <div class="mainmenu-trust"><span>No account required</span></div>
       </div>
     </section>`;
     if (bootPage) {
@@ -306,8 +309,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <header><span>FIRST GAME GUIDE</span><h2 data-dialog-title>Your first game</h2><p>Choose a deck, keep an opening hand and play your first turn.</p></header>
         <div class="mainmenu-onboarding-grid">
           <section><i>${U.icon('cards')}</i><div><b>Your deck is complete</b><p>Each deck has 100 cards. Open Decklist to try a sample hand before you play.</p></div></section>
-          <section><i>${U.icon('player')}</i><div><b>You control one seat</b><p>Solo Coach can check your hand and suggest plays. The AI runs in your browser.</p></div></section>
-          <section><i>${U.icon('hold')}</i><div><b>HOLD opens priority</b><p>Arm HOLD when you want to respond. The game also stops automatically at the priority windows you choose.</p></div></section>
+          <section><i>${U.icon('player')}</i><div><b>You control one seat</b><p>Solo Coach can check your hand. Select the plays button to see which cards and abilities you can use.</p></div></section>
+          <section><i>${U.icon('hold')}</i><div><b>HOLD opens priority</b><p>Use Hold to respond to a spell or ability. Choose your automatic stops in the table settings.</p></div></section>
           <section><i>${U.icon('stack')}</i><div><b>Review before you proceed</b><p>Read a spell or check the result of combat. Select Proceed when you are ready to continue.</p></div></section>
         </div>
         <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : 'Choose my first deck'}</button></footer>`;
@@ -320,7 +323,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       dialog.querySelector('.mainmenu-onboarding-close').onclick = close;
       dialog.querySelector('.mainmenu-onboarding-later').onclick = close;
       dialog.querySelector('.mainmenu-onboarding-start').onclick = () => {
-        localStorage.setItem('mtgOnboardingComplete', '1');
+        U.writePreference('mtgOnboardingComplete', 1);
         overlay.remove();
         document.body.classList.remove('mainmenu-dialog-open');
         renderSetup({ mode: continueMode || 'solo', ...(deck ? { deck } : {}) });
@@ -744,7 +747,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     page.querySelectorAll('[data-menu-action="solo"]').forEach(button => {
       button.onclick = () => {
         const deck = button.dataset.menuDeck || null;
-        if (localStorage.getItem('mtgOnboardingComplete') === '1') renderSetup({ mode: 'solo', ...(deck ? { deck } : {}) });
+        if (U.readPreference('mtgOnboardingComplete', 0) === 1) renderSetup({ mode: 'solo', ...(deck ? { deck } : {}) });
         else openGuide('solo', deck);
       };
     });
@@ -858,14 +861,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <button type="button" class="setupstep" data-step="pod"><span>2</span><b>Pod</b></button>
         <button type="button" class="setupstep" data-step="review"><span>3</span><b>Review</b></button>
       </nav>
-      <div class="menu-mana-showcase" role="img" aria-label="Official white, blue, black, red, green, and colorless mana symbols">
-        ${['W', 'U', 'B', 'R', 'G', 'C'].map(color => `<img src="./assets/mana/${color}.svg" alt="{${color}}" title="{${color}}">`).join('')}
-      </div>
       <div class="setupheroart" aria-hidden="true"><img alt="" decoding="async" hidden></div>
       <div class="setuphero">
-        <div class="menu-kicker">Build your table</div>
-        <h1 class="title">Choose your commander.</h1>
-        <p class="subtitle">${nDecks} decks. A whole table of possibilities. Find your next favorite.</p>
+        <div class="menu-kicker"></div>
+        <h1 class="title"></h1>
+        <p class="subtitle"></p>
       </div>`;
     root.appendChild(head);
     const setupTitle = head.querySelector('.title');
@@ -1217,7 +1217,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <button type="button" class="surprisedeck">${U.icon('cards')} Surprise me</button>
       </div>`);
     left.appendChild(explorerHead);
-    const discovery = el('details', 'deckdiscovery', '<summary>Need inspiration? <span>Playstyles &amp; saved tables</span></summary>');
+    const discovery = el('details', 'deckdiscovery', '<summary>Discover<span>Playstyles, recent decks &amp; saved pods</span></summary>');
     explorerHead.prepend(discovery);
     const savedPodShelf = el('section', 'savedpodshelf');
     savedPodShelf.setAttribute('aria-label', 'Saved tables');
@@ -1260,6 +1260,29 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </div>`;
     deckToolbar.appendChild(deckTools);
     const filterToggle = deckTools.querySelector('.deckfiltertoggle');
+    const colorSelect = deckTools.querySelector('[data-filter="color"]');
+    const setColor = color => {
+      state.color = color;
+      colorSelect.value = color;
+      filterDecks();
+    };
+    colorSelect.onchange = () => setColor(colorSelect.value);
+    const manaFilters = el('div', 'deckmanafilters');
+    manaFilters.setAttribute('role', 'group');
+    manaFilters.setAttribute('aria-label', 'Filter decks by color');
+    // Keep a single source for the desktop mana row and the compact selector.
+    for (const option of colorSelect.options) {
+      if (option.value === 'all') continue;
+      const color = option.value;
+      const button = el('button', '', `<img src="./assets/mana/${color}.svg" width="23" height="23" alt="">`);
+      button.type = 'button';
+      button.title = option.textContent;
+      button.dataset.mana = color;
+      button.setAttribute('aria-label', option.textContent);
+      button.onclick = () => setColor(state.color === color ? 'all' : color);
+      manaFilters.appendChild(button);
+    }
+    colorSelect.parentElement.after(manaFilters);
     const searchScope = deckTools.querySelector('.deck-search-scope');
     const searchInput = deckTools.querySelector('#deck-search');
     const setSearchScope = cards => {
@@ -1292,7 +1315,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         deckBrowseBar.querySelectorAll('[data-deck-view]').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
       };
     });
-    // Five or six decks a row on desktop: thirty fill whole rows.
+    // Thirty decks fill whole rows on phones and desktop.
     const deckPageSize = 30;
     // The decks of the most recent dated release are marked as new.
     const newestRelease = deckCatalog.map(record => record.released).filter(date => /^\d{4}-\d{2}-\d{2}$/.test(date) && !date.endsWith('-00-00')).sort().at(-1);
@@ -1310,8 +1333,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         commandersFor: record => state.deck === record.name ? state.commanders : record.commanders,
         choose: record => {
           closeSpotlight?.();
-          if (record.name === state.deck) setSetupStage('pod');
-          else record.selectForPod();
+          record.selectForPod();
         },
       });
     };
@@ -1340,7 +1362,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       card.setAttribute('aria-label', `${name}, led by ${commanders.join(' and ')}${newest ? ', newest release' : ''}. Select deck and open guide`);
       card.innerHTML = `
         <div class="deckcardheading">
-          <span class="deckedition">${libraryEntry ? 'My Library' : 'Precon'}${year ? ` · ${esc(year)}` : ''}${newest ? ` <span class="decknew">${record.preview ? 'New · preview' : 'New'}</span>` : ''}</span>
+          <span class="deckedition"><span class="deckeditionlabel">${libraryEntry ? 'My Library' : 'Precon'}${year ? ` · ${esc(year)}` : ''}</span>${newest ? ` <span class="decknew">${record.preview ? 'New · preview' : 'New'}</span>` : ''}</span>
           <span class="deckselectedmark"><b>✓</b> Selected</span>
           <div class="deckname">${esc(name)}</div>
         </div>
@@ -1371,7 +1393,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         void globalThis.MTGAccount?.syncLocalFavorites?.();
         filterDecks({ resetPage: false });
       };
-      const selectDeck = (fromComparison = false) => {
+      const selectDeck = (goToPod = false) => {
         if (!state.applyingReplay) {
           importStatus.hidden = true;
           replayNotice.hidden = true;
@@ -1381,7 +1403,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         state.importedLibraryOwner = libraryEntry ? currentImportedLibraryOwner() : null;
         state.commanders = libraryEntry ? libraryEntry.commanders.slice() : MTG.defaultCommanders(deck, MTG.DEFS);
         // Shortcuts can select a deck on another page, including a saved pod.
-        if (entry.hidden && !fromComparison) {
+        if (entry.hidden && !goToPod) {
           if (!browseResult.matches.includes(record)) clearFilters();
           state.deckPage = Math.floor(browseResult.matches.indexOf(record) / deckPageSize) + 1;
           filterDecks({ resetPage: false });
@@ -1409,13 +1431,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           step.removeAttribute('aria-disabled');
           step.removeAttribute('title');
         });
-        setSetupStage(fromComparison ? 'pod' : 'deck');
-        if (!fromComparison && !state.applyingReplay) openDeckSpotlight(name, card);
+        setSetupStage(goToPod ? 'pod' : 'deck');
+        if (!goToPod && !state.applyingReplay) openDeckSpotlight(name, card);
       };
       card.onclick = () => selectDeck();
-      record.selectForPod = () => selectDeck(true);
-      entry.appendChild(card);
-      entry.appendChild(favorite);
+      record.selectForPod = () => state.deck === name ? setSetupStage('pod') : selectDeck(true);
+      const choose = el('button', 'deckchoose', `Select ${U.icon('arrow')}`);
+      choose.type = 'button';
+      choose.setAttribute('aria-label', `Select ${name} and build pod`);
+      choose.onclick = record.selectForPod;
+      entry.append(card, favorite, choose);
       deckList.appendChild(entry);
     }
     left.appendChild(deckList);
@@ -1502,6 +1527,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       state.deckPage = browseResult.page;
       const filterCount = [state.color, state.strategy, state.year, state.complexity].filter(value => value !== 'all').length + Number(state.favoritesOnly);
       filterToggle.textContent = filterCount ? `Filters (${filterCount})` : 'Filters';
+      for (const button of manaFilters.children) {
+        button.setAttribute('aria-pressed', String(button.dataset.mana === state.color));
+      }
       deckTools.querySelector('.decksearchclear').hidden = !state.search;
       const visible = browseResult.total;
       explorerHead.querySelector('.surprisedeck').disabled = !visible;
@@ -1626,7 +1654,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const search = deckTools.querySelector('input');
       search.value = ''; state.search = ''; filterDecks(); search.focus();
     };
-    deckTools.querySelector('[data-filter="color"]').onchange = e => { state.color = e.target.value; filterDecks(); };
     deckTools.querySelector('[data-filter="strategy"]').onchange = e => {
       state.strategy = state.playstyle = e.target.value;
       renderPlaystyleRecommendations(state.playstyle);
@@ -1811,7 +1838,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       balanced: 'Standard, balanced AI logic.',
       random: 'Each bot receives a random personality, revealed in game.',
     };
-    const renderBotStyles = (focusSeat = null) => {
+    const pickOpponentDeck = U.createDeckPicker();
+    const renderBotStyles = (focusSeat = null, dealt = false) => {
       botStyles.innerHTML = '';
       updatePodSummary();
       const botNames = ['AI Dragon', 'AI Wolf', 'AI Raven'];
@@ -1829,8 +1857,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const commanders = deck && !state.aiRandomCommanders ? U.defaultCommanders(deck, MTG.DEFS) : [];
         const lead = commanders[0];
         const preview = el('div', 'botdeckpreview' + (lead ? '' : ' is-random'));
-        const previewLabel = commanders.join(' + ') || (deck ? 'Commander chosen at start' : 'A surprise at the table');
-        preview.innerHTML = `<img src="${escAttr(lead ? artURL(lead) : U.cardBackURL?.() || './assets/cardbacks/obsidian.webp')}" alt="${escAttr(lead || 'Face-down deck')}" loading="lazy" onerror="MTG.imgFail(this)"><span class="botdeckcopy"><b>${esc(previewLabel)}</b><small>${deck ? 'Commander' : 'Random deck'}</small></span>`;
+        const previewLabel = commanders.join(' + ') || (deck ? 'Random commander' : 'Random deck');
+        preview.innerHTML = `<img src="${escAttr(lead ? artURL(lead) : U.cardBackURL?.() || './assets/cardbacks/obsidian.webp')}" alt="${escAttr(lead || 'Face-down deck')}" loading="lazy" onerror="MTG.imgFail(this)"><span class="botdeckcopy"><b>${esc(previewLabel)}</b><small>${lead ? 'Commander' : 'Revealed at game start'}</small></span>`;
+        preview.classList.toggle('is-dealt', i === focusSeat);
         const row = el('div', 'botstylerow');
         const badge = el('span', 'pbadge');
         badge.setAttribute('aria-hidden', 'true');
@@ -1865,6 +1894,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         randomDeck.value = '';
         deckSelect.appendChild(randomDeck);
         const unavailable = new Set([state.deck, ...state.aiDecks.filter((deckName, index) => index !== i && deckName)]);
+        const deal = el('button', 'botdeal', `${U.icon('rotate')} ${deck ? 'Redeal' : 'Deal now'}`);
+        deal.type = 'button';
+        deal.title = `Deal a random precon to ${botNames[i]}`;
+        deal.setAttribute('aria-label', deal.title);
+        deal.onclick = () => {
+          // Keep seat assignments (including those hidden by Duel) and
+          // exclude imported lists, just like in-game random selection.
+          const pool = deckCatalog.filter(item => !item.deck.custom && !unavailable.has(item.name));
+          const next = pickOpponentDeck(pool, state.aiDecks[i]);
+          if (!next) return;
+          state.aiDecks[i] = next.name;
+          renderBotStyles(i, true);
+          botStatus.textContent = `${botNames[i]} drew ${next.name}.`;
+        };
+        preview.appendChild(deal);
         const addDeckOption = (deckName, group) => {
           const option = el('option', '', deckName);
           option.value = deckName;
@@ -1929,7 +1973,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         config.append(preview, row, fields, styleInfo);
         botStyles.appendChild(config);
       }
-      if (Number.isInteger(focusSeat)) requestAnimationFrame(() => botStyles.querySelectorAll('.deckselect')[focusSeat]?.focus({ preventScroll: true }));
+      if (Number.isInteger(focusSeat)) requestAnimationFrame(() => {
+        botStyles.querySelectorAll(dealt ? '.botdeal' : '.deckselect')[focusSeat]?.focus({ preventScroll: true });
+      });
     };
     for (const n of [1, 2, 3]) {
       const b = el('button', 'pbtn choice' + (n === state.ai ? ' selected' : ''), `<b>${n === 1 ? 'Duel' : n === 2 ? 'Trio' : 'Full pod'}</b><small>You + ${n} AI</small>`);
@@ -1940,8 +1986,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       aiRow.appendChild(b);
     }
     right.appendChild(aiRow);
-    const botLoadoutsLabel = el('div', 'seclabel botloadoutslabel', '<i>AI</i> Bot loadouts');
-    right.appendChild(botLoadoutsLabel);
+    const botStatus = el('div', 'sr-only');
+    botStatus.setAttribute('role', 'status');
     right.appendChild(botStyles);
     const customSkillsButton = el('button', 'pbtn wide customskillsbutton', 'Upload / manage custom AI skills');
     customSkillsButton.type = 'button';
@@ -2124,6 +2170,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const setMatchMode = mode => {
       if (state.mode === 'solo') state.soloAI = state.ai || 3;
       state.mode = mode === 'online' ? 'online' : 'solo';
+      head.querySelector('.menu-kicker').textContent = state.mode === 'online' ? 'Multiplayer' : 'Solo play';
       state.ai = state.mode === 'online' ? 0 : state.soloAI || 3;
       matchType.querySelectorAll('.matchtypebtn').forEach(button => {
         const selected = button.dataset.mode === state.mode;
@@ -2132,7 +2179,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
       livePlayerRow.hidden = state.mode !== 'online';
       aiRow.hidden = state.mode === 'online';
-      botLoadoutsLabel.hidden = state.mode === 'online';
       botStyles.hidden = state.mode === 'online';
       customSkillsButton.hidden = state.mode === 'online';
       randRow.hidden = state.mode === 'online';
@@ -2144,7 +2190,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       aiRow.querySelectorAll('[data-ai-count]').forEach(button => setChoiceSelected(button, Number(button.dataset.aiCount) === state.ai));
       opponentsLabel.innerHTML = state.mode === 'online'
         ? `<span class="podkicker">Your live table</span><h3>${state.livePlayers} seats, one pod</h3><p>Invite friends and assign humans or bots in the lobby.</p>`
-        : '<span class="podkicker">Across the table</span><h3>Choose your opponents</h3><p>A deck and a play style for every seat.</p>';
+        : '<span class="podkicker">Across the table</span><h3>Choose your opponents</h3><p>Pick a deck for each seat or let the game deal at random.</p>';
       diplomacyRow.hidden = state.mode === 'online';
       advancedSummaryCopy.textContent = state.mode === 'online'
         ? 'Commander damage and Arena controls for this live table'
@@ -2172,7 +2218,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     podSeatIntro.append(cmdBox, matchType);
     commanderLabel.remove();
     podStage.prepend(podSeatIntro);
-    podOpponents.append(opponentsLabel, livePlayerRow, aiRow, botLoadoutsLabel, botStyles, livePodInfo);
+    podOpponents.append(opponentsLabel, livePlayerRow, aiRow, botStatus, botStyles, livePodInfo);
     podTableOptions.append(difficultyLabel, diffRow, diffNote);
     podConfiguration.append(podOpponents, podTableOptions);
     podSeatIntro.after(podConfiguration);
@@ -2325,7 +2371,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (item.dataset.step === state.setupStage) item.setAttribute('aria-current', 'step');
         else item.removeAttribute('aria-current');
       });
-      const titles = { deck: ['Choose your commander.', `${nDecks} decks. A whole table of possibilities. Find your next favorite.`], pod: ['Make it your table.', 'Choose your opponents and the kind of game you want to play.'], review: ['Your pod is ready.', 'One last look, then shuffle up.'] };
+      const titles = {
+        deck: ['Choose your deck', `Browse ${nDecks} precons. Open a deck for its guide or select it to continue.`],
+        pod: ['Build your pod', 'Choose your commander, opponents and table rules.'],
+        review: ['Review your pod', state.mode === 'online'
+          ? 'Create a private room to get your invite link.'
+          : 'Check your seats and rules before the opening hand.'],
+      };
       setupTitle.textContent = titles[state.setupStage][0];
       head.querySelector('.subtitle').textContent = titles[state.setupStage][1];
       if (state.setupStage === 'deck') {
@@ -2524,8 +2576,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const clearPresetSelection = () => presets.querySelectorAll('button').forEach(button => button.setAttribute('aria-pressed', 'false'));
     podStage.addEventListener('change', clearPresetSelection);
     podStage.addEventListener('click', event => {
-      if (event.target.closest('[data-ai-count], [data-difficulty], [data-mode]')) clearPresetSelection();
+      if (event.target.closest('[data-ai-count], [data-difficulty], [data-mode], .botdeal')) clearPresetSelection();
     });
+    setSetupStage('deck');
     filterDecks();
     if (options.importedDeckId) {
       const saved = U.getImportedDeckLibraryEntry(options.importedDeckId);

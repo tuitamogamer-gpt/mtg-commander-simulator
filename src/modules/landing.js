@@ -14,24 +14,51 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     page.querySelectorAll('[data-catalog-decks]').forEach(node => { node.textContent = String(counts.decks); });
     page.querySelectorAll('[data-catalog-cards]').forEach(node => { node.textContent = counts.importableCards.toLocaleString('en-US'); });
   };
+  const gameIcon = name => `<svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-${name}"></use></svg>`;
+  const arrow = '<svg class="lobby-arrow" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+  const featured = [
+    ['Elven Council', 'GU', 'Elves & politics', 'Grow an Elf army and sway the vote.'],
+    ['Planar Portal', 'BR', 'Exile & treasure', 'Cast from exile and stockpile Treasure.'],
+    ['Draconic Destruction', 'RG', 'Dragons & ramp', 'Build mana and strike twice with Dragons.'],
+    ['The Ruinous Powers', 'UBR', 'Chaos & cascade', 'Deal damage to set up cascade spells.'],
+  ];
+  const colors = { W: 'White', U: 'Blue', B: 'Black', R: 'Red', G: 'Green' };
+  function deckTile([name, mana, type, description]) {
+    const deck = U.DAILY_DECKS.find(([title]) => title === name);
+    if (!deck) return '';
+    const [, commander, art] = deck;
+    return `<article class="lobby-deck">
+      <button type="button" class="mainmenu-featured-deck" data-menu-action="solo" data-menu-deck="${name}" aria-label="Choose ${name}, led by ${commander}">
+        <span class="mainmenu-deck-art"><img src="${art}" loading="lazy" decoding="async" alt="${commander}"></span>
+        <span class="mainmenu-deck-colors">${[...mana].map(color => `<img src="./assets/mana/${color}.svg" alt="${colors[color]}">`).join('')}<span>${type}</span></span>
+        <b>${name}</b><span class="mainmenu-deck-description">${description}</span>
+      </button>
+      <button class="lobby-deal" type="button" data-quick-deck="${name}" aria-haspopup="dialog" aria-label="Quick match with ${name}" title="Quick match with ${name}">${gameIcon('flash')}</button>
+    </article>`;
+  }
+
   U.landingDetailsMarkup = (deckCount = U.landingCounts().decks) => `
+    <section class="lobby-modes" aria-label="More ways to play">
+      <button type="button" class="lobby-mode qm-open" aria-label="Quick match" aria-haspopup="dialog">
+        <img class="mode-art" src="./assets/menu/duelist.webp" alt="">
+        ${gameIcon('flash')}<b>Quick match</b><small>Pick a lineup and play</small>${arrow}
+      </button>
+      <button type="button" class="lobby-mode pod-today" aria-haspopup="dialog">
+        <img class="mode-art" alt="">
+        ${gameIcon('dawn')}<b>Daily pod</b><small></small>${arrow}
+      </button>
+      <a class="lobby-mode mode-lab" href="?practice=combat" data-combat-lab aria-haspopup="dialog">
+        <img class="mode-art" src="./assets/cards/art/gisela-the-broken-blade-52da7502b2.webp" alt="">
+        ${gameIcon('duel')}<b>Combat Lab</b><small>Practice blocking</small>${arrow}
+      </a>
+    </section>
 
     <section id="featured-decks" class="mainmenu-collection" aria-labelledby="collection-title">
-      <header class="mainmenu-collection-head"><div><h2 id="collection-title">Featured decks</h2></div><button type="button" data-menu-action="solo">All <span data-catalog-decks>${Number(deckCount)}</span> decks <span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button></header>
-      <div class="mainmenu-deck-grid">
-        <button type="button" class="mainmenu-featured-deck" data-menu-action="solo" data-menu-deck="Elven Council" aria-label="Choose Elven Council, led by Galadriel, Elven-Queen">
-          <span class="mainmenu-deck-art"><img src="./assets/cards/art/galadriel-elven-queen-efb29b8818.webp" width="626" height="457" loading="lazy" decoding="async" alt="Galadriel, Elven-Queen"><span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span>
-          <span class="mainmenu-deck-colors"><img src="./assets/mana/G.svg" alt="Green"><img src="./assets/mana/U.svg" alt="Blue"><span>ELVES &amp; POLITICS</span></span><b>Elven Council</b><span class="mainmenu-deck-description">Grow an Elf army and sway the vote.</span>
-        </button>
-        <button type="button" class="mainmenu-featured-deck" data-menu-action="solo" data-menu-deck="Planar Portal" aria-label="Choose Planar Portal, led by Prosper, Tome-Bound">
-          <span class="mainmenu-deck-art"><img src="./assets/cards/art/prosper-tome-bound-afb30a621f.webp" width="626" height="457" loading="lazy" decoding="async" alt="Prosper, Tome-Bound"><span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span>
-          <span class="mainmenu-deck-colors"><img src="./assets/mana/B.svg" alt="Black"><img src="./assets/mana/R.svg" alt="Red"><span>EXILE &amp; TREASURE</span></span><b>Planar Portal</b><span class="mainmenu-deck-description">Cast from exile and stockpile Treasure.</span>
-        </button>
-        <button type="button" class="mainmenu-featured-deck" data-menu-action="solo" data-menu-deck="The Ruinous Powers" aria-label="Choose The Ruinous Powers, led by Abaddon the Despoiler">
-          <span class="mainmenu-deck-art"><img src="./assets/cards/art/abaddon-the-despoiler-b709a97527.webp" width="626" height="457" loading="lazy" decoding="async" alt="Abaddon the Despoiler"><span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></span>
-          <span class="mainmenu-deck-colors"><img src="./assets/mana/U.svg" alt="Blue"><img src="./assets/mana/B.svg" alt="Black"><img src="./assets/mana/R.svg" alt="Red"><span>CHAOS &amp; CASCADE</span></span><b>The Ruinous Powers</b><span class="mainmenu-deck-description">Deal damage to set up cascade spells.</span>
-        </button>
-      </div>
+      <header class="mainmenu-collection-head">
+        <h2 id="collection-title">Featured decks</h2>
+        <button type="button" data-menu-action="solo">All <span data-catalog-decks>${Number(deckCount)}</span> decks ${arrow}</button>
+      </header>
+      <div class="mainmenu-deck-grid">${featured.map(deckTile).join('')}</div>
     </section>
 
     <section class="mainmenu-proof" aria-label="Product details">
@@ -40,13 +67,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <div class="mainmenu-proof-stat"><strong data-catalog-cards data-count-up>${U.landingCounts().importableCards.toLocaleString('en-US')}</strong><span><b>Importable cards</b><small>Build your own deck</small></span></div>
       <div class="mainmenu-livecheck" data-live-state="checking" role="status" aria-live="polite"><i aria-hidden="true"></i><span><b>Checking Live rooms</b><small>Solo play is always available</small></span></div>
     </section>
-    <section id="how-it-works" class="mainmenu-path" aria-labelledby="first-pod-title">
-      <div class="mainmenu-path-copy"><span>FIRST TIME HERE?</span><h2 id="first-pod-title">From deck to table</h2><p>Three steps to your first game.</p><button type="button" class="mainmenu-guide" data-menu-action="tour">Open the first-game guide <span aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></span></button></div>
-      <ol class="mainmenu-path-steps">
-        <li><span aria-hidden="true">01</span><div><b>Choose your deck</b><p>Browse precons or open My Library to use an imported deck.</p></div></li>
-        <li><span aria-hidden="true">02</span><div><b>Set up your table</b><p>Pick opponents, their decks, and the difficulty.</p></div></li>
-        <li><span aria-hidden="true">03</span><div><b>Play at your pace</b><p>Review your opening hand. Follow clear prompts for each decision.</p></div></li>
-      </ol>
+    <section id="how-it-works" aria-labelledby="first-pod-title">
+      <div class="lesson-pin">
+        <div class="lesson-sky" aria-hidden="true"></div>
+        <div class="lesson-layout">
+          <header><span class="mainmenu-eyebrow">YOUR FIRST TURN</span><h2 id="first-pod-title">From deck to table</h2></header>
+          <div class="lesson-demo" aria-hidden="true"></div>
+          <ol class="lesson-steps">
+            <li><button type="button" class="lesson-step" disabled><span>01</span><b>Choose a commander</b><small>Pick a deck and set your opponents. Here, Atarka leads Draconic Destruction.</small></button></li>
+            <li><button type="button" class="lesson-step" disabled><span>02</span><b>Draw seven cards</b><small>Look for lands and spells you can cast early. This hand has Forest, Mountain and Sol Ring.</small></button></li>
+            <li><button type="button" class="lesson-step" disabled><span>03</span><b>Make your first play</b><small>Play Forest, then tap it for one green mana to cast Sol Ring.</small></button></li>
+          </ol>
+          <button type="button" class="mainmenu-guide" data-menu-action="tour">Open the first-game guide ${arrow}</button>
+        </div>
+      </div>
     </section>
 
     <section id="the-table" class="mainmenu-showcase" aria-labelledby="table-preview-title">
@@ -69,6 +103,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     </section>
 
     <section class="mainmenu-finale" aria-labelledby="finale-title">
+      <div class="closing-deal" aria-hidden="true">
+        <img alt="" src="./assets/cardbacks/astral.webp" width="600" height="840" loading="lazy" decoding="async">
+        <img alt="" src="./assets/cardbacks/ember.webp" width="600" height="840" loading="lazy" decoding="async">
+      </div>
       <span class="mainmenu-eyebrow">TAKE YOUR SEAT</span>
       <h2 id="finale-title">Your table is ready.</h2>
       <p>Pick a deck, set the pod, and play your first turn.</p>
@@ -134,7 +172,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           observer.unobserve(entry.target);
           reveal(entry.target);
         }
-      }, { rootMargin: '0px 0px -7% 0px' });
+      // Begin before a partially visible row reaches the fold. Percentage
+      // margins are relative to width, which left blank rows on wide screens.
+      }, { rootMargin: '0px 0px 48px 0px' });
       cleanup.push(() => observer.disconnect());
       for (const [selector, kind = 'rise', step = 80] of config.reveal || []) {
         const groups = new Map();
@@ -207,6 +247,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     const tracked = [];
+    const chapters = animated && config.chapters ? config.chapters(root, cleanup) : [];
     if (animated) {
       for (const selector of config.track || []) {
         root.querySelectorAll(selector).forEach(element => tracked.push({ element, current: null, target: [0, 0, 0, 0] }));
@@ -214,7 +255,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     const lit = animated ? (config.lit || []).flatMap(selector => [...root.querySelectorAll(selector)]) : [];
     const spyLinks = config.spy ? [...root.querySelectorAll(config.spy)] : [];
-    const spyTarget = link => root.querySelector(link.dataset.spy);
+    const spyTarget = link => link.hash === '#landing-top' ? root : root.querySelector(link.dataset.spy);
+    const compact = typeof matchMedia === 'function' && matchMedia('(max-width: 780px)');
 
     const names = ['--enter', '--exit', '--view', '--line'];
     const read = () => {
@@ -223,9 +265,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const view = window.innerHeight || 1;
       const page = document.documentElement;
       const range = page.scrollHeight - page.clientHeight;
-      scope.style.setProperty('--page-p', (range > 0 ? clamp01(page.scrollTop / range) : 0).toFixed(4));
-      scope.classList.toggle('is-scrolled', page.scrollTop > 16);
       const rootTop = root.getBoundingClientRect().top;
+      for (const chapter of chapters) {
+        const rect = chapter.element.getBoundingClientRect();
+        const run = rect.height - chapter.pin.getBoundingClientRect().height;
+        chapter.target = run > 1 ? clamp01((chapter.nav.getBoundingClientRect().bottom - rect.top) / run) : 0;
+      }
       for (const item of tracked) {
         const rect = item.element.getBoundingClientRect();
         if (!rect.height) continue;
@@ -237,6 +282,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           clamp01((view * 0.72 - rect.top) / rect.height),
         ];
       }
+      scope.style.setProperty('--page-p', (range > 0 ? clamp01(page.scrollTop / range) : 0).toFixed(4));
+      scope.classList.toggle('is-scrolled', page.scrollTop > 16);
       for (const element of lit) element.classList.toggle('is-lit', element.getBoundingClientRect().top < view * 0.72);
       let current = null;
       for (const link of spyLinks) {
@@ -252,17 +299,31 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         else link.removeAttribute('aria-current');
       }
     };
-    const tick = () => {
+    let dirty = true;
+    let previousTime = 0;
+    const tick = time => {
       frame = 0;
       if (destroyed) return;
       if (!root.isConnected) { api.destroy(); return; }
+      if (dirty) { read(); dirty = false; }
+      // Time-based damping keeps the same pace on 60 and 120 Hz displays.
+      const ease = 1 - Math.exp(-(compact?.matches ? 12 : 9) * Math.min(.1, (time - previousTime) / 1000));
+      previousTime = time;
       let moving = false;
+      for (const chapter of chapters) {
+        if (chapter.target == null || chapter.current === chapter.target) continue;
+        let value = chapter.current == null ? chapter.target : chapter.current + (chapter.target - chapter.current) * ease;
+        if (Math.abs(chapter.target - value) < .0005) value = chapter.target;
+        else moving = true;
+        chapter.current = value;
+        chapter.draw(value);
+      }
       for (const item of tracked) {
         const first = !item.current;
         if (first) item.current = [-1, -1, -1, -1];
         item.target.forEach((goal, index) => {
           const before = item.current[index];
-          let value = first ? goal : before + (goal - before) * 0.16;
+          let value = first ? goal : before + (goal - before) * ease;
           if (Math.abs(goal - value) < 0.0015) value = goal;
           else moving = true;
           if (value !== before) {
@@ -275,12 +336,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     const refresh = () => {
       if (destroyed) return;
-      read();
+      dirty = true;
       if (!frame) frame = requestAnimationFrame(tick);
     };
     window.addEventListener('scroll', refresh, { passive: true });
     window.addEventListener('resize', refresh, { passive: true });
     cleanup.push(() => window.removeEventListener('scroll', refresh), () => window.removeEventListener('resize', refresh));
+    if (config.chapters && typeof matchMedia === 'function') {
+      const preference = matchMedia('(prefers-reduced-motion: reduce)');
+      const rebind = () => { if (root.isConnected) U.bindLandingMotion(root); };
+      preference.addEventListener?.('change', rebind);
+      cleanup.push(() => preference.removeEventListener?.('change', rebind));
+    }
 
     for (const link of spyLinks) {
       link.onclick = event => {
@@ -288,7 +355,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!target) return;
         event.preventDefault();
         target.scrollIntoView({ behavior: U.scrollMotionAllowed() ? 'smooth' : 'auto', block: 'start' });
-        const heading = target.querySelector('h2, h3, [tabindex]') || target;
+        const heading = target.querySelector('h1, h2, h3, [tabindex]') || target;
         if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
         heading.focus({ preventScroll: true });
       };
@@ -312,6 +379,159 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return api;
   };
 
+  // The opening hand is a legal example from the bundled Draconic Destruction deck.
+  const commander = 'atarka-world-render-3a96dd98f1';
+  const hand = [
+    'forest-eed88b3afe', 'blossoming-defense-561f4d7e13', 'draconic-disciple-00a700ee55',
+    'dragon-tempest-43062d2eb7', 'savage-ventmaw-1440e94b51', 'mountain-156193387b', 'sol-ring-100ad5eeb3',
+  ];
+  const face = id => `<img alt="" width="488" height="680" loading="lazy" decoding="async" fetchpriority="low" src="./assets/cards/${id}.webp">`;
+  function phase(p, start, end) {
+    const t = clamp01((p - start) / (end - start));
+    return t * t * (3 - 2 * t);
+  }
+
+  function prepareChapters(page) {
+    const hero = page.querySelector('.mainmenu-hero');
+    const modes = page.querySelector('.lobby-modes');
+    if (!hero || !modes || page.querySelector('.lobby-intro')) return;
+    const intro = document.createElement('div');
+    intro.className = 'lobby-intro';
+    intro.innerHTML = '<div class="lobby-pin"></div>';
+    hero.before(intro);
+    intro.firstElementChild.append(hero, modes);
+    hero.insertAdjacentHTML('beforeend', `<div class="summoning" aria-hidden="true">
+      <div class="summon-fan">
+        <svg class="summon-seal" viewBox="0 0 400 400" fill="none" stroke="currentColor" stroke-width=".7">
+          <circle cx="200" cy="200" r="166"/><circle cx="200" cy="200" r="179"/>
+          <circle cx="200" cy="200" r="174" stroke-dasharray="1 5" stroke-width="5"/>
+          <path d="M200 12 388 200 200 388 12 200Z M67 67H333V333H67Z"/>
+          ${Array.from({length:12}, (_, i) => `<g transform="rotate(${i*30} 200 200)"><path d="m200 3 5 18-5 17-5-17Z" fill="currentColor"/><path d="M200 39v42"/></g>`).join('')}
+        </svg>
+        ${[hand[3],hand[4],commander].map(id => `<div class="summon-card">${face(id)}</div>`).join('')}
+      </div>
+    </div>`);
+    page.querySelector('.lesson-demo').innerHTML = `
+      <div class="lesson-orbit"></div>
+      <div class="lesson-hand">${hand.map(face).join('')}</div>
+      <div class="lesson-deck"><img src="./assets/cardbacks/obsidian.webp" width="600" height="840" alt="" loading="lazy"></div>
+      <div class="lesson-leader">${face(commander)}</div>
+      <img class="lesson-mana" src="./assets/mana/G.svg" alt="" loading="lazy">`;
+  }
+
+  // Use only the nearest decoded frame. A fast swipe can skip many frames
+  // while the previous seek completes, so keep just the latest destination.
+  function bindScrollFilm(sky, cleanup) {
+    if (navigator.connection?.saveData) return () => {};
+    const film = document.createElement('video');
+    let progress = 0;
+    const seek = () => {
+      if (!Number.isFinite(film.duration) || film.seeking) return;
+      const time = Math.round(progress * (film.duration * 24 - 1)) / 24;
+      if (Math.abs(film.currentTime - time) > .02) film.currentTime = time;
+    };
+    const observer = new IntersectionObserver(entries => {
+      if (!entries[0].isIntersecting || !sky.isConnected || !U.scrollMotionAllowed()) return;
+      observer.disconnect();
+      film.muted = true;
+      film.playsInline = true;
+      film.tabIndex = -1;
+      film.preload = 'auto';
+      film.onloadedmetadata = film.onseeked = seek;
+      film.src = './assets/menu/orrery.mp4';
+      sky.append(film);
+    }, {rootMargin:'180px 0px'});
+    observer.observe(sky);
+    cleanup.push(() => {
+      observer.disconnect();
+      film.onloadedmetadata = film.onseeked = null;
+      film.remove();
+      film.removeAttribute('src');
+      film.load();
+    });
+    return p => { progress = p; seek(); };
+  }
+
+  function landingChapters(page, cleanup) {
+    const nav = page.querySelector('.mainmenu-nav');
+    const intro = page.querySelector('.lobby-intro');
+    const lesson = page.querySelector('#how-it-works');
+    if (!nav || !intro || !lesson) return [];
+    const pin = lesson.querySelector('.lesson-pin');
+    const steps = [...lesson.querySelectorAll('.lesson-step')];
+    const cards = [...lesson.querySelectorAll('.lesson-hand img')];
+    const sky = lesson.querySelector('.lesson-sky');
+    const scrub = bindScrollFilm(sky, cleanup);
+    const layout = () => {
+      page.style.setProperty('--nav-h', nav.offsetHeight + 'px');
+      const active = lesson.offsetHeight > pin.offsetHeight + 1;
+      steps.forEach(step => { step.disabled = !active; });
+    };
+    if (typeof ResizeObserver === 'function') {
+      const observer = new ResizeObserver(layout);
+      observer.observe(nav);
+      observer.observe(lesson);
+      cleanup.push(() => observer.disconnect());
+    }
+    layout();
+    steps.forEach((step, index) => {
+      step.onclick = () => {
+        const rect = lesson.getBoundingClientRect();
+        const run = rect.height - pin.getBoundingClientRect().height;
+        const start = rect.top - nav.getBoundingClientRect().bottom;
+        window.scrollBy({top:start + run * [0, .48, .98][index], behavior:'smooth'});
+      };
+    });
+    cleanup.push(() => {
+      for (const step of steps) {
+        step.disabled = true;
+        step.onclick = null;
+        step.removeAttribute('aria-current');
+      }
+      for (const key of ['--turn','--draw','--mana']) pin.style.removeProperty(key);
+    });
+    const set = (el, key, value) => el.style.setProperty(key, value.toFixed(4));
+    let currentStep = -1;
+    function deal(p) {
+      scrub(p);
+      const index = p < .26 ? 0 : p < .62 ? 1 : 2;
+      if (index !== currentStep) {
+        currentStep = index;
+        steps.forEach((step, i) => {
+          if (i === index) step.setAttribute('aria-current', 'step');
+          else step.removeAttribute('aria-current');
+        });
+      }
+      const draw = phase(p, .05, .38);
+      const play = phase(p, .54, .74);
+      const land = phase(p, .57, .73);
+      const tap = phase(p, .73, .85);
+      const ring = phase(p, .79, .96);
+      set(pin, '--turn', p);
+      set(pin, '--draw', draw);
+      set(pin, '--mana', phase(p, .76, .84) - phase(p, .87, .96));
+      cards.forEach((card, i) => {
+        const spread = phase(p, .09 + i * .018, .36 + i * .018);
+        const slot = i - 3;
+        const cast = i === 0 ? land : i === 6 ? ring : 0;
+        const x = (35 * (1 - spread) + slot * spread * (44 - play * 6)) * (1 - cast) + (i ? 64 : -68) * cast;
+        const y = (slot * slot * 2.9 * spread - 8 + play * 71) * (1 - cast) - 54 * cast - Math.sin(cast * Math.PI) * 32;
+        const angle = (9 * (1 - spread) + slot * spread * 9) * (1 - cast) + (i ? 0 : 90 * tap);
+        const scale = .93 + spread * .07 - .21 * play * (1 - cast) + .12 * Math.sin(cast * Math.PI);
+        card.style.transform = `translate3d(${x}%,${y}%,0) rotate(${angle}deg) scale(${scale})`;
+        card.style.zIndex = cast > 0 ? '8' : String(i + 1);
+      });
+    }
+    return [
+      {element:intro, pin:intro.firstElementChild, nav, draw(p) {
+        set(intro, '--summon', phase(p, 0, .52));
+        set(intro, '--spread', phase(p, .18, .96));
+        set(intro, '--charge', p);
+      }},
+      {element:lesson, pin, nav, draw:deal},
+    ];
+  }
+
   // The landing page: what rises, what follows the scroll, what counts up.
   U.bindLandingMotion = page => {
     if (!page.querySelector('.mainmenu-progress')) {
@@ -322,20 +542,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     return U.bindScrollMotion(page, {
       spy: '.mainmenu-navlinks [data-spy]',
+      chapters: landingChapters,
       reveal: [
         ['.returningplayer', 'rise'],
         ['.mainmenu-proof > div', 'rise', 90],
         ['.mainmenu-collection-head > *', 'rise', 90],
-        ['.mainmenu-featured-deck', 'rise', 120],
-        ['.mainmenu-path-copy > *', 'rise', 70],
+        ['.lobby-deck', 'rise', 75],
         ['.mainmenu-section-head > *', 'rise', 80],
         ['.mainmenu-preview-notes > p', 'rise', 110],
-        ['.mainmenu-finale > *', 'rise', 90],
+        ['.mainmenu-finale > :not(.closing-deal)', 'rise', 90],
         ['.mainmenu-footer > *', 'fade', 90],
       ],
-      track: ['.mainmenu-hero', '.mainmenu-statement', '.mainmenu-featured-deck', '.mainmenu-marquee', '.mainmenu-path-steps', '.mainmenu-preview-frame', '.mainmenu-finale'],
-      lit: ['.mainmenu-path-steps > li'],
-      words: ['.mainmenu-statement > p'],
+      track: ['.lobby-deck', '.mainmenu-preview-frame', '.mainmenu-finale'],
       count: '[data-count-up]',
     });
   };
@@ -349,7 +567,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         link.href = '?practice=effects';
         link.className = 'watch-spells';
         link.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></svg>Spell showcase';
-        hero.append(link);
+        hero.querySelector('.mainmenu-hero-copy').append(link);
       }
       link.onclick = event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -358,9 +576,111 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       };
     }
   };
+
+  // Only fetch the five-second film when the player sees the observatory.
+  // The still underneath also covers autoplay restrictions and slow networks.
+  U.playObservatory = container => {
+    if (!U.scrollMotionAllowed() || navigator.connection?.saveData || document.hidden) return;
+    const film = document.createElement('video');
+    film.muted = true;
+    film.playsInline = true;
+    film.setAttribute('aria-hidden', 'true');
+    film.tabIndex = -1;
+    film.src = './assets/menu/orrery.mp4';
+    film.onplaying = () => film.classList.add('is-playing');
+    container.append(film);
+    film.play().catch(() => film.remove());
+  };
+
+  // Place sparks in the painting's coordinate space, including the crop
+  // on a phone. Release each one as soon as its brief flight ends.
+  function spellSparks(layer, image) {
+    if (!U.scrollMotionAllowed() || !layer.isConnected || document.hidden || !image.animate) return;
+    const {clientWidth: width, clientHeight: height} = layer;
+    if (!width || !height || !image.naturalWidth) return;
+    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
+    const [x, y] = getComputedStyle(image).objectPosition.split(' ').map(value => parseFloat(value) / 100);
+    const left = (width - image.naturalWidth * scale) * x + .669 * image.naturalWidth * scale;
+    const top = (height - image.naturalHeight * scale) * y + .468 * image.naturalHeight * scale;
+    const travel = (x, y, size) => `translate(${x}px,${y}px) scale(${size})`;
+    for (let i = 0; i < 20; i++) {
+      const spark = document.createElement('i');
+      spark.className = 'ember';
+      spark.style.left = left + 'px';
+      spark.style.top = top + 'px';
+      layer.append(spark);
+      const dx = height * (.035 + (i * 17 % 31) / 110);
+      const dy = height * (i % 2 ? -.16 : .12) * (1 + i % 4 / 3);
+      const anim = spark.animate([
+        {opacity:0, transform:'none'},
+        {opacity:.95, transform:travel(-dx * .22, dy * .25, 1), offset:.15},
+        {opacity:.7, transform:travel(-dx * .72, dy * .6 - 7, .75), offset:.52},
+        {opacity:0, transform:travel(-dx, dy - 44, .15)},
+      ], {duration:1200 + i % 5 * 170, delay:350 + 116 * i, fill:'backwards', easing:'ease-out'});
+      anim.onfinish = () => spark.remove();
+    }
+  }
+
+  function bindScenes(page) {
+    const hero = page.querySelector('.mainmenu-hero');
+    const backdrop = hero?.querySelector('.lobby-scene');
+    if (!backdrop || hero.querySelector('.lobby-scenes')) return;
+    const scenes = [['dragonfall', 'Dragonfall'], ['duelist', 'Arcane duelist'], ['orrery', 'Observatory']];
+    const controls = document.createElement('div');
+    controls.className = 'lobby-scenes';
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', 'Choose menu artwork');
+    const chevron = '<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.8" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+    controls.innerHTML = `<button type="button" aria-label="Previous artwork">${chevron}</button>
+      ${scenes.map(([id, title]) => `<button type="button" data-art="${id}" title="${title}" aria-label="${title}"></button>`).join('')}
+      <button type="button" aria-label="Next artwork">${chevron}</button>`;
+    hero.append(controls);
+    const options = [...controls.querySelectorAll('[data-art]')];
+    let current = 0;
+    const select = (index, initial = false) => {
+      if (!initial && hero.closest('.lobby-intro')?.getBoundingClientRect().top < 0 &&
+          hero.getBoundingClientRect().bottom > 0) {
+        page.scrollIntoView({behavior:U.scrollMotionAllowed() ? 'smooth' : 'auto', block:'start'});
+      }
+      current = (index + scenes.length) % scenes.length;
+      const [id] = scenes[current];
+      options.forEach((button, i) => button.setAttribute('aria-pressed', String(i === current)));
+      if (backdrop.dataset.scene === id) return;
+      backdrop.dataset.scene = id;
+      const next = new Image();
+      next.alt = '';
+      next.onload = () => {
+        if (backdrop.dataset.scene !== id || !backdrop.isConnected) return;
+        backdrop.replaceChildren(next);
+        if (id === 'orrery') U.playObservatory(backdrop);
+        if (id === 'dragonfall') spellSparks(backdrop, next);
+        U.writePreference('mtgMenuArt', id);
+      };
+      next.src = `./assets/menu/${id}.webp`;
+    };
+    backdrop.dataset.scene = 'dragonfall';
+    const saved = U.readPreference('mtgMenuArt', 'dragonfall');
+    select(Math.max(0, scenes.findIndex(([id]) => id === saved)), true);
+    const original = backdrop.querySelector('img');
+    const intro = () => { if (!current && original.isConnected) spellSparks(backdrop, original); };
+    if (original.complete) requestAnimationFrame(intro);
+    else original.addEventListener('load', intro, { once:true });
+    options.forEach((button, i) => { button.onclick = () => select(i); });
+    controls.firstElementChild.onclick = () => select(current - 1);
+    controls.lastElementChild.onclick = () => select(current + 1);
+    controls.onkeydown = event => {
+      if (!['ArrowLeft','ArrowRight'].includes(event.key)) return;
+      event.preventDefault();
+      select(current + (event.key === 'ArrowLeft' ? -1 : 1));
+      options[current].focus({preventScroll:true});
+    };
+  }
+
   U.bindLandingPreview = page => {
     document.body.classList.toggle('reduced-motion', U.readPreference('mtgReducedMotion', 0) === 1);
     U.bindCombatLab?.(page);
+    prepareChapters(page);
+    bindScenes(page);
     const hero = page.querySelector('.mainmenu-hero');
     const proof = page.querySelector('.mainmenu-proof');
     const live = proof?.querySelector('.mainmenu-livecheck');

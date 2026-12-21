@@ -3,18 +3,33 @@
   display:flex; align-items:center; justify-content:center; gap:10px;
 }
 #setup[data-app-view="setup"] .setuphome b {
-  font:600 24px/1 Spectral,Georgia,serif; letter-spacing:-.045em; color:#f4efe6;
+  font:600 24px/1 Spectral,Georgia,serif; letter-spacing:-.045em; color:var(--ds-text);
 }
-#setup[data-app-view="setup"] .setuphome em { font-style:normal; color:#f3c588 }
+#setup[data-app-view="setup"] .setuphome em { font-style:normal; color:var(--ds-accent-bright) }
 #setup[data-app-view="setup"] {
   --setup-rule: rgba(var(--ds-accent-rgb), .24);
-  --setup-fill: linear-gradient(150deg, rgba(59, 154, 155, .075), transparent 70%), var(--ds-panel);
+  --setup-fill: linear-gradient(155deg, var(--ds-panel-raised), transparent 85%), var(--ds-panel);
+}
+#setup[data-app-view="setup"][data-setup-stage] .menuhead {
+  gap: 20px !important;
+  box-shadow: none !important;
+}
+#setup[data-app-view="setup"][data-setup-stage] .setuphero {
+  padding-top: 0 !important;
+}
+#setup[data-app-view="setup"][data-setup-stage] .setuphero .menu-kicker {
+  display: flex; align-items: center; gap: 10px;
+  color: var(--ds-accent-bright); font: 750 11px/1.4 var(--ds-font-body); letter-spacing: .18em;
+}
+#setup[data-app-view="setup"] .setuphero .menu-kicker::before {
+  content: ''; width: 22px; height: 1px; background: var(--ds-accent);
 }
 #setup[data-app-view="setup"][data-setup-stage] .setuphero .title {
   font-family: 'Spectral', Georgia, serif !important;
   font-weight: 600 !important;
   line-height: 1.07 !important;
   letter-spacing: -.035em !important;
+  margin: 6px 0 !important;
   text-wrap: balance;
 }
 #setup[data-app-view="setup"][data-setup-stage] .setuphero .subtitle {
@@ -23,12 +38,17 @@
   margin-top: 8px;
 }
 #setup[data-app-view="setup"] .setupsteps {
-  border-color: var(--setup-rule);
-  background: rgba(var(--ds-table-rgb), .88);
+  border: 0;
+  background: none;
+  padding: 0;
 }
-#setup[data-app-view="setup"] .setupstep.on { color: var(--ds-accent-bright); }
-#setup[data-app-view="setup"] .setupstep > span { border-radius: 50%; }
-#setup[data-app-view="setup"] .setupstep:disabled { opacity: .76; }
+#setup[data-app-view="setup"] .setupstep { color: var(--ds-copy); text-shadow: 0 1px 6px var(--ds-table); }
+#setup[data-app-view="setup"] .setupstep.on { color: var(--ds-accent-bright); background: transparent; }
+#setup[data-app-view="setup"] .setupstep > span { border-radius: 50%; text-shadow: none; }
+#setup[data-app-view="setup"] .setupstep:disabled { opacity: .88; }
+#setup[data-app-view="setup"] .setupstep:not(:last-child)::after { background: var(--ds-line); }
+#setup[data-app-view="setup"] .setupstep.on > span { box-shadow: 0 0 18px rgba(var(--ds-accent-rgb), .28); }
+#setup[data-app-view="setup"] .setupstep:not(.on):hover:enabled { color: var(--ds-accent-bright); }
 
 /* Deck library */
 #setup[data-app-view="setup"][data-setup-stage="deck"] .menuhead {
@@ -36,9 +56,9 @@
   padding-inline: max(32px, calc((100% - 1312px) / 2)) !important;
   border-bottom-color: var(--setup-rule) !important;
   background:
-    linear-gradient(95deg, var(--ds-table) 0%, rgba(var(--ds-table-rgb), .93) 35%, rgba(var(--ds-table-rgb), .35) 75%, rgba(var(--ds-table-rgb), .64)),
-    linear-gradient(to top, var(--ds-table), transparent 58%, rgba(var(--ds-table-rgb), .58)),
-    url('../assets/backgrounds/commander-war-room.webp') 70% 43% / cover !important;
+    linear-gradient(90deg, var(--ds-table) 35%, transparent 64%, rgba(var(--ds-table-rgb), .22)),
+    linear-gradient(to top, rgba(var(--ds-table-rgb), .88), transparent 45%, rgba(var(--ds-table-rgb), .42)),
+    url('../assets/menu/duelist.webp') right 32% / max(65%, 720px) auto no-repeat var(--ds-table) !important;
 }
 #setup[data-app-view="setup"][data-setup-stage="deck"] .setuphero .title {
   font-size: clamp(36px, calc(3.7 * var(--vwu)), 54px) !important;
@@ -51,6 +71,29 @@
 #setup[data-setup-stage="deck"] .surprisedeck:hover:not(:disabled) { border-color: var(--ds-accent); }
 #setup[data-setup-stage="deck"] .decktoolbar .deckbrowsebar { align-items: center; }
 #setup[data-setup-stage="deck"] .decktoolbar .deckresultcount { color: var(--ds-copy); }
+#setup .deckmanafilters { display: none; }
+@media (min-width: 1181px) {
+  #setup[data-setup-stage="deck"] .decktoolbar .deckfilteroptions {
+    grid-template-columns: auto 114px 106px 154px auto;
+  }
+  #setup .deckfilteroptions label:has([data-filter="color"]) { display: none; }
+  #setup .deckmanafilters { display: flex; gap: 2px; padding-inline: 4px; }
+  #setup .decktoolbar .deckmanafilters button {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  #setup .deckmanafilters img { border-radius: 50%; }
+  #setup .deckmanafilters button:hover img { box-shadow: 0 0 12px rgba(var(--ds-accent-rgb), .44); }
+  #setup .deckmanafilters button[aria-pressed="true"] img {
+    outline: 2px solid var(--ds-accent);
+    outline-offset: 3px;
+  }
+}
 #setup[data-setup-stage="deck"] .decktoolbar .deckfilteroptions select:not(:has(option[value="all"]:checked)),
 #setup[data-setup-stage="deck"] .decktoolbar .deckviewchoices [aria-pressed="true"] {
   color: var(--ds-accent-bright);
@@ -76,64 +119,149 @@
 #setup[data-setup-stage="deck"][data-deck-view] .deckcard {
   background: var(--setup-fill) !important;
   border-color: var(--ds-line-soft) !important;
-  border-radius: 12px !important;
+  border-radius: 14px !important;
 }
 #setup[data-setup-stage="deck"][data-deck-view] .deckcard:is(:hover, :focus-visible, .selected) {
   border-color: var(--ds-accent) !important;
 }
 #setup[data-deck-view="gallery"] .decknew {
-  padding: 1px 5px;
+  padding: 2px 6px;
   margin: 0;
   color: var(--ds-accent-bright);
   border-radius: 4px;
-  background: rgba(var(--ds-accent-rgb), .11);
+  background: rgba(var(--ds-table-rgb), .8);
   letter-spacing: .04em;
   white-space: nowrap;
 }
-#setup[data-deck-view="gallery"] .deckedition { display: flex; align-items: center; gap: 4px 7px; flex-wrap: wrap; }
-#setup[data-deck-view="gallery"] .deckexperience { font-size: 11px; color: var(--ds-muted); }
+#setup[data-deck-view="gallery"] .deckentry:not([data-imported-deck-id]) .deckeditionlabel { display: none; }
+#setup[data-deck-view="gallery"] .deckedition .decknew { font: 750 10px/1.4 var(--ds-font-body); }
+#setup[data-deck-view="gallery"] .deckcardheading { position: static; }
+#setup[data-deck-view="gallery"] .deckcard .deckcolors {
+  position: absolute; left: 12px; top: calc(var(--portrait-h) - 30px);
+  margin: 0 !important;
+}
+#setup[data-deck-view="gallery"] .deckcard .deckmana { width: 19px !important; height: 19px !important; }
+#setup[data-deck-view="gallery"] .deckcard .deckvisual { position: relative; overflow: hidden; }
+#setup[data-deck-view="gallery"] .deckcard .deckvisual::after {
+  height: 66%; background: linear-gradient(transparent, rgba(var(--ds-panel-rgb), .3), var(--ds-panel));
+}
+#setup[data-deck-view="gallery"] .deckcard {
+  --portrait-h: clamp(130px, calc(11 * var(--vwu)), 170px);
+}
+#setup[data-deck-view="gallery"] .deckcard .deckportraits { height: var(--portrait-h); }
+#setup[data-deck-view="gallery"] .deckcard .deckedition {
+  position: absolute; top: calc(var(--portrait-h) - 29px); right: 12px; padding: 0;
+  z-index: 1;
+}
+#setup[data-deck-view="gallery"] .deckcard .deckselectedmark,
+#setup[data-deck-view="gallery"] [data-imported-deck-id] .deckedition {
+  position: absolute; top: 10px; left: 9px; right: auto; z-index: 1; padding: 5px 7px;
+  background: rgba(var(--ds-table-rgb), .88); color: var(--ds-accent-bright);
+  border-radius: 6px;
+}
+#setup[data-deck-view="gallery"] .deckcard .deckexperience {
+  display: flex; align-items: center;
+  min-height: 40px; margin-top: auto; font-size: 11px; color: var(--ds-muted);
+}
+#setup[data-deck-view="gallery"] .deckcard .deckinfo {
+  position: static; gap: 5px; padding: 4px 13px 2px !important;
+}
+#setup[data-deck-view="gallery"] .deckcard .deckinfo::after {
+  content: ''; position: absolute; inset: auto 13px 44px; height: 1px; background: var(--ds-line-soft);
+}
+#setup[data-deck-view="gallery"] .deckentry .deckchoose,
+#setup[data-deck-view="compact"] .deckentry .deckchoose {
+  position: absolute; bottom: 1px; right: 1px;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 0 14px;
+  min-height: 44px;
+  background: transparent; border: none; border-radius: 8px;
+  font: 750 13px/1 var(--ds-font-body); color: var(--ds-accent-bright);
+  cursor: pointer;
+}
+#setup .deckchoose .gameicon { width: 14px; height: 14px; }
+#setup[data-deck-view] .deckentry .deckchoose:is(:hover, :focus-visible) {
+  background: var(--ds-accent-bright); color: var(--ds-accent-ink);
+}
+/* Compact rows give the art and the two actions their own columns. */
+#setup[data-deck-view="compact"] .deckentry .deckcard {
+  grid-template-columns: clamp(86px, calc(11 * var(--vwu)), 140px) minmax(0, 1fr) 86px !important;
+  grid-template-rows: auto 1fr;
+  min-height: 124px !important;
+}
+#setup[data-deck-view="compact"] .deckcard .deckportraits { position: absolute; inset: 0; overflow: hidden; }
+#setup[data-deck-view="compact"] .deckcard .deckcardheading { padding: 12px 0 0 14px; gap: 4px; }
+#setup[data-deck-view="compact"] .deckcard .deckname { min-height: 0; }
+#setup[data-deck-view="compact"] .deckcard .deckinfo {
+  display: grid !important; align-content: start; grid-template-columns: auto 1fr;
+  gap: 4px 12px; padding: 4px 0 12px 14px !important;
+}
+#setup[data-deck-view="compact"] .deckcard :is(.deckcmd,.deckstyle) { grid-column: 1 / -1; }
+#setup[data-deck-view="compact"] .deckcard .deckstyle { grid-row: 2; color: var(--ds-muted) !important; }
+#setup[data-deck-view="compact"] .deckcard .deckstyle.deck-card-match { color: var(--ds-accent-bright) !important; }
+#setup[data-deck-view="compact"] .deckcard .deckexperience { border: 0; padding-inline: 0; font-size: 11px; }
+#setup[data-deck-view="compact"] .deckcard .deckset { display: none !important; }
+#setup[data-deck-view="compact"] .deckcard .deckcolors { grid-row: 3; align-self: center; justify-content: flex-start !important; }
+#setup[data-deck-view="compact"] .deckentry .deckchoose { padding-inline: 10px; }
+@media (max-width: 960px) {
+  #setup[data-deck-view="compact"] .deckentry .deckcard {
+    grid-template-columns: 23% minmax(0, 1fr) 60px !important;
+  }
+  #setup[data-deck-view="compact"] .deckcard .deckinfo { grid-template-columns: minmax(0, 1fr); }
+  #setup[data-deck-view="compact"] .deckcard .deckexperience,
+  #setup[data-deck-view="compact"] .deckentry .deckchoose .gameicon { display: none; }
+}
 #setup[data-deck-view="gallery"] .deckcard .deckname {
   min-height: 0;
-  font-size: 18px !important;
+  font: 600 21px/1.15 Spectral, Georgia, serif !important;
   line-height: 1.2 !important;
   letter-spacing: -.016em;
 }
-#setup[data-deck-view="gallery"] .deckcard .deckstyle { font-size: 12px !important; }
-#setup[data-deck-view="gallery"] .deckcardheading { gap: 6px; }
-#setup[data-deck-view="gallery"] .deckinfo { gap: 6px; }
-#setup[data-deck-view="gallery"] .deckcard .deckcmd b { color: var(--ds-copy); font-weight: 600; }
+#setup[data-deck-view="gallery"] .deckcard .deckstyle { font-size: 12px !important; margin-bottom: 6px !important; }
+#setup[data-deck-view="gallery"] .deckcard .deckstyle:not(.deck-card-match) { color: var(--ds-muted) !important; }
+#setup[data-deck-view="gallery"] .deckcard .deckcmd b { color: var(--ds-copy); font-weight: 650; }
 
 /* Pod & review */
 #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .menuhead {
-  min-height: clamp(232px, calc(32 * var(--vhu)), 340px);
-  padding-bottom: 32px !important;
+  min-height: 0;
+  padding-bottom: 28px !important;
+}
+#setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .setupheroart img {
+  width: min(56%, 820px); object-position: 50% 16%;
 }
 #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .setuphero .title {
   margin-top: 10px;
-  font-size: clamp(42px, calc(4.8 * var(--vwu)), 72px) !important;
+  font-size: clamp(36px, calc(3.7 * var(--vwu)), 54px) !important;
 }
-#setup[data-setup-stage="pod"] .podchapter { padding-block: 38px; }
-#setup[data-setup-stage="pod"] .podsectionhead { margin-bottom: 20px; }
+#setup[data-setup-stage="pod"] .podchapter { padding-block: 24px; }
+#setup[data-setup-stage="pod"] .podsectionhead { margin-bottom: 16px; }
 #setup[data-setup-stage="pod"] .podsectionhead h3,
 #setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary b {
-  font-size: clamp(28px, calc(2.8 * var(--vwu)), 42px);
+  font: 600 clamp(26px, calc(2.5 * var(--vwu)), 36px)/1.1 Spectral, Georgia, serif;
   letter-spacing: -.028em;
   line-height: 1.1;
   overflow-wrap: anywhere;
   color: var(--ds-text);
 }
 #setup[data-setup-stage="pod"] .podsectionhead h3 { margin-block: 9px 6px; }
-#setup[data-setup-stage="pod"] .podsectionhead p { font-size: 15px; }
+#setup[data-setup-stage="pod"] .podsectionhead p { font-size: 14px; }
 #setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary { margin-bottom: 14px !important; }
 #setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary > span { gap: 7px; }
 #setup[data-setup-stage="pod"] .podseatintro .cmdbox > .pbtn { margin-top: 14px; min-height: 44px; border-radius: 10px; }
 #setup[data-setup-stage="pod"] .podseatintro .matchtypechoices { margin-top: 10px; }
 #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn,
 #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn {
-  min-height: 74px;
+  min-height: 62px;
   justify-content: center;
   border-radius: 12px;
-  padding: 14px 16px;
+  padding: 10px 16px;
+}
+#setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn.selected,
+#setup[data-setup-stage="pod"] .podseatintro .matchtypebtn.selected {
+  color: var(--ds-accent-bright) !important;
+  background: linear-gradient(100deg, rgba(var(--ds-accent-rgb), .16), rgba(var(--ds-accent-rgb), .06)) !important;
+  border-color: var(--ds-accent) !important;
+  box-shadow: none !important;
 }
 #setup[data-setup-stage="pod"] .podstage .opponentcount b,
 #setup[data-setup-stage="pod"] .podstage :is(.difficultyrow, .liveplayerchoices) .pbtn { font-size: 19px; }
@@ -142,8 +270,34 @@
   background: var(--setup-fill) !important;
   gap: 14px;
 }
-#setup[data-setup-stage="pod"] .botdeckpreview { padding-top: 50%; }
+#setup[data-setup-stage="pod"] .botdeckpreview { padding-top: max(146px, 44%); }
 #setup[data-setup-stage="pod"] .botdeckpreview::after { inset: 20% 0 0; background: linear-gradient(transparent, rgba(var(--ds-table-rgb), .9)); }
+#setup[data-setup-stage="pod"] .botdeckpreview.is-random {
+  background: radial-gradient(ellipse at 80% 60%, rgba(var(--ds-accent-rgb), .16), transparent 66%), var(--ds-table);
+}
+#setup[data-setup-stage="pod"] .botdeckpreview.is-random > img {
+  inset: 14% 5% auto auto; height: 108%; rotate: 12deg; translate: none;
+}
+#setup[data-setup-stage="pod"] .botdeal {
+  position: absolute; z-index: 2; inset: 9px auto auto 14px;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 0 14px;
+  border: 1px solid var(--setup-rule); border-radius: 10px;
+  background: rgba(var(--ds-table-rgb), .88);
+  color: var(--ds-accent-bright); font: 700 13px/1 var(--ds-font-body);
+  cursor: pointer;
+}
+#setup[data-setup-stage="pod"] .botdeal:hover { border-color: var(--ds-accent); }
+#setup[data-setup-stage="pod"] .botdeal .gameicon { width: 17px; height: 17px; }
+#setup[data-setup-stage="pod"] .botdeckcopy { left: 16px; right: 16px; }
+#setup[data-setup-stage="pod"] .botdeckcopy b {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+}
+#setup[data-setup-stage="pod"] .liveplayercount > span { display: none; }
+#setup[data-setup-stage="pod"] .livepodinfo {
+  max-width: none; padding: 20px 24px;
+  background: linear-gradient(100deg, var(--ds-panel) 20%, rgba(var(--ds-panel-rgb), .72)), url('../assets/menu/duelist.webp') right 32% / cover;
+}
 #setup[data-setup-stage="pod"] .podstage .podactions .pbtn,
 #setup[data-setup-stage="review"] .reviewactions .pbtn { border-radius: 10px; min-height: 48px; }
 #setup[data-setup-stage="review"] .ct-review-seat { background: var(--setup-fill); }
@@ -154,30 +308,47 @@
 #setup[data-setup-stage="review"] .reviewrules dd { text-transform: none; }
 #setup[data-setup-stage="review"] .reviewrules dd::first-letter { text-transform: uppercase; }
 @media (min-width: 701px) and (max-width: 900px) {
+  #setup[data-app-view="setup"][data-setup-stage] .menuhead {
+    grid-template-areas: 'brand steps' 'hero hero' !important;
+    grid-template-columns: auto 1fr !important;
+  }
+  #setup[data-app-view="setup"] .setupsteps { max-width: 364px; }
   #setup[data-app-view="setup"] .setupsteps { justify-content: center; }
   #setup[data-app-view="setup"] .setupstep { flex: 1; justify-content: center; padding-inline: 6px; }
 }
 
 @media (max-width: 760px) {
-  #setup[data-app-view="setup"][data-setup-stage="deck"] .menuhead { padding-inline: 14px !important; }
+  #setup[data-app-view="setup"][data-setup-stage] .menuhead { gap: 14px !important; }
+  #setup[data-app-view="setup"][data-setup-stage="deck"] .menuhead {
+    padding-inline: 14px !important;
+    background-position: center, center, right -24px top !important;
+    background-size: auto, auto, max(100%, 410px) auto !important;
+  }
+  #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .setupheroart img {
+    width: 68%; mask-image: linear-gradient(90deg, transparent, black 65%);
+  }
   #setup[data-app-view="setup"][data-setup-stage="deck"] .setuphero .title { font-size: clamp(23px, 7.7vw, 36px) !important; }
   #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .menuhead {
-    min-height: 200px;
     padding: 12px 16px 22px !important;
   }
   #setup[data-app-view="setup"]:is([data-setup-stage="pod"], [data-setup-stage="review"]) .setuphero .title {
     font-size: clamp(29px, 8.5vw, 40px) !important;
   }
-  #setup[data-app-view="setup"][data-setup-stage] .setuphero .subtitle { font-size: 13px !important; line-height: 1.45; }
+  #setup[data-app-view="setup"][data-setup-stage] .setuphero .subtitle { display: none; }
+  #setup[data-app-view="setup"][data-setup-stage] .setuphero .menu-kicker { font-size: 10px; }
+  #setup[data-app-view="setup"][data-setup-stage] .setuphero .title { margin-bottom: 0 !important; }
   #setup[data-setup-stage="deck"] .decktoolbar .deckbrowsebar { column-gap: 4px; }
   #setup[data-setup-stage="deck"] .decktoolbar .deckpagination { align-items: center; }
   #setup[data-setup-stage="deck"] .decktoolbar .deckpagination select { max-width: 106px; }
-  #setup[data-deck-view="gallery"] .deckcard .deckname { font-size: 16px !important; }
+  #setup[data-deck-view="gallery"] .deckcard .deckname { font-size: 17px !important; }
   #setup[data-deck-view="gallery"] .deckcardheading { min-height: 0; padding-block-start: 10px; }
   #setup[data-deck-view="gallery"] .deckcard .deckinfo { gap: 5px; padding-top: 6px !important; }
   #setup[data-deck-view="gallery"] .deckcard .deckstyle { min-height: 0; }
-  #setup[data-deck-view="gallery"] .deckportraits,
-  #setup[data-deck-view="gallery"] .deckvisual.partners .deckportraits { height: clamp(96px, 30vw, 154px); }
+  #setup[data-deck-view="gallery"] .deckcard { --portrait-h: clamp(96px, 30vw, 154px); }
+  #setup[data-deck-view="gallery"] .deckcard .deckmana { width: 15px !important; height: 15px !important; }
+  #setup[data-deck-view="gallery"] .deckcard .deckinfo { padding-inline: 10px !important; }
+  #setup[data-deck-view="gallery"] .deckcard .deckexperience { font-size: 10px; }
+  #setup[data-deck-view="gallery"] .deckentry .deckchoose { padding-inline: 10px; gap: 3px; font-size: 12px; }
   #setup[data-setup-stage="pod"] .podchapter { padding-block: 26px; }
   #setup[data-setup-stage="pod"] .podstage .podseatintro { gap: 18px; }
   #setup[data-setup-stage="pod"] .podseatintro .cmdchip img { width: 52px !important; height: 52px !important; }
@@ -197,7 +368,7 @@
   #setup[data-setup-stage="pod"] .podstage :is(.difficultyrow, .liveplayerchoices) .pbtn { font-size: 16px; }
   #setup[data-setup-stage="pod"] .podstage .botstyles:has(> .botconfig:nth-child(2):last-child),
   #setup[data-setup-stage="pod"] .podstage .botstyles:has(> .botconfig) { grid-template-columns: minmax(0, 1fr); }
-  #setup[data-setup-stage="pod"] .botdeckpreview { padding-top: clamp(114px, 36vw, 180px); }
+  #setup[data-setup-stage="pod"] .botdeckpreview { padding-top: clamp(146px, 36vw, 180px); }
   #setup[data-setup-stage="pod"] .botdeckcopy { left: 14px; right: 14px; }
   #setup[data-setup-stage="pod"] .podstage .botconfig { gap: 12px; }
   #setup[data-setup-stage="pod"] .podstage .botconfig > :is(.botstylerow, .botfields, .botstyleinfo, .styledesc) { margin-inline: 14px; }
@@ -213,11 +384,26 @@
   #setup[data-setup-stage="review"] .ct-review-change { padding-inline: 4px; }
 }
 @media (max-width: 370px) {
+  #setup[data-deck-view="gallery"] .deckentry .deckchoose .gameicon { display: none; }
   #setup[data-deck-view="gallery"] .deckcard .deckname { font-size: 15px !important; }
   #setup[data-setup-stage="deck"] .decktoolbar .deckpagination { gap: 1px; }
   #setup[data-setup-stage="deck"] .decktoolbar .deckpagination select { max-width: 87px; }
   #setup[data-setup-stage="deck"] .decktoolbar .deckresultcount { font-size: 10px; }
   #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn { padding-inline: 6px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.reduced-motion) #setup .botdeckpreview.is-dealt > img {
+    animation: setupDeal var(--ds-t-slow) var(--ds-ease-out) backwards;
+  }
+  body:not(.reduced-motion) #setup .deckmanafilters img,
+  body:not(.reduced-motion) #setup .deckcard .deckart {
+    transition: scale var(--ds-t-slow) var(--ds-ease-out);
+  }
+  body:not(.reduced-motion) #setup .deckmanafilters button:hover img { scale: 1.12; }
+  body:not(.reduced-motion) #setup .deckentry:is(:hover, :focus-within) .deckart { scale: 1.045; }
+}
+@keyframes setupDeal {
+  from { opacity: .3; transform: perspective(680px) rotateY(-38deg) translateY(8px); }
 }
 @media (max-height: 600px) {
   #setup[data-setup-stage="deck"] .decktoolbar:has(.filters-open) { position: static; }

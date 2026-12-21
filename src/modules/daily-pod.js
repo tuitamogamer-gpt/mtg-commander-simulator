@@ -150,24 +150,14 @@
   }
 
   U.bindDailyPod = (page, start) => {
-    const target = page.querySelector('.mainmenu-hero');
-    if (!target) return;
-    let button = page.querySelector('.pod-today');
-    if (!button) {
-      button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'pod-today';
-      target.after(button);
-    }
+    const button = page.querySelector('.pod-today');
+    if (!button) return;
     const today = dayNow();
-    const { row, rivals } = lineup(today);
+    const { row } = lineup(today);
     const result = status(results()[iso(today)]);
-    button.innerHTML = `<img src="${row[2]}" alt=""><span class="pod-name">
-      <small>Daily pod &nbsp; / &nbsp; ${dateLabel(today)}${result ? ' · ' + result : ''}</small>
-      <b>${esc(row[0])}</b></span>
-      <span class="pod-rivals"><span>${rivals.map(({ row }) => `<img alt="" src="${row[2]}">`).join('')}</span>
-        <span><b>Three AI rivals</b><small>Same opening hand for everyone</small></span></span>
-      <strong>View challenge ${icon}</strong>`;
+    button.querySelector('img').src = row[2];
+    button.querySelector('small').textContent = `${row[0]}${result ? ' · ' + result : ''}`;
+    button.title = `${dateLabel(today)} · ${row[1]} against three AI rivals`;
     button.onclick = () => openChallenge(dayNow(), start);
     const url = new URL(location.href);
     const shared = getDay(url.searchParams.get('daily'));
