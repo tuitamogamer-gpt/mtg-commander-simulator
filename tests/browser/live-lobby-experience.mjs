@@ -89,6 +89,8 @@ async function mount(page, { guest = false, failedJoin = false } = {}) {
       onHostStart() {
         window.hostStarts += 1;
         if (window.startFailure) throw Error(window.startFailure);
+        window._game = {};
+        return window._game;
       },
       onBack() { window.backCalls += 1; document.querySelector('#lobby-root').textContent = 'Back at setup'; } });
   }, { guest, failedJoin });
@@ -356,6 +358,47 @@ try {
   await page.waitForFunction(() => !document.querySelector('.online-reconnect-dialog'));
   assert.equal(await page.evaluate(() => window.calls.at(-1).type), 'resume');
   check('reconnect dialog contains focus, cannot dismiss the required pause, and resumes only when connected');
+
+  await mount(page);
+  await page.evaluate(() => {
+    window.room.phase = 'running';
+    window.publish();
+    window.room.phase = 'paused';
+    window.room.pause = {reason: 'player-disconnected', seat: 1};
+    window.publish();
+    window.room.seats[1].connected = true;
+    window.publish();
+    window.room.seats[1].connected = false;
+    window.publish();
+  });
+  await page.waitForTimeout(650);
+  assert.equal(await page.evaluate(() => window.calls.length), 0);
+  await page.evaluate(() => {
+    window.rejectDispatch = true;
+    window.room.seats[1].connected = true;
+    window.publish();
+    window.publish();
+  });
+  await page.locator('.online-reconnect-error').getByText('Connection interrupted. Try again.').waitFor();
+  await page.waitForTimeout(650);
+  assert.deepEqual(await page.evaluate(() => window.calls.map(item => item.type)), ['resume']);
+  await page.locator('.online-resume').click();
+  await page.waitForFunction(() => window.room.phase === 'running');
+  check('a second disconnect cancels automatic resume and a rejected attempt leaves a working manual retry');
+
+  await page.evaluate(() => {
+    const now = Date.now();
+    window.room.phase = 'paused';
+    window.room.seats[1].connected = false;
+    window.publish();
+    Date.now = () => now + 20000;
+    window.room.seats[1].connected = true;
+    window.publish();
+  });
+  await page.waitForTimeout(650);
+  assert.equal(await page.evaluate(() => window.room.phase), 'paused');
+  assert.equal(await page.locator('.online-resume').isEnabled(), true);
+  check('a long absence leaves the table paused for the host');
 
   assert.deepEqual(errors, []);
   writeFileSync(`${out}/report.json`, JSON.stringify({ checks, errors }, null, 2));

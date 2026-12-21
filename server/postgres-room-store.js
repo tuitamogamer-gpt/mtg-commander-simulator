@@ -15,6 +15,7 @@ export class PostgresRoomStore {
     this.observedRooms = new Set();
     this.subscriber = null;
     this.connecting = null;
+    this.publishing = false;
     this.retry = null;
     this.closed = false;
   }
@@ -55,7 +56,25 @@ export class PostgresRoomStore {
     }
   }
 
-  async publish(room) { await this.pool.query('SELECT pg_notify($1,$2)', [CHANNEL, room]); }
+  async publish(room, alreadyNotified) {
+    // The committing server already sent the board to its own sockets. When
+    // it is the only listener, NOTIFY through its LISTEN session so we can
+    // recognize the echo without changing the payload other workers expect.
+    const sender = !this.connecting && !this.publishing && this.listeners.size === 1 &&
+      this.listeners.has(alreadyNotified) && this.subscriber;
+    const query = 'SELECT pg_notify($1,$2)', values = [CHANNEL, room];
+    if (sender) {
+      this.publishing = true;
+      try {
+        await sender.query({ text: query, values, query_timeout: 3000 });
+        return;
+      } catch {
+        // The last socket can close the listener mid-query. A repeated
+        // notification is safe because clients already filter revisions.
+      } finally { this.publishing = false; }
+    }
+    await this.pool.query(query, values);
+  }
 
   notify(room) {
     if (!/^[a-z0-9-]{12,64}$/.test(room)) return;
@@ -97,13 +116,16 @@ export class PostgresRoomStore {
     };
     client.on('error', disconnected);
     client.on('end', disconnected);
+    let listenerPid;
     client.on('notification', event => {
-      if (event.channel === CHANNEL) this.notify(event.payload);
+      if (event.channel !== CHANNEL || listenerPid && event.processId === listenerPid) return;
+      this.notify(event.payload);
     });
     this.connecting = (async () => {
       try {
         await client.connect();
-        await client.query(`LISTEN ${CHANNEL}`);
+        const [, pid] = await client.query(`LISTEN ${CHANNEL}; SELECT pg_backend_pid() AS pid`);
+        listenerPid = pid.rows[0].pid;
         if (this.subscriber !== client || !this.listeners.size || this.closed) {
           if (this.subscriber === client) this.subscriber = null;
           await client.end();

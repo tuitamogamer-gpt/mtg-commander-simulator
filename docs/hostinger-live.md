@@ -1,8 +1,8 @@
 # Commander serveri na Hostinger VPS-u
 
-Server za Live sobe (multiplejer) i servis za naloge rade na Hostinger VPS-u od
-21. 11. 2026. Ovde piše šta je postavljeno, kako se održava i kako se menja.
-Engleski opis arhitekture je u [deployment.md](deployment.md).
+> **Arhivsko uputstvo za VPS od 21. 11. 2026.** Produkcija sada koristi
+> Vercel funkcije `/api/ws` i `/api/account` na domenu igre i PostgreSQL.
+> Za trenutnu konfiguraciju i proveru servisa pogledaj [deployment.md](deployment.md).
 
 ## Šta je postavljeno
 

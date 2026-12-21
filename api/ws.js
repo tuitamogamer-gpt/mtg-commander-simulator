@@ -261,7 +261,6 @@ export function createCommanderLiveServer({
     // Cross-worker reads/publications can finish out of order. An older
     // connection ID must never eject a seat whose newer join was accepted.
     if (state.revision < client.lastRevision) return;
-    client.lastRevision = state.revision;
     const seat = state.seats.find(item => item.playerId === client.playerId);
     if (!seat || seat.connectionId !== client.connectionId) {
       // A reconnect replaces the old transport. Never send a private view to
@@ -269,6 +268,10 @@ export function createCommanderLiveServer({
       client.ws.close(4001, 'This seat reconnected in another connection.');
       return;
     }
+    // A local commit, its pub/sub echo and the final join reply can all carry
+    // the same revision. Each socket needs its private view just once.
+    if (state.revision === client.lastRevision) return;
+    client.lastRevision = state.revision;
     safeSend(client.ws, {
       type: 'state',
       status: 'playing',
@@ -312,7 +315,7 @@ export function createCommanderLiveServer({
       // The mutation is already durable. A notification failure must not turn
       // a committed action into a rejection that could be applied again.
       for (let attempt = 0; attempt < 3; attempt++) {
-        try { await store.publish(room); break; }
+        try { await store.publish(room, onRoomChanged); break; }
         catch (error) {
           if (attempt < 2) await delay(100 * (attempt + 1));
           else console.error('Commander Live notification failed after commit:', error.message);

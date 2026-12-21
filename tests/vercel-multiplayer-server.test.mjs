@@ -57,6 +57,59 @@ function socketHarness(url, playerId) {
   };
 }
 
+test('each socket receives each revision once, with a separate acknowledgement for every retry', async t => {
+  const store = createMemoryRoomStore();
+  const server = createCommanderLiveServer({ store });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const room = 'dedupe-state-000000001';
+  const base = `ws://127.0.0.1:${server.address().port}/api/ws?room=${room}`;
+  const playerId = 'dedupe-host-000000001';
+  const host = socketHarness(`${base}&create=1`, playerId);
+  const guest = socketHarness(base, 'dedupe-guest-00000001');
+  const clients = [host, guest];
+  t.after(async () => {
+    clients.forEach(client => client.ws.terminate());
+    await new Promise(resolve => server.close(resolve));
+  });
+  const created = await host.join();
+  const joined = await guest.join();
+  const requestId = `action:v1:${webcrypto.randomUUID()}:1`;
+  const packet = JSON.stringify({ type: 'action', requestId, action: { type: 'configure', deckId: 'Abzan Armor', ready: true } });
+  const isAck = message => message.type === 'actionAck' && message.requestId === requestId;
+  host.ws.send(packet);
+  host.ws.send(packet);
+  await host.waitFor(message => isAck(message) && host.messages.filter(isAck).length === 2);
+  const configured = await guest.waitFor(message => message.view?.seats[0].ready);
+  assert.equal(configured.view.revision, joined.view.revision + 1);
+  await store.publish(room);
+  const closed = once(guest.ws, 'close');
+  const replacement = socketHarness(base, 'dedupe-guest-00000001');
+  clients.push(replacement);
+  const rejoined = await replacement.join();
+  assert.equal(rejoined.view.you, 1);
+  assert.equal((await closed)[0], 4001);
+  const revisions = client => client.messages.filter(message => message.type === 'state').map(message => message.view.revision);
+  await store.publish(room);
+  // Pong follows all earlier state frames on each open connection.
+  for (const client of [host, replacement]) {
+    const flushed = once(client.ws, 'pong');
+    client.ws.ping();
+    await flushed;
+  }
+  assert.deepEqual(revisions(host), [created.view.revision, joined.view.revision, configured.view.revision, rejoined.view.revision]);
+  assert.deepEqual(revisions(guest), [joined.view.revision, configured.view.revision]);
+  assert.deepEqual(revisions(replacement), [rejoined.view.revision]);
+
+  // Ownership is checked even when the revision matches a frame already sent.
+  const state = await store.get(room);
+  state.seats[0].connectionId = 'different-connection';
+  await store.set(room, state);
+  const revoked = once(host.ws, 'close');
+  await store.publish(room);
+  assert.equal((await revoked)[0], 4001);
+});
+
 test('Vercel room serves four human seats, four private views, and Player 4 decisions through real WebSockets', async t => {
   const store = createMemoryRoomStore();
   const server = createCommanderLiveServer({ store });
@@ -384,6 +437,7 @@ test('a rejected reconnect cannot subscribe to private state when storage reject
   store.withLock = withLock;
   const state = await store.get(room);
   state.views[0] = { hand: ['private-after-failed-join'] };
+  state.revision++;
   await store.set(room, state);
   await store.publish(room);
   await host.waitFor(message => message.view?.gameView?.hand?.[0] === 'private-after-failed-join');

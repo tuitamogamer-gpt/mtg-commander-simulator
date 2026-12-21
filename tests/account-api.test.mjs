@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { once } from 'node:events';
 import test from 'node:test';
-import { createAccountHandler, MemoryAccountStore, UpstashAccountStore } from '../api/account.js';
+import { createAccountHandler, createAccountStoreFromEnv, MemoryAccountStore, UpstashAccountStore } from '../api/account.js';
 
 function testServer(options = {}) {
   const store = options.store || new MemoryAccountStore();
@@ -129,6 +129,54 @@ class FailingLogoutStore extends MemoryAccountStore {
     return super.deleteSession(hash);
   }
 }
+
+test('only passive guest session reads can skip the Postgres health check', async t => {
+  const { store, call, origin } = await openServer(t);
+  store.kind = 'postgres';
+  const ping = t.mock.method(store, 'ping');
+  const sessions = t.mock.method(store, 'getSession');
+  for (const cookie of ['', 'preferences=light']) {
+    const { response, payload } = await call('session', null, cookie, { passive: 1 });
+    assert.deepEqual(payload, { ok: true, user: null, profile: null, save: null });
+    assert.equal(response.headers.get('cache-control'), 'no-store');
+    assert.equal(response.headers.has('set-cookie'), false);
+  }
+  const url = `${origin}/api/account?action=session&passive=1`;
+  assert.equal((await fetch(url, { headers: { Origin: 'https://another.example' } })).status, 403);
+  assert.equal(ping.mock.callCount(), 0);
+  assert.equal(sessions.mock.callCount(), 0);
+
+  assert.equal((await call('session')).response.status, 200);
+  assert.equal(ping.mock.callCount(), 1, 'ordinary health checks reach storage');
+  await call('profile', null, '', { passive: 1 });
+  await call('session', null, 'commander_session=%FF', { passive: 1 });
+  assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 401);
+  assert.equal(ping.mock.callCount(), 4);
+});
+
+test('passive startup validates and renews signed-in sessions and clears stale cookies', async t => {
+  const { store, call } = await openServer(t);
+  store.kind = 'postgres';
+  const account = await call('register', { displayName: 'Player', email: 'startup@example.com', password: 'strong-pass-2026' });
+  await saveCheckpoint(call, account, checkpoint());
+  const active = await call('session', null, account.cookie, { passive: 1 });
+  assert.deepEqual(active.payload.user, account.payload.user);
+  assert.deepEqual(active.payload.profile, account.payload.profile);
+  assert.equal(active.payload.save.matchId, checkpoint().matchId);
+  assert.match(active.response.headers.get('set-cookie'), /HttpOnly; SameSite=Lax; Max-Age=2592000/);
+  await call('logout', {}, account.cookie);
+  const stale = await call('session', null, account.cookie, { passive: 1 });
+  assert.equal(stale.payload.user, null);
+  assert.match(stale.response.headers.get('set-cookie'), /Max-Age=0/);
+});
+
+test('a passive guest request still reports unconfigured storage', async t => {
+  const { call } = await openServer(t, { store: createAccountStoreFromEnv({}) });
+  t.mock.method(console, 'error', () => {});
+  const { response, payload } = await call('session', null, '', { passive: 1 });
+  assert.equal(response.status, 500);
+  assert.equal(payload.ok, false);
+});
 
 test('account API registers, authenticates, saves, scores once, syncs favorites, and logs out', async t => {
   const { store, call } = await openServer(t);

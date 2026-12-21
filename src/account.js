@@ -205,9 +205,11 @@ async function refresh() {
   state.loading = true;
   emit();
   try {
+    // Only the initial page load may skip the storage check for guests.
+    const query = initialReadySettled ? null : { passive: 1 };
     const result = smokeMode === 'profile'
       ? smokeSnapshot()
-      : smokeMode === 'guest' ? { user: null, profile: null, save: null } : await request('session');
+      : smokeMode === 'guest' ? { user: null, profile: null, save: null } : await request('session', null, query);
     if (generation !== sessionRequestGeneration) return false;
     const sameOwner = !!state.user && state.user.id === result.user?.id;
     let profile = sameOwner && profileGeneration !== profileMutationGeneration ? state.profile : result.profile;

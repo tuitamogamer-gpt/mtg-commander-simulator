@@ -65,7 +65,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <div class="mainmenu-proof-stat"><strong data-catalog-decks data-count-up>${Number(deckCount)}</strong><span><b>Complete decks</b><small>Find your playstyle</small></span></div>
       <div class="mainmenu-proof-stat"><strong data-count-up>4</strong><span><b>Seats at the table</b><small>The full Commander pod</small></span></div>
       <div class="mainmenu-proof-stat"><strong data-catalog-cards data-count-up>${U.landingCounts().importableCards.toLocaleString('en-US')}</strong><span><b>Importable cards</b><small>Build your own deck</small></span></div>
-      <div class="mainmenu-livecheck" data-live-state="checking" role="status" aria-live="polite"><i aria-hidden="true"></i><span><b>Checking Live rooms</b><small>Solo play is always available</small></span></div>
+      <div class="mainmenu-livecheck" data-live-state="hosted" role="status" aria-live="polite"><i aria-hidden="true"></i><span><b>Private rooms · 2–4 players</b><small>Invite friends with a link</small></span></div>
     </section>
     <section id="how-it-works" aria-labelledby="first-pod-title">
       <div class="lesson-pin">

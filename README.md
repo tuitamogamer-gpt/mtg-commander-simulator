@@ -593,8 +593,8 @@ Open **<http://127.0.0.1:8000/>**. Keep the terminal running; **Ctrl+C** stops t
 
 | Environment | What works | Additional setup |
 | --- | --- | --- |
-| Python static preview | Guest Solo, local AI, deck import, and browser-local preferences | No Redis or API credentials |
-| Full web application | Accounts, cloud saves, and Commander Live alongside Solo | Node API routes and Development Redis configuration |
+| Python static preview | Guest Solo, local AI, deck import, and browser-local preferences | No database or API credentials |
+| Full web application | Accounts, cloud saves, and Commander Live alongside Solo | Node API routes and a development database |
 | iOS bundle | Bundled Solo and a separate online view | [iOS build instructions](docs/ios.md); a Mac for Xcode |
 
 Python does not execute `api/account.js` or `api/ws.js`. For the full application, configure the Development environment from [Deployment](docs/deployment.md), then run `vercel dev --listen 3000` (`vercel.cmd dev --listen 3000` in Windows PowerShell). Use **<http://localhost:3000/>** for that server.
@@ -612,7 +612,7 @@ Built-in deck artwork is bundled locally. Other catalog cards and unresolved alt
 | Startup catalog | [src/app-startup.js](src/app-startup.js), [src/oracle-startup/](src/oracle-startup/), [src/oracle-catalog-full.js](src/oracle-catalog-full.js), [scripts/build-startup-catalog.mjs](scripts/build-startup-catalog.mjs) | What the page loads to open the table: the cards of built-in decks. The rest of the catalog loads when an imported deck needs it. Generated; run `npm run build:startup` after adding a deck or an Oracle batch. |
 | Deck import | [src/modules/deck-import.js](src/modules/deck-import.js) | Parse and validate lists; manage saved deck records. |
 | Local AI | `src/modules/ai-*`, [src/modules/ai-skill-ui.js](src/modules/ai-skill-ui.js) | Deck strategy, decisions, and custom skill workshop. |
-| Live rooms | [api/ws.js](api/ws.js), [logic.js](logic.js), [src/modules/multiplayer.js](src/modules/multiplayer.js) | WebSocket connections, Redis room state, seat/action checks, and guest views. |
+| Live rooms | [api/ws.js](api/ws.js), [logic.js](logic.js), [src/modules/multiplayer.js](src/modules/multiplayer.js) | WebSocket connections, shared room state, seat/action checks, and guest views. |
 | Accounts | [api/account.js](api/account.js) | Sessions, imported libraries, favorites, private Solo saves, and statistics. |
 
 In Solo, the browser owns the complete rules engine. In Live, the host browser owns it and publishes per-player projections through the room service. This is a **trusted-host private-table model**: the server validates room roles and decision contracts, but does not independently simulate every game rule or prevent a modified host from cheating.
@@ -624,23 +624,25 @@ flowchart LR
   Guest["Live guests: individual player views"]
   Rooms["Live API /api/ws"]
   Accounts["Account API /api/account"]
-  Redis[("Redis")]
+  Database[("PostgreSQL")]
   Host <-->|WebSocket| Rooms
   Guest <-->|WebSocket| Rooms
-  Rooms <-->|Native Redis connection| Redis
+  Rooms <-->|Room state and notifications| Database
   Solo -->|Optional saves and library sync| Accounts
-  Accounts <-->|Redis REST| Redis
+  Accounts <--> Database
 ```
 
 Accounts are optional in all modes; the Solo arrow highlights private checkpoint storage. Live players can also use account libraries and favorites. The [deployment architecture](docs/deployment.md#what-runs-where) describes these boundaries in more detail.
 
 ## Vercel and multiplayer
 
-The Vercel build runs `npm run build:web` and publishes `dist/web` alongside the same-origin functions `api/account.js` and `api/ws.js`. The full import catalog loads on demand. Original client URLs remain available for existing tabs. `vercel.json` defines security/cache headers and a 300-second duration for `api/ws.js`; the client reconnects its socket when necessary. Keep the original host tab open. A temporary connection drop preserves pending actions and decisions; the host can resume after everyone reconnects. A lost confirmation does not apply the same action twice.
+The Vercel build runs `npm run build:web` and publishes `dist/web` alongside the same-origin functions `api/account.js` and `api/ws.js`. The full import catalog loads on demand. Original client URLs remain available for existing tabs. `vercel.json` defines security/cache headers and a 300-second duration for `api/ws.js`. The client reconnects its socket when necessary.
 
-Production uses PostgreSQL for both services through `DATABASE_URL`. For the Redis alternative, Live room storage needs server-only `REDIS_URL`, `KV_URL`, or `UPSTASH_REDIS_URL`. Accounts use the REST pair `KV_REST_API_URL` / `KV_REST_API_TOKEN`, or `UPSTASH_REDIS_REST_URL` / `UPSTASH_REDIS_REST_TOKEN`. A Redis TCP URL and Redis REST credentials serve different integrations. Configure both for a deployment that offers Live and accounts.
+Keep the original host tab open. A temporary connection drop preserves pending actions and decisions. During the first 15 seconds of a disconnect pause, the host tab can resume automatically when everyone reconnects. If play stays paused, the host can select **Resume live game** once everyone is back. A lost confirmation does not apply the same action twice.
 
-See [Deployment](docs/deployment.md) for exact commands, environment variables, custom domains, room expiry, local integration testing, and production checks. Never commit `.env` files, Redis credentials, cookies, or private room invitations.
+Production uses PostgreSQL for both services through `DATABASE_URL`. Set `DATABASE_URL_UNPOOLED` for Live notifications and schema migrations. See [Neon migration](docs/neon-migration.md). The Redis alternative uses a native connection for Live and REST credentials for accounts.
+
+See [Deployment](docs/deployment.md) for exact commands, environment variables, custom domains, room expiry, local integration testing, and production checks. Never commit `.env` files, database credentials, cookies, or private room invitations.
 
 ## iPhone and iPad app
 
@@ -767,7 +769,7 @@ Run the relevant browser flows, commit only intended files, and push the source 
 npm run package:public
 ```
 
-This generates and integrity-checks `dist/commander-simulator-public.zip`, including the client, local artwork, source, tests, reports, and server modules. After extraction, use the [local setup](#run-locally) for guest Solo. Online features still require the configured APIs and Redis services.
+This generates and integrity-checks `dist/commander-simulator-public.zip`, including the client, local artwork, source, tests, reports, and API handlers. After extraction, use the [local setup](#run-locally) for guest Solo. For online features use the full repository with the configured APIs and database.
 
 ## Contributing
 
@@ -794,7 +796,7 @@ Keep quick-start instructions near the top, use repository-relative links, and p
 | [Custom AI skills](docs/custom-ai-skills.md) | JSON schema, examples, validation, and installation |
 | [Example custom skill](docs/examples/patient-engine.json) | A concrete skill JSON to inspect and adapt |
 | [AI engine architecture](docs/COMMANDER_AI_ENGINE.md) | Decision pipeline, legal actions, evaluation, and search |
-| [Deployment](docs/deployment.md) | Local APIs, Redis, Vercel, domains, and operational checks |
+| [Deployment](docs/deployment.md) | Local APIs, PostgreSQL, optional Redis, Vercel, domains, and operational checks |
 | [Data and accounts](docs/data-and-accounts.md) | Local/cloud storage, sessions, retention, and recovery limits |
 | [iOS app](docs/ios.md) | Mac build, signing, offline/online behavior, and device acceptance |
 | [Public release](PUBLIC_RELEASE.md) | Validation gates, deployment verification, packaging, and rollback |

@@ -11,29 +11,26 @@ deployment report does not establish that a newer revision is live.
 | Browser client (`index.html`, `src/`, `assets/`) | Static hosting; vanilla JavaScript | Guest preferences, imported deck library, and custom AI skills in browser storage |
 | Solo rules and AI | Player's browser | Optional account checkpoint through `/api/account` |
 | Commander Live rules engine | Host player's browser | Room projections and pending decisions through `/api/ws`; no full Live engine checkpoint |
-| Live room service (`api/ws.js`, `logic.js`) | Node.js HTTP/WebSocket server. In production it runs on a Hostinger VPS (`server/live-server.js`); the page's own `/api/ws` on Vercel is the fallback origin | Redis over its native connection URL, with pub/sub and room locks. In production, a Redis on the same VPS |
-| Accounts (`api/account.js`) | Node.js HTTP handler. In production it runs on the same Hostinger VPS (`server/account-server.js`), reached through the page's own `/api/account`, which Vercel proxies there | PostgreSQL, or an Upstash-compatible Redis REST API. In production, a PostgreSQL on the same VPS |
+| Live room service (`api/ws.js`, `logic.js`) | Same-origin Vercel function at `/api/ws` | PostgreSQL with transaction locks and LISTEN/NOTIFY |
+| Accounts (`api/account.js`) | Same-origin Vercel function at `/api/account` | PostgreSQL for accounts, sessions, saves and libraries |
 
 ```mermaid
 flowchart LR
   Static["Vercel static client"] --> Solo["Solo browser: rules + local AI"]
   Static --> Host["Live host browser: rules + full game state"]
   Static --> Guests["Live guest browsers: private player views"]
-  Host <-->|"WSS /api/ws"| Rooms["Node room service (VPS)"]
+  Host <-->|"WSS /api/ws"| Rooms["Vercel room function"]
   Guests <-->|"WSS /api/ws"| Rooms
-  Rooms <-->|"native Redis + pub/sub"| Redis[("Redis storage")]
-  Solo -->|"optional HTTPS /api/account, proxied by the page's host"| Accounts["Account service (VPS)"]
-  Accounts <--> Postgres[("PostgreSQL")]
+  Rooms <-->|"room state + LISTEN/NOTIFY"| Postgres[("PostgreSQL")]
+  Solo -->|"optional HTTPS /api/account"| Accounts["Vercel account function"]
+  Accounts <--> Postgres
 ```
 
 All browsers can use the optional account API for libraries and favorites. The
 Solo arrow also includes private Save & Continue; Live uses its room state.
 
-The frontend uses source modules directly, with no bundler, external AI inference
-service, or Supabase integration. The production build only generates immutable
-version metadata for diagnostic reports. The static client can
-run without either backend; accounts and internet multiplayer need their respective
-server endpoints.
+The static client supports guest Solo without either backend. Accounts and
+internet multiplayer need their respective server endpoints.
 
 ## Local development
 
@@ -71,7 +68,7 @@ client or account API. `node api/ws.js` alone does not listen on a port because 
 module exports its server for the hosting platform.
 
 The focused integration suite starts real local WebSocket servers with in-memory
-test stores and needs no Redis credentials:
+test stores and needs no database credentials:
 
 ```bash
 npm run test:server
@@ -82,20 +79,12 @@ silently fall back to volatile memory.
 
 ## Vercel setup
 
-Deploy the repository root with the lockfile dependencies and a supported Node.js
-version satisfying `engines.node`. Use the static/Other project setup, with the
-repository root as the static output and the `npm run build` command configured
-in `vercel.json`. It writes `src/build-info.js` from the package version and
-`VERCEL_GIT_COMMIT_SHA`; a Vercel build without a valid revision fails explicitly.
-Local play can use the tracked unversioned fallback without running this command. The `api/`
-directory supplies the two Node.js endpoints. Do not point the output directory
-at `dist/`: that directory is for the optional ZIP package.
-
-Enable Fluid compute for the project. As checked on 5 September 2026, Vercel
-supports WebSockets in public beta; its documented Node.js pattern matches this
-repository's exported HTTP server with `ws`. Connections close at the function
-duration limit and can reconnect to a different instance. This is why room state
-and pub/sub live in Redis. [Vercel WebSocket documentation](https://vercel.com/docs/functions/websockets)
+Deploy the repository root with the lockfile dependencies and a Node.js version
+satisfying `engines.node`. The checked-in `vercel.json` runs `npm run build:web`
+to generate revision metadata from `VERCEL_GIT_COMMIT_SHA`, configure the Live
+origin and bundle the static client in `dist/web`. Vercel serves both Node.js
+functions from `api/`. A socket can reconnect to another function instance,
+so all instances must share room storage and notifications.
 
 The checked-in `vercel.json` sets `api/ws.js` to `maxDuration: 300`, adds
 `nosniff`, referrer and browser-permission headers, disables API caching, and
@@ -108,15 +97,16 @@ Preview/Development data separate from production accounts and rooms.
 
 | Feature | Preferred variables | Accepted aliases |
 | --- | --- | --- |
-| Live rooms | `REDIS_URL` | `KV_URL` or `UPSTASH_REDIS_URL` |
-| Accounts, saves, imported deck library, login limiter | `KV_REST_API_URL` and `KV_REST_API_TOKEN` | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` |
+| PostgreSQL for Live and accounts | `DATABASE_URL` (pooled) | `POSTGRES_URL` |
+| Direct PostgreSQL connection for LISTEN and migrations | `DATABASE_URL_UNPOOLED` | `POSTGRES_URL_NON_POOLING` |
+| Optional Redis alternative for Live | `REDIS_URL` | `KV_URL` or `UPSTASH_REDIS_URL` |
+| Optional Redis alternative for accounts | `KV_REST_API_URL` and `KV_REST_API_TOKEN` | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` |
 
-Live needs a native Redis URL, normally `rediss://...`, supporting commands,
-pub/sub, and Lua. Accounts need the HTTPS REST URL and its write-capable token.
-These are different connection interfaces; supplying just one does not configure
-both features. They may address the same Redis database when the provider exposes
-both interfaces. All credentials belong in server environment variables, never
-in source, screenshots, browser configuration, or a public ZIP.
+Both functions prefer PostgreSQL when configured. Use the pooled and direct
+URLs for the same database. Apply the schema with `npm run db:migrate` before
+first use. See [Neon migration](neon-migration.md) for data transfer and rollback.
+Without PostgreSQL, Live uses native Redis with pub/sub and Lua. Accounts use
+Redis REST with a write-capable token. Keep all credentials server-side.
 
 Deploy to the existing project and check the resulting deployment state, canonical
 alias, and source commit. `READY` and an HTTP 200 home page are necessary but do not
@@ -140,22 +130,14 @@ application there, provide these three routes behind one HTTPS origin:
 
 1. Static `index.html`, `src/`, and `assets/`.
 2. `/api/ws`, including WebSocket upgrades, forwarded to the Live server.
-3. `/api/account`, handled by the exported account handler with its REST Redis
-   environment.
+3. `/api/account`, handled by the exported account handler.
 
-For Live alone the repository includes a launcher and a container package (see
-[Commander Live on its own host](#commander-live-on-its-own-host)). It does not
-include a full self-host launcher for the static client and the account API. Use
-a supervisor and a reverse proxy for a public Node deployment. Preserve the original Host and trusted
+The repository includes [launchers for both services](#commander-live-and-accounts-on-their-own-host).
+Use a supervisor and a reverse proxy for a public Node deployment. Preserve the original Host and trusted
 `X-Forwarded-Host` / `X-Forwarded-Proto` values, support upgrade headers, and use an
 appropriate connection timeout. Origin checks compare the browser's origin with
 the request host, and secure account cookies depend on HTTPS information reaching
 the handler. Do not expose a general static directory containing `.env` files.
-
-Keep Redis even with an always-on server: it supplies shared room data and pub/sub
-across processes. Moving accounts to PostgreSQL or Supabase would require an
-account/session/storage adapter and data migration; changing an environment URL
-alone cannot perform that migration.
 
 ## Commander Live and accounts on their own host
 
@@ -184,9 +166,9 @@ session cookie stays first-party.
   overrides it only when `COMMANDER_LIVE_ORIGIN` is given (an empty value keeps
   rooms on the page's own origin), fails on anything but one plain HTTPS origin,
   and refuses a file it did not write.
-- **Package.** `deploy/hostinger/` holds two ways to run the same three
-  services (room server, a private Redis with an append-only file, Caddy for
-  HTTPS). `docker-compose.yml` builds the image from a checkout (Dockerfile,
+- **Package.** `deploy/hostinger/` includes the room server, Redis, the account
+  service, PostgreSQL, backups and Caddy for HTTPS.
+  `docker-compose.yml` builds the image from a checkout (Dockerfile,
   `env.example`, `update.sh`); `.dockerignore` sends only the server modules,
   the lockfile and the outside check to the build. `docker-compose.remote.yml`
   is for a Docker manager that only pulls images: the room server runs in the
@@ -210,21 +192,15 @@ session cookie stays first-party.
   forwarded headers a client sends, so a forwarded host is never what makes a
   request the page's. Behind the page's proxy the login limiter sees the
   proxy's address, so its key is in effect the action and the email.
-- **Routing.** `vercel.json` rewrites `/api/account` to the service, and
-  `.vercelignore` keeps `api/account.js` out of the Vercel deployment so that no
-  function answers the path first. `api/ws.js` stays deployed as the fallback
-  origin for rooms.
+- **Routing.** Self-hosting accounts requires an explicit proxy for
+  `/api/account`. The checked-in Vercel configuration serves both functions
+  directly and has no Hostinger rewrite.
 - **Account check.** `npm run accounts:smoke -- <origin>` signs a synthetic
   `@example.invalid` account up, in and out and checks the cookie's flags and a
   refused foreign origin. `scripts/account-admin.mjs` on the server counts
   accounts and removes only those synthetic ones.
 
-Production runs the second form on a Hostinger VPS, for rooms and for accounts.
-The account database there started empty on 21 November 2026: the earlier
-storage was unreachable and its accounts were not carried over. What is
-deployed, how to update it, how the database is backed up, how to move to
-another hostname and how to go back are in the runbook, in Serbian:
-[hostinger-live.md](hostinger-live.md).
+The [historical Hostinger runbook](hostinger-live.md) describes the former VPS setup.
 
 ## Commander Live behavior
 
@@ -239,8 +215,7 @@ server manages seats, room revisions, legal response contracts, presence, and
 viewer-specific projections. Hosts and guests use the same Command Table and
 gameplay controls: card actions, manual mana, HOLD, Stack responses, combat,
 priority preferences and the full Last Resort toolbox. Each receives their own
-private view and decision prompt. Starting the room, configuring seats and
-resuming after a disconnect remain host room controls.
+private view and decision prompt. The host controls seats, game start and resume.
 The host supplies those projections and legal choices, so Live is intended
 for private, trusted tables; this is not an independently simulated tournament
 server or an anti-cheat system.
@@ -256,20 +231,18 @@ per-room identities. Start new rooms after upgrading: old room state and
 previously disclosed identifiers are not retroactively secured, and the new
 client deliberately does not reuse those old seat credentials.
 
-Keep the host tab open throughout a game. A temporary socket drop reconnects after
-1.5 seconds and reloads the room view. In-flight actions retain their request identity;
-the room stores bounded, per-seat receipts atomically with accepted actions so a
-lost acknowledgement can be recovered without applying the action again. These
-receipts never appear in player views. Uncommitted decisions wait through a pause,
-while Resume remains available. Temporary room contention uses bounded retries
-with the same action identity; reconnect handshakes also retry without sending
-gameplay before the seat is accepted. Server lock acquisition waits beyond a
-previous worker's five-second lease. Active commits renew that lease, and each
-Redis write atomically checks its owner so a suspended worker cannot overwrite a
-newer state after expiry. Older broadcasts cannot eject a reconnected seat.
-Disconnecting a participant pauses the room;
-the host resumes once everyone is connected. Room Redis data has a 24-hour TTL,
-renewed on writes. This is room retention, not a 24-hour durable game save.
+Keep the original host tab open. A disconnect pauses play while clients reconnect.
+For 15 seconds after that tab observes a disconnect pause, it can automatically
+resume once every seat is connected. The host client waits half a second and
+checks again before making one attempt. If the window expires or the attempt
+fails, the host can select **Resume live game** once everyone is back.
+
+Pending decisions wait through the pause. In-flight actions retain their request
+identity. Per-seat receipts stored with accepted actions let clients recover a
+lost acknowledgement without repeating the action. Reconnect handshakes retry
+before sending gameplay. PostgreSQL serializes room writes with transaction-scoped
+advisory locks. The optional Redis adapter renews a lease and checks its owner on
+each write. Both stores expire room data 24 hours after the last write.
 
 Refreshing or closing the host tab loses its in-memory engine. The stored room
 projections are insufficient to reconstruct that game, and Live has no host
@@ -282,8 +255,8 @@ not save Live games.
 Accounts use email/password authentication with salted scrypt password hashes.
 The browser receives an HttpOnly, SameSite=Lax session cookie, marked Secure on
 HTTPS. Session identifiers are hashed in storage, expire after 30 days, and are
-renewed on authenticated access. Account data uses the `commander-account:v1`
-key prefix; Live uses `commander-live`.
+renewed on authenticated access. In Redis deployments, account keys use the
+`commander-account:v1` prefix and Live keys use `commander-live`.
 
 The account service retains one Solo save per user, up to 40 imported decks,
 favorites, aggregate statistics, and the 10 most recent match summaries. The
@@ -310,36 +283,41 @@ Redis backup must include all account-prefix keys, not only user profiles.
 | Host synchronized views | 2,000,000 serialized characters |
 
 These are application limits, not a load-test result or a promise of concurrent
-player capacity. Multiple rooms increase Redis traffic and active WebSocket
+player capacity. Multiple rooms increase database traffic and active WebSocket
 function usage.
 
 ## Operational checks and troubleshooting
 
-Use read-only health requests. Rooms are asked at the room server's origin
-(`src/live-config.js`); accounts at the page's own origin:
+The home screen describes private rooms without contacting `/api/ws`. The
+initial `/api/account?action=session&passive=1` request skips the PostgreSQL
+check for guests without a session cookie. Requests with a session cookie still
+check storage. To verify both services explicitly, omit `passive=1` and run
+these read-only checks on the production origin.
 
 ```bash
-curl --fail-with-body https://srv2181042.hstgr.cloud/api/ws
+curl --fail-with-body https://www.mtgpod.xyz/api/ws
 curl --fail-with-body 'https://www.mtgpod.xyz/api/account?action=session'
 ```
 
-Live should return `ok: true`, `storage: "redis"`, `minPlayers: 2`, and
-`maxPlayers: 4`. An unauthenticated account check should return `ok: true` with
+Live should return `ok: true`, `storage: "postgres"`, `minPlayers: 2`, and
+`maxPlayers: 4`. An intentional Redis deployment reports `storage: "redis"`.
+For a separate Live host, check its configured origin instead.
+An unauthenticated account check should return `ok: true` with
 `user: null`, `profile: null`, and `save: null`, plus `Cache-Control: no-store`.
 `user: null` means signed out, not broken authentication.
 
 | Symptom | First check |
 | --- | --- |
-| Home page works, Live health fails | Native Redis credentials, Production scope, connectivity, Redis command support |
+| Home page works, Live health fails | Check the Production database URL, connectivity and schema migrations |
 | Live health works, socket fails | Fluid compute, actual upgrade response, same-origin path, reverse-proxy upgrade headers, deployment protection |
-| Accounts unavailable | REST URL/token pair and target environment; native `REDIS_URL` alone is insufficient |
+| Accounts unavailable | Check the explicit session request, database configuration and schema in the target environment |
 | Friend cannot enter a preview | Use the generated invite including its deployment access parameter; do not publish private access tokens |
 | Room is full or already started | Use the original player's tab to reconnect; a new tab may receive a new seat identity |
 | Host page was closed/refreshed | Start a new room; full Live engine recovery is not implemented |
 | Imported deck is rejected by the host | Confirm both clients use the same release and current supported catalog; resolve conflicting deck names |
 | Account changed while saving | Reload the profile/library, then retry under the intended account |
 
-Monitor API errors, room disconnect/reconnect behavior, Redis latency/errors,
+Monitor API errors, room disconnect/reconnect behavior, database latency/errors,
 storage growth, connection usage, and platform spend. Use provider backups for
 durable account data and verify that a restore includes sessions, save records,
 deck names, and statistical indexes. The repository does not schedule backups.

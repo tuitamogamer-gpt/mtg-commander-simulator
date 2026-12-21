@@ -176,14 +176,7 @@ try {
   const revision = latest('guest').revision;
   await guest.reload({ waitUntil: 'domcontentloaded' });
   await until(() => latest('guest')?.revision > revision && latest('guest')?.you === originalSeat && latest('guest')?.seats[originalSeat]?.connected, 'guest reconnects into the same seat', 120000);
-  await until(async () => {
-    if (latest('guest')?.phase === 'running') return true;
-    if (await host.locator('.online-reconnect-dialog').isVisible()) {
-      await host.screenshot({ path: `${out}/04-host-resume.png`, mask: [host.locator('.online-invite b')] });
-    }
-    return clickVisible(host, /^Resume live game$/, 'body');
-  }, 'host can resume after guest reconnects', 10000);
-  await until(() => latest('guest')?.phase === 'running', 'room resumes after reconnect');
+  await until(() => latest('guest')?.phase === 'running', 'room resumes automatically after guest reconnects');
   assert.equal(latest('guest').seats[originalSeat].deckRecord.name, guestDeck);
   await until(async () => {
     if (latest('guest')?.pendingDecision) return true;
@@ -191,10 +184,21 @@ try {
     return false;
   }, 'guest pending decision is available after resume');
   const resumedDecision = latest('guest').pendingDecision.id;
+  if (server) {
+    const revision = latest('host').revision;
+    const hostClient = [...server.commanderLive.clients].find(client => client.mayCreate);
+    hostClient.ws.close(1012, 'Test socket replacement');
+    await until(() => latest('guest').phase === 'paused' && !latest('guest').seats[0].connected, 'guest sees host disconnect');
+    await until(() => latest('host').revision > revision && ['host', 'guest'].every(name =>
+      latest(name).phase === 'running' && latest(name).seats.every(seat => seat.connected)), 'original host automatically resumes');
+    assert.equal(latest('guest').pendingDecision.id, resumedDecision);
+    assert.equal(frames.get('host').filter(message => message.view?.revision > revision && message.view.lastEvent?.type === 'resume').length, 1);
+    check('a host socket replacement automatically resumes exactly once and preserves the pending decision');
+  }
   assert.equal(await clickVisible(guest, /^(Continue|End turn|Proceed|No attacks|No blocks)/), true);
   await until(() => frames.get('host').some(message => message.view?.lastDecision?.id === resumedDecision), 'host accepts guest response after reconnect');
   await guest.screenshot({ path: `${out}/04-guest-reconnected.png` });
-  check('guest reload restores the same private seat and imported deck; host resumes and accepts the next decision');
+  check('guest reload restores the same private seat and imported deck; host resumes automatically and accepts the next decision');
   if (server) {
     const visitor = await pageFor('overflow');
     await visitor.setViewportSize({width: 390, height: 844});

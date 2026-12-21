@@ -760,42 +760,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     globalThis.MTGAccount?.render();
 
     U.renderRecentShelf(page, deck => renderSetup({ mode: 'solo', deck }));
-
-    const liveStatus = page.querySelector('.mainmenu-livecheck');
-    const localStaticHost = location.protocol === 'file:' || ['localhost', '127.0.0.1', '::1'].includes(location.hostname);
-    // As on first arrival (public-entry.js): a room server on its own host is asked directly.
-    const liveOrigin = MTG.liveOrigin?.() || '';
-    if (localStaticHost && !liveOrigin) {
-      liveStatus.dataset.liveState = 'hosted';
-      liveStatus.querySelector('b').textContent = 'Solo mode ready';
-      liveStatus.querySelector('small').textContent = 'Live rooms are currently unavailable';
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return;
-    }
-    const vercelHost = /(^|\.)(vercel\.app|mtgpod\.xyz)$/i.test(location.hostname);
-    if (!vercelHost && !liveOrigin) {
-      liveStatus.dataset.liveState = 'hosted';
-      liveStatus.querySelector('b').textContent = 'Solo mode ready';
-      liveStatus.querySelector('small').textContent = 'Live support is checked when a room opens';
-      window.scrollTo({ top: 0, behavior: 'instant' });
-      return;
-    }
-    const liveController = new AbortController();
-    const liveTimeout = setTimeout(() => liveController.abort(), 3500);
-    fetch(`${liveOrigin || '.'}/api/ws`, { cache: 'no-store', signal: liveController.signal })
-      .then(async response => ({ response, payload: response.ok ? await response.json() : null }))
-      .then(({ response, payload }) => {
-        if (!response.ok || !payload || payload.ok !== true) throw new Error('Live rooms unavailable');
-        liveStatus.dataset.liveState = 'online';
-        liveStatus.querySelector('b').textContent = 'Live rooms online';
-        liveStatus.querySelector('small').textContent = 'Private room service is ready';
-      })
-      .catch(() => {
-        liveStatus.dataset.liveState = 'hosted';
-        liveStatus.querySelector('b').textContent = 'Solo mode ready';
-        liveStatus.querySelector('small').textContent = 'Live rooms are currently unavailable';
-      })
-      .finally(() => clearTimeout(liveTimeout));
     window.scrollTo({ top: 0, behavior: 'instant' });
   }
 

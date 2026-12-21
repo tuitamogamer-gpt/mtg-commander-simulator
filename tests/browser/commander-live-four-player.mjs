@@ -33,7 +33,7 @@ const socketEvents = [[], [], [], []];
 const transportMetadata = Array.from({ length: 4 }, () => ({
   sockets: 0, maxRevision: -1, deferred: { paused: 0, busy: 0 }, regressions: [], recentStates: [],
 }));
-let liveStartedAt = 0, resumes = 0, stopRecoveryMonitor = false;
+let liveStartedAt = 0, resumes = 0;
 const mark = label => { checks.push(label); console.log('PASS ' + label); };
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // Credentials stay in browser storage. Never save frames or invitation URLs.
@@ -129,6 +129,10 @@ async function pageFor(seat) {
   page.on('console', message => { if (message.type() === 'error') errors.push(`Seat ${seat + 1}: ${redact(message.text())}`); });
   page.on('websocket', ws => {
     const meta = transportMetadata[seat], socketOrdinal = ++meta.sockets;
+    if (seat === 0) ws.on('framesent', event => {
+      let message; try { message = JSON.parse(String(event.payload)); } catch { return; }
+      if (message.action?.type === 'resume') resumes++;
+    });
     ws.on('framereceived', event => {
     let message; try { message = JSON.parse(String(event.payload)); } catch { return; }
     if (message.type === 'actionDeferred' && ['paused', 'busy'].includes(message.reason)) meta.deferred[message.reason]++;
@@ -158,22 +162,6 @@ async function pageFor(seat) {
   });
   await page.goto(base, { waitUntil: 'domcontentloaded' }); return page;
 }
-
-// Respond through the same visible recovery control a host uses. A background
-// monitor can handle a lifecycle close even during a pending Playwright click.
-const recoveryMonitor = (async () => {
-  while (!stopRecoveryMonitor) {
-    try {
-      if (liveStartedAt && pages[0] && await click(pages[0], /^Resume live game$/, 'body')) {
-        resumes++;
-        console.log(`RECOVERY host clicked visible Resume (${resumes})`);
-      }
-    } catch (error) {
-      if (!stopRecoveryMonitor) errors.push('Recovery control: ' + redact(error.message));
-    }
-    await sleep(250);
-  }
-})();
 
 try {
   const host = await pageFor(0);
@@ -241,6 +229,7 @@ try {
     await defender.setViewportSize({ width: 390, height: 844 });
     await defender.locator(`.ct-mobile-combat-card[data-iid="${ids[defendingSeat].block}"]`).tap();
     await defender.locator(`[data-combat-attacker="${ids[seat].attack}"]`).click();
+    await until(() => defender.locator('.ct-mobile-combat-card.ct-combat-selected').count(), 'defender has staged a blocker');
     await until(() => defender.locator('[data-testid="confirm-combat-battlefield"]').isEnabled(), 'validated block preview');
     if (defendingSeat > 0) {
       const decision = await defender.evaluate(() => _ui.pending.q.onlineDecision.id);
@@ -332,9 +321,9 @@ try {
     await until(async () => Date.now() - liveStartedAt >= minLiveSeconds * 1000 &&
       socketEvents[0].some(event => !event.expected && event.durationMs >= 250000) &&
       await host.evaluate(() => _ui.liveSession.room.phase === 'running' && _ui.liveSession.room.seats.every(seat => seat.connected)),
-    'natural socket lifecycle replacement and visible host Resume', minLiveSeconds * 1000 + 120000);
-    assert.ok(resumes > 0);
-    mark('host socket lifecycle closure recovers through visible Resume beyond 300 seconds; host continues into combat');
+    'natural host socket replacement and automatic recovery', minLiveSeconds * 1000 + 120000);
+    assert.ok(transportMetadata[0].sockets > 1);
+    mark('host connection recovers beyond 300 seconds without manual intervention');
   }
   await combat(0);
   assert.ok(wireChecks.every(n => n > 10));
@@ -357,8 +346,6 @@ try {
   writeFileSync(`${out}/result.json`, JSON.stringify({ ok: false, checks, wireChecks, resumes, socketEvents, transportMetadata, errors, failure: redact(error.stack) }, null, 2));
   throw new Error(redact(error.stack));
 } finally {
-  stopRecoveryMonitor = true;
-  await recoveryMonitor;
   await browser.close();
   if (server) { for (const client of server.commanderLive.clients) client.ws.terminate(); await new Promise(resolve => server.close(resolve)); }
 }

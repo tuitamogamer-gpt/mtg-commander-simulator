@@ -55,7 +55,7 @@ node tests/browser/diplomacy-options.mjs
 
 Check real user-facing behavior, including:
 
-- Landing page, guide, deck selection, Pod, Review, and opening hand.
+- Landing page, guide, deck selection, Pod, Review, and opening hand. Check that opening or revisiting the menu makes no `/api/ws` request. A first visit without a session cookie uses a passive session request that skips the PostgreSQL check.
 - A pasted 100-card list, validation errors, My Library persistence after reload, and actual paid spell resolution.
 - Human and local AI decisions through the stack, Proceed, and combat.
 - Phone and desktop layouts, card artwork, and browser console/page errors.
@@ -63,7 +63,7 @@ Check real user-facing behavior, including:
 - For shared-control changes, run four isolated Live clients and exercise payment, abilities, private choices, attacks and blocks from every seat. Keep the host active while reconnecting each guest.
 - Optional account registration/login/logout, a private Solo save/continue, owner-bound imported lists, and favorites using a disposable local or staging account.
 
-The host must remain active for Live reconnect testing. A surviving Redis room record does not establish that a closed host's engine can resume.
+Keep the original host tab active. Verify automatic resume when everyone reconnects promptly within the 15-second window after the host sees a disconnect pause. For a longer pause, reconnect everyone and select **Resume live game**. Closing or refreshing the host tab loses the engine even if the room record survives.
 
 This release changes Live reconnect identities from a legacy shared tab value to fresh per-room credentials. Start new rooms after the upgrade. Existing room records and credentials disclosed by an earlier build are not retroactively protected; the new client does not reuse the legacy identity.
 
@@ -79,7 +79,7 @@ curl --fail https://www.mtgpod.xyz/api/ws
 curl --fail 'https://www.mtgpod.xyz/api/account?action=session'
 ```
 
-Live health must report `ok: true`, Redis storage, `minPlayers: 2`, and `maxPlayers: 4`. A signed-out account session should return `ok: true, user: null` with no-store caching. Neither health response replaces a real socket or browser test.
+The production Live check should report `ok: true`, `storage: "postgres"`, `minPlayers: 2`, and `maxPlayers: 4`. A signed-out account session should return `ok: true, user: null` with no-store caching. Omit `passive=1` to exercise storage. Also verify a real socket and browser flow.
 
 Repeat the relevant browser flow against production, for example:
 
@@ -89,13 +89,13 @@ node tests/browser/commander-live-launch.mjs --url https://www.mtgpod.xyz --outp
 node tests/browser/commander-live-four-player.mjs --url https://www.mtgpod.xyz --min-live-seconds 330 --output output/playwright/production-live-four
 ```
 
-For Live transport changes, the four-client production check must observe a natural host socket replacement, use the visible Resume control, and complete combat afterward. A short lobby connection does not verify recovery beyond the Function's connection lifetime.
+For Live transport changes, the four-client production check must observe a natural host socket replacement, recover automatically and complete combat afterward.
 
 Record the source revision, command results, production deployment ID/state, canonical HTTP checks, browser evidence, and any untested limits in a dated report. Inspect final `git status` and branch state before reporting completion.
 
 ## Hosting and account operations
 
-Configure both the Live TCP Redis connection and account REST Redis credentials in the correct deployment environment. Verify provider quotas, connection limits, log access, and backup/restore procedures for the intended audience. Keep secrets and private game records out of source control and public test output.
+Configure `DATABASE_URL` and `DATABASE_URL_UNPOOLED` for the same PostgreSQL database in each deployment environment. Follow the [Neon migration guide](docs/neon-migration.md) for schema and data changes. The [Redis alternative](docs/deployment.md#vercel-setup) needs native Redis for Live and REST credentials for accounts. Verify provider quotas, connection limits, log access, and backup/restore procedures for the intended audience. Keep secrets and private game records out of source control and public test output.
 
 Before changing the domain, check WebSocket routing, HTTPS, redirects, canonical/share metadata, and origin-scoped cookies and browser storage. Signed-in users will need to authenticate on the new origin; guests should retain decklist/skill exports. A new domain does not require changing the frontend host.
 
@@ -107,7 +107,7 @@ Before advertising supported public accounts, the operator must establish a priv
 npm run package:public
 ```
 
-This generates and integrity-checks `dist/commander-simulator-public.zip`. After extraction, `npm ci && npm run serve` starts guest Solo. Online features need the [server configuration](docs/deployment.md), dependencies, and Redis services. The archive intentionally excludes credentials and local workspace output.
+This generates and integrity-checks `dist/commander-simulator-public.zip`. After extraction, `npm ci && npm run serve` starts guest Solo. Online features need the [server configuration](docs/deployment.md), dependencies, and persistent storage. The archive intentionally excludes credentials and local workspace output.
 
 ## Rollback
 

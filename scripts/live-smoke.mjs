@@ -84,7 +84,8 @@ async function health() {
   try { payload = JSON.parse(response.body); } catch { /* reported below */ }
   check('health answers with ok: true', response.status === 200 && payload?.ok === true,
     payload ? `storage: ${payload.storage || payload.error}` : `HTTP ${response.status}`);
-  if (pageOrigin) {
+  // Same-origin clients can read the response without a CORS header.
+  if (pageOrigin && new URL(pageOrigin).origin !== new URL(target).origin) {
     check('health can be read from the game\'s page', response.headers['access-control-allow-origin'] === pageOrigin,
       `Access-Control-Allow-Origin: ${response.headers['access-control-allow-origin'] || 'missing'}`);
   }

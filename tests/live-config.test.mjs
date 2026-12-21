@@ -57,16 +57,29 @@ test('the page ignores a config value that is not an origin', () => {
   }
 });
 
-test('the room socket, the landing check and the build all read the same setting', async () => {
-  const [multiplayer, entry, main, pkg, index] = await Promise.all([
-    read('../src/modules/multiplayer.js'), read('../src/public-entry.js'), read('../src/modules/main.js'),
+test('the room socket uses the origin supplied by the build', async () => {
+  const [multiplayer, entry, pkg, index] = await Promise.all([
+    read('../src/modules/multiplayer.js'), read('../src/public-entry.js'),
     read('../package.json'), read('../index.html'),
   ]);
   assert.match(entry, /^import '\.\/live-config\.js';/m, 'the page loads the setting before anything asks for it');
   assert.match(multiplayer, /const liveOrigin = MTG\.liveOrigin\?\.\(\) \|\| '';/);
   assert.match(multiplayer, /liveOrigin \? liveOrigin\.replace\(\/\^http\/, 'ws'\) : websocketOrigin/);
-  for (const source of [entry, main]) assert.match(source, /fetch\(`\$\{liveOrigin \|\| '\.'\}\/api\/ws`/);
   assert.match(JSON.parse(pkg).scripts.build, /build-info\.mjs && node scripts\/build-live-config\.mjs/);
   // No policy on the page restricts where a socket may connect.
   assert.doesNotMatch(index, /Content-Security-Policy/i);
+});
+
+test('first arrival and returning home describe private rooms without probing storage', async () => {
+  const [entry, main, landing] = await Promise.all([
+    read('../src/public-entry.js'), read('../src/modules/main.js'), read('../src/modules/landing.js'),
+  ]);
+  for (const source of [entry, main, landing]) assert.doesNotMatch(source, /\/api\/ws\b/);
+  const MTG = load(landing);
+  MTG.DAILY_DECKS = [];
+  MTG.CATALOG_SUMMARY = { decks: 1, importableCards: 100 };
+  const markup = MTG.landingDetailsMarkup();
+  assert.match(markup, /data-live-state="hosted"[^>]*role="status"[^>]*aria-live="polite"/);
+  assert.match(markup, /Private rooms · 2–4 players/);
+  assert.doesNotMatch(markup, /Checking Live rooms|Live rooms online|Live rooms are currently unavailable/);
 });

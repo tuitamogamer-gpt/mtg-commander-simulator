@@ -608,7 +608,12 @@ export function createAccountHandler({
         return send(response, 200, { ok: true }, { 'Set-Cookie': sessionCookie('', request, 0) });
       }
 
-      await store.ping();
+      // A visitor without a session cannot have an account snapshot. Let
+      // Postgres sleep on page load. Keep the regular session health check
+      // and check storage for any session cookie, even a malformed one.
+      const passiveGuest = store.kind === 'postgres' && request.method === 'GET' && action === 'session'
+        && url.searchParams.get('passive') === '1' && !request.headers.cookie?.includes(SESSION_COOKIE);
+      if (!passiveGuest) await store.ping();
       const session = rawSession ? await store.getSession(sha256(rawSession)) : null;
       const user = session ? await store.getUser(session.userId) : null;
       const sessionHeaders = user && rawSession ? { 'Set-Cookie': sessionCookie(rawSession, request) } : {};

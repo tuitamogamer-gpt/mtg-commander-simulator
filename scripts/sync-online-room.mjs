@@ -2,7 +2,9 @@
 import fs from 'node:fs';
 const browser = new URL('../src/modules/multiplayer.js', import.meta.url);
 const target = new URL('../logic.js', import.meta.url);
-const source = fs.readFileSync(browser, 'utf8');
+// Compare the protocol exactly, independent of Git's Windows checkout mode.
+const readSource = path => fs.readFileSync(path, 'utf8').replace(/\r\n/g, '\n');
+const source = readSource(browser);
 const start = source.indexOf('  const PROTOCOL_VERSION');
 const end = source.indexOf('  function cardToken');
 if (start < 0 || end < start) throw new Error('Room contract boundaries are missing.');
@@ -21,5 +23,5 @@ const serverIsGameOver = state => {
 export { roomMeta as meta, setup, serverValidateAction as validateAction, serverApplyAction as applyAction, serverIsGameOver as isGameOver, viewFor };
 `;
 if (process.argv.includes('--check')) {
-  if (fs.readFileSync(target, 'utf8') !== generated) throw new Error('Run node scripts/sync-online-room.mjs before shipping a room protocol change.');
+  if (readSource(target) !== generated) throw new Error('Run node scripts/sync-online-room.mjs before shipping a room protocol change.');
 } else fs.writeFileSync(target, generated);

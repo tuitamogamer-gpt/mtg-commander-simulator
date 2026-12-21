@@ -7,6 +7,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   if (typeof document === 'undefined' || !U.UI) return;
   const publicEvents = new Set(['turn', 'gameEffect', 'effectNotice', 'battlefieldArrival', 'monarchChanged', 'gameover', 'cardPlayed', 'combat', 'combatReplay', 'dungeon']);
   const decisionEvents = new Set(['decisionRequest', 'decisionResponse', 'decisionPreview', 'previewAck']);
+  // A live broadcast and a later PostgreSQL JSONB read can have different
+  // property order. Choice lists are ordered, so never sort their elements.
+  const legalSignature = legal => JSON.stringify(legal, (_, value) =>
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]))
+      : value);
   const ref = value => value instanceof U.Player ? `p:${value.idx}` : value?.onlineToken || `c:${value?.iid}`;
   function answerFor(q, answer) {
     if (answer?.kind === 'cancel') return { kind: 'cancel' };
@@ -63,7 +69,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!status) { status = document.createElement('div'); status.className = 'live-arena-status'; status.setAttribute('role', 'status'); root.appendChild(status); }
       const paused = this.room?.phase === 'paused' && (!this.game.gameOver || this.awaitingMatchResult);
       status.textContent = this.room?.protocolMismatch ? 'The room uses another game version. Reload all players and create a new room.'
-        : paused ? 'Table paused · waiting for disconnected players and the host to resume.'
+        : paused && this.room.seats?.every(seat => seat.connected) ? 'Everyone is connected · waiting for the host to resume.'
+        : paused ? 'Table paused · waiting for players to reconnect.'
         : this.sending ? 'Sending your action…' : this.error || '';
       status.hidden = !status.textContent;
       if (paused || this.sending || this.game.lastResortPaused) root.querySelectorAll('.promptbar button, .actionstage button, .reactbar button, .modal:not(.fatalrecovery):not(.matchrecap) button:not([data-testid="show-combat-battlefield"])').forEach(button => { button.disabled = true; });
@@ -309,7 +316,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     savedSelection(descriptor) {
       try {
         const saved = JSON.parse(sessionStorage.getItem(this.selectionKey));
-        return saved?.id === descriptor.id && JSON.stringify(saved.legal) === JSON.stringify(descriptor.legal) ? saved.state : null;
+        return saved?.id === descriptor.id && legalSignature(saved.legal) === legalSignature(descriptor.legal) ? saved.state : null;
       } catch { return null; }
     }
     async submit(answer, descriptor = this.descriptor) {

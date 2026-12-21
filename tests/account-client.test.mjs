@@ -82,6 +82,17 @@ test('bundled iOS Solo settles as a guest without calling the account backend', 
   assert.equal(requests.length, 0);
 });
 
+test('only initial account discovery requests a passive session and still sends same-origin cookies', async () => {
+  const { api, requests } = createAccountClient(() => ({ status: 200, payload: { ok: true, user: null } }));
+  await api.whenReady();
+  assert.equal(requests[0].action, 'session');
+  assert.equal(requests[0].url.searchParams.get('passive'), '1');
+  assert.equal(requests[0].options.credentials, 'same-origin');
+  await api.refresh();
+  assert.equal(requests[1].action, 'session');
+  assert.equal(requests[1].url.searchParams.has('passive'), false);
+});
+
 test('account deck operations wait for initial identity and serialize read/write commits', async () => {
   const initialSession = deferred();
   const deckRead = deferred();

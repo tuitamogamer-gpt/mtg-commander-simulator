@@ -458,6 +458,26 @@ test('a guest reconnects to the same blockers, staged cards and combat overview'
   assert.equal(after.ui.pending.boardPeek, false);
 });
 
+test('a reconnect through JSONB preserves a block assignment only for the same legal choices', () => {
+  const storage = new Map(), before = liveTable(false, storage);
+  const attacker = before.put('Beetleback Chief', 'battlefield', before.me);
+  const blocker = before.put('Solemn Simulacrum', 'battlefield', before.rival);
+  const question = {type: 'blockers', attackers: [attacker], potential: [blocker], attackingPlayer: before.me};
+  const decision = M.onlineDecisionDescriptor(before.game, question, before.rival, 'block');
+  const room = {...before.room, gameView: M.onlineGameViewFor(before.game, before.rival), pendingDecision: decision};
+  before.session.update(room);
+  before.ui.pending.assigns.set(before.session.game.byIid(blocker.iid), before.session.game.byIid(attacker.iid));
+  before.ui.render();
+  // The first view can come from the host's broadcast, the next from PostgreSQL.
+  const legal = Object.fromEntries(Object.entries(decision.legal).reverse());
+  const restored = liveTable(false, storage);
+  restored.session.update({...room, pendingDecision: {...decision, legal}});
+  assert.equal(restored.ui.pending.assigns.get(restored.session.game.byIid(blocker.iid)), restored.session.game.byIid(attacker.iid));
+  const changed = liveTable(false, storage);
+  changed.session.update({...room, pendingDecision: {...decision, legal: {...legal, pairs: []}}});
+  assert.equal(changed.ui.pending.assigns.size, 0);
+});
+
 test('an automatic priority pass waits through a pause and is submitted once after resume', async () => {
   for (const host of [false, true]) {
     const f = liveTable(host), player = host ? f.me : f.rival;

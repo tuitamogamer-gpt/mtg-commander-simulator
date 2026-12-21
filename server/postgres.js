@@ -32,10 +32,11 @@ export async function transaction(pool, work) {
   client.on('error', onError);
   function onError() {}
   try {
-    await client.query('BEGIN');
-    await client.query("SET LOCAL lock_timeout = '6500ms'");
-    await client.query("SET LOCAL statement_timeout = '15s'");
-    await client.query("SET LOCAL idle_in_transaction_session_timeout = '15s'");
+    // Static statements only. Set the same safeguards in one network trip.
+    await client.query(`BEGIN;
+      SET LOCAL lock_timeout = '6500ms';
+      SET LOCAL statement_timeout = '15s';
+      SET LOCAL idle_in_transaction_session_timeout = '15s'`);
     const result = await work(client);
     await client.query('COMMIT');
     return result;

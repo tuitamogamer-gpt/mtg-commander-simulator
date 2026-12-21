@@ -22,6 +22,21 @@ async function until(predicate) {
   throw new Error('Timed out waiting for database synchronization.');
 }
 
+test('a failed or busy LISTEN connection leaves pooled room publication available', async () => {
+  const pooled = [];
+  const store = new PostgresRoomStore(null, { pool: { query: async (_sql, values) => pooled.push(values) } });
+  const seen = () => {};
+  store.listeners.add(seen);
+  let fail;
+  store.subscriber = { query: () => new Promise((_, reject) => { fail = reject; }) };
+  const pending = store.publish('first-room-001', seen);
+  await store.publish('second-room-01', seen);
+  fail(new Error('Listener disconnected'));
+  await pending;
+  await store.publish('third-room-001');
+  assert.deepEqual(pooled, ['second-room-01', 'first-room-001', 'third-room-001'].map(room => ['commander_live_rooms', room]));
+});
+
 test('PostgreSQL migration, auth, concurrent account writes and cross-worker Live rooms', { skip: !url && 'Set TEST_DATABASE_URL to an empty disposable PostgreSQL database.' }, async t => {
   const pool = createDatabasePool(url);
   t.after(() => pool.end());
@@ -149,6 +164,29 @@ test('PostgreSQL migration, auth, concurrent account writes and cross-worker Liv
       assert.equal((await second.get(key)).revision, 20);
       await pool.query("UPDATE commander.live_rooms SET expires_at=now()-interval '1 second' WHERE room=$1", [key]);
       assert.equal(await first.get(key), null);
+    } finally { await Promise.all([first.close(), second.close()]); }
+  });
+
+  await t.test('Live only skips a notification already broadcast locally, preserving plain room codes across workers', async () => {
+    const first = new PostgresRoomStore(url), second = new PostgresRoomStore(url);
+    const a = [], b = [], recordA = room => a.push(room), recordB = room => b.push(room);
+    first.subscribe(recordA);
+    second.subscribe(recordB);
+    try {
+      await Promise.all([first.ready(), second.ready()]);
+      const fromA = randomUUID(), fromB = randomUUID(), shared = randomUUID(), legacy = randomUUID();
+      await first.publish(fromA, recordA);
+      await second.publish(fromB, recordB);
+      const extra = [];
+      first.subscribe(room => extra.push(room));
+      await first.publish(shared, recordA);
+      // An old worker sends just the room code. Its later notification also
+      // ensures both listeners have drained earlier publishes before asserting.
+      await pool.query('SELECT pg_notify($1,$2)', ['commander_live_rooms', legacy]);
+      await until(() => a.includes(legacy) && b.includes(legacy));
+      assert.deepEqual(a, [fromB, shared, legacy]);
+      assert.deepEqual(b, [fromA, shared, legacy]);
+      assert.ok(extra.includes(shared));
     } finally { await Promise.all([first.close(), second.close()]); }
   });
 

@@ -14,6 +14,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   const artURL = name => MTG.cardImageURL(name, 'art');
   const icon = name => typeof MTG.icon === 'function' ? MTG.icon(name) : '';
+  const AUTO_RESUME_WINDOW_MS = 15_000;
   const actionLabel = type => ({ join: 'Joining the table…', configure: 'Saving deck selection…', configureSeat: 'Updating seat…', resizeRoom: 'Updating seats…', configureSettings: 'Saving table settings…', start: 'Starting the game…', resume: 'Resuming the game…' }[type] || 'Updating the table…');
 
   function deckCatalog() {
@@ -92,6 +93,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     async perform(action) {
       if (!this.root || this.busy) return;
+      // A manual click and the timer share a single attempt. A rejected
+      // resume remains manual until the table has actually run again.
+      if (action.type === 'resume') this.autoResumeUntil = 0;
       this.busy = true;
       this.busyLabel = actionLabel(action.type);
       this.error = '';
@@ -438,16 +442,38 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return shell;
     }
 
+    canAutoResume(view) {
+      return this.root && this.started && this.hostGame && this.hostGame === window._game &&
+        view?.you === 0 && view.phase === 'paused' && view.pause?.reason === 'player-disconnected' &&
+        !view.joinError && !view.protocolMismatch && !this.busy && !this.error &&
+        view.seats.every(seat => seat.connected) && Date.now() < this.autoResumeUntil;
+    }
+
     renderHostReconnect(view) {
+      if (this.autoResumeTimer && !this.canAutoResume(view)) {
+        clearTimeout(this.autoResumeTimer);
+        this.autoResumeTimer = null;
+      }
       // The host's lobby is hidden while the full Arena is mounted. Keep the
       // reconnect control in the document's top layer so it remains reachable.
       if (!this.started || view?.you !== 0 || view.phase !== 'paused' || !window._game) {
+        this.autoResumeUntil = null;
         if (this.reconnectDialog) {
           this.reconnectDialog.close();
           this.reconnectDialog.remove();
           this.reconnectDialog = null;
         }
         return;
+      }
+      // A function can close healthy sockets every five minutes. Only the
+      // original host engine can resume, and only after every seat is back.
+      this.autoResumeUntil ??= Date.now() + AUTO_RESUME_WINDOW_MS;
+      if (!this.autoResumeTimer && this.canAutoResume(view)) {
+        this.autoResumeTimer = setTimeout(() => {
+          this.autoResumeTimer = null;
+          if (this.canAutoResume(this.view)) void this.perform({ type: 'resume' });
+          else this.render();
+        }, 500);
       }
       if (!this.reconnectDialog) {
         const dialog = el('dialog', 'modal online-reconnect-dialog', `<div class="online-reconnect-mark" aria-hidden="true">${icon('info')}</div><small>CONNECTION CHECK</small><h2 id="online-reconnect-title">Your table is paused</h2><p class="online-reconnect-status" role="status" aria-live="polite"></p><p>The current game and player decisions are preserved. Keep this host tab open.</p><div class="btnrow"><button type="button" class="pbtn primary online-resume">Resume live game</button></div><p class="online-reconnect-error" role="alert"></p>`);
@@ -465,6 +491,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const disconnected = view.seats.filter(seat => !seat.connected);
       this.reconnectDialog.querySelector('.online-reconnect-status').textContent = disconnected.length
         ? `Waiting for ${disconnected.map(seat => seat.name).join(', ')} to reconnect.`
+        : this.autoResumeTimer || this.busy ? 'Everyone is connected. Resuming the game…'
         : 'Everyone is connected. Resume when your table is ready.';
       const resume = this.reconnectDialog.querySelector('.online-resume');
       resume.disabled = this.busy || disconnected.length > 0;
@@ -488,7 +515,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }
         if (view.phase === 'running') {
           this.started = true;
-          try { this.onHostStart(view, this.client); }
+          try { this.hostGame = this.onHostStart(view, this.client); }
           catch (error) { this.startError = error?.message || String(error); }
         }
       }
