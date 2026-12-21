@@ -12,11 +12,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     catch { return false; }
   };
   const choose = (value, values, fallback) => values.includes(value) ? value : fallback;
-  // One cosmetic back is used for every concealed card, independent of identity.
+  // Each illustrated table has a matching frame. The settings stay independent.
+  const illustrated = [
+    { id: 'briar', label: 'Jade Drake', detail: 'Forest jade · amber light' },
+    { id: 'cinder', label: 'Cinderbird', detail: 'Burnished copper · phoenix fire' },
+    { id: 'tide', label: 'Moonray', detail: 'Moon silver · sapphire tides' },
+  ];
+  const firstTable = illustrated[0].id;
   U.CARD_BACKS = Object.freeze([
     { id: 'obsidian', label: 'Obsidian', detail: 'Emerald stone · antique brass', url: './assets/cardbacks/obsidian.webp' },
     { id: 'astral', label: 'Astral', detail: 'Midnight indigo · silver starlight', url: './assets/cardbacks/astral.webp' },
     { id: 'ember', label: 'Ember', detail: 'Black basalt · warm copper', url: './assets/cardbacks/ember.webp' },
+    ...illustrated.map(item => ({ ...item, url: `./assets/cardbacks/${item.id}.webp` })),
   ].map(item => Object.freeze(item)));
   U.ARENA_BACKGROUNDS = Object.freeze([
     { id: 'observatory', label: 'Starfall Court', group: 'Scenes', detail: 'A brass astrolabe in a sunken observatory' },
@@ -36,15 +43,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     ? Math.max(0, Math.min(75, Math.round(value / 5) * 5)) : 30;
   U.PLAYMATS = Object.freeze([
     { id: 'felt', label: 'Midnight felt', detail: 'A quiet woven surface with a soft blue glow' },
+    ...illustrated.map(item => ({ ...item, sleeve: item.id })),
     { id: 'grove', label: 'Moonlit grove', detail: 'Silver light and ancient woodland' },
     { id: 'astral', label: 'Astral sanctum', detail: 'Distant stars and violet stone' },
     { id: 'ember', label: 'Ember forge', detail: 'Warm embers beneath dark basalt' },
     { id: 'none', label: 'No playmat', detail: 'A plain surface for maximum clarity' },
   ].map(item => Object.freeze(item)));
-  U.normalizePlaymatStrength = value => typeof value === 'number' && Number.isFinite(value)
-    ? Math.max(0, Math.min(35, Math.round(value / 5) * 5)) : 20;
+  U.playmatPreset = id => U.PLAYMATS.find(item => item.id === id) || U.PLAYMATS[0];
+  // The shared boards have a dark, empty center. Classic motifs repeat
+  // under each seat, where a lower ceiling keeps small text readable.
+  U.playmatLimit = id => U.playmatPreset(id).sleeve ? 100 : 35;
+  U.normalizePlaymatStrength = (value, id) => typeof value === 'number' && Number.isFinite(value)
+    ? Math.max(0, Math.min(U.playmatLimit(id), Math.round(value / 5) * 5))
+    : U.playmatPreset(id).sleeve ? 90 : 20;
   U.playerPreferences = () => {
     const raw = U.readPreference('mtgPlayerPreferences', {}) || {};
+    const playmat = U.playmatPreset(raw.playmat ?? firstTable).id;
     return {
       deckView: choose(raw.deckView, ['gallery', 'compact'], 'gallery'),
       // Newest first is the default. The key changed with it (formerly
@@ -58,9 +72,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       speed: choose(raw.speed, ['normal', 'slow', 'fast', 'turbo'], 'normal'),
       arenaBackground: choose(raw.arenaBackground ?? 'observatory', U.ARENA_BACKGROUNDS.map(item => item.id), 'table'),
       arenaDim: U.normalizeArenaDim(raw.arenaDim),
-      playmat: choose(raw.playmat, U.PLAYMATS.map(item => item.id), 'felt'),
-      playmatStrength: U.normalizePlaymatStrength(raw.playmatStrength),
-      cardBack: choose(raw.cardBack, U.CARD_BACKS.map(item => item.id), 'obsidian'),
+      playmat,
+      playmatStrength: U.normalizePlaymatStrength(raw.playmatStrength, playmat),
+      cardBack: choose(raw.cardBack ?? firstTable, U.CARD_BACKS.map(item => item.id), 'obsidian'),
     };
   };
   U.savePlayerPreferences = changes => U.writePreference('mtgPlayerPreferences', { ...U.playerPreferences(), ...changes });

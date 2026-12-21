@@ -101,9 +101,9 @@ try {
   check('direct settings persist, preserve pending decision and card order, and keep keyboard focus');
 
   await tab('appearance'); await page.locator('.cardbacksopen').click();
-  assert.equal(await page.locator('.cardbackchoice').count(), 3);
+  assert.equal(await page.locator('.cardbackchoice').count(), 6);
   await page.waitForFunction(() => [...document.querySelectorAll('.cardbackpreview')].every(image => image.complete && image.naturalWidth === 600));
-  for (const id of ['astral', 'ember', 'obsidian']) {
+  for (const id of ['briar', 'cinder', 'tide', 'astral', 'ember', 'obsidian']) {
     await page.locator(`[data-card-back="${id}"]`).click();
     assert.equal(await page.locator('.cardbackchoice[aria-pressed="true"]').count(), 1);
     assert.equal(await page.evaluate(() => MTG.playerPreferences().cardBack), id);

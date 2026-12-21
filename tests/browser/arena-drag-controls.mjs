@@ -172,7 +172,7 @@ async function installScenario(mode) {
   }, mode);
 }
 
-async function pointerDrag(source, target, screenshot) {
+async function pointerDrag(source, target, screenshot, expected = 'ready') {
   const from = await source.boundingBox();
   const to = await target.boundingBox();
   assert.ok(from && to, 'drag endpoints must be visible');
@@ -182,10 +182,15 @@ async function pointerDrag(source, target, screenshot) {
   await page.mouse.down();
   await page.mouse.move(start.x + 12, start.y - 10, { steps: 3 });
   await page.waitForTimeout(80);
-  if (screenshot) await page.screenshot({ path: `${output}/${screenshot}` });
   await page.mouse.move(end.x, end.y, { steps: 10 });
   await page.waitForTimeout(80);
+  const guide = page.locator('.arena-drag-guide');
+  assert.equal(await guide.getAttribute('data-state'), expected);
+  assert.equal(await guide.evaluate(node => getComputedStyle(node).pointerEvents), 'none');
+  assert.ok(await guide.locator('path').first().evaluate(path => path.getTotalLength() > 35));
+  if (screenshot) await page.screenshot({ path: `${output}/${screenshot}` });
   await page.mouse.up();
+  assert.equal(await guide.count(), 0);
   await page.waitForTimeout(420);
 }
 
@@ -249,7 +254,7 @@ try {
 
   const land = await installScenario('land');
   const landSource = page.locator('.hcard[data-cname="Forest"]');
-  await pointerDrag(landSource, page.locator(`.mini[data-iid="${land.invalidId}"]`));
+  await pointerDrag(landSource, page.locator(`.mini[data-iid="${land.invalidId}"]`), null, 'invalid');
   let landState = JSON.parse(await page.evaluate(() => render_game_to_text()));
   assert.equal(landState.players.find(player => !player.isAI).hand.some(card => card.name === 'Forest'), true);
   assert.equal(landState.pending.type, 'main', 'invalid target does not consume the action');

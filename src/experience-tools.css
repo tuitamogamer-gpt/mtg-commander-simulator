@@ -72,15 +72,15 @@
 .cardbackcaption p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--ds-muted); }
 .cardbackoptiontitle { margin: 0 0 6px; font: 600 20px/1.2 var(--ds-font-display); color: var(--ds-text); }
 .cardbackintro { font-size: 13px; line-height: 1.65; color: var(--ds-muted); margin: 0 0 18px; }
-.cardbackgrid { display: grid; grid-template-columns: 1fr; gap: 8px; }
-.cardbackchoice { min-width: 0; display: flex; align-items: center; gap: 14px; padding: 10px; border: 1px solid var(--ds-line-soft); border-radius: 12px; background: transparent; color: var(--ds-text); cursor: pointer; text-align: left; transition: background var(--ds-t-base), border-color var(--ds-t-base); }
+.cardbackcaption .matchart { margin-top: 10px; }
+.cardbackgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cardbackchoice { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 4px; border: 1px solid var(--ds-line-soft); border-radius: 12px; background: transparent; color: var(--ds-text); cursor: pointer; text-align: center; transition: background var(--ds-t-base), border-color var(--ds-t-base); }
 .cardbackchoice:hover { background: var(--ds-panel-raised); }
 .cardbackchoice[aria-pressed='true'] { background: rgba(var(--ds-accent-rgb), .06); border-color: var(--ds-accent); }
-.cardbackpreview { display: block; width: 48px; height: auto; flex: none; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 4px; box-shadow: 0 6px 12px rgba(0,0,0,.3); transition: transform var(--ds-t-base); }
+.cardbackpreview { display: block; width: min(74px, 85%); height: auto; flex: none; aspect-ratio: 5 / 7; object-fit: cover; border-radius: 5px; box-shadow: 0 6px 12px rgba(0,0,0,.3); transition: transform var(--ds-t-base); }
 .cardbackchoice:hover .cardbackpreview { transform: translateY(-3px); }
 .cardbackchoicecopy { display: flex; flex: 1; min-width: 0; flex-direction: column; gap: 5px; }
 .cardbackchoice b { font: 600 17px var(--ds-font-display); letter-spacing: -.025em; }
-.cardbackchoice small { font-size: 12px; line-height: 1.5; color: var(--ds-muted); }
 .cardbackselected { font-size: 11px; font-weight: 650; color: var(--ds-muted); }
 [aria-pressed='true'] > .cardbackselected { color: var(--ds-accent-bright); }
 .cardbackstatus { margin: 22px 0 0; color: var(--ds-muted); font-size: 12px; line-height: 1.6; text-align: center; }
@@ -165,12 +165,9 @@ body.reduced-motion :is(.modal, .quickmenu, .commandpalette) .pbtn:not(:disabled
   .cardbackcaption h3 { font-size: 25px; }
   .cardbackoptiontitle { font-size: 18px; }
   .cardbackintro { font-size: 12px; margin-bottom: 14px; }
-  .cardbackgrid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-  .cardbackchoice { flex-direction: column; gap: 10px; padding: 10px 4px; border-radius: 10px; text-align: center; }
-  .cardbackchoicecopy { flex: none; }
-  .cardbackchoice small { display: none; }
-  .cardbackpreview { border-radius: 5px; }
-  .cardbackchoice b { font-size: 15px; }
+  .cardbackgrid { gap: 6px; }
+  .cardbackchoice { gap: 6px; border-radius: 10px; }
+  .cardbackchoice b { font-size: 14px; }
   .cardbackselected { font-size: 11px; }
   .cardbackstatus { margin-top: 16px; font-size: 11px; }
   .cardbacktable { margin-top: 20px; padding-top: 16px; }

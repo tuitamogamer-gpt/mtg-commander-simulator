@@ -58,7 +58,7 @@ test('combat animation choice still applies to the current browser session when 
 
 test('card backs use only approved local art and retain a session choice when storage is blocked', () => {
   const { U, values, sandbox } = tools();
-  assert.equal(U.cardBackURL(), './assets/cardbacks/obsidian.webp');
+  assert.equal(U.cardBackURL(), './assets/cardbacks/briar.webp');
   values.set('mtgPlayerPreferences', JSON.stringify({ cardBack: 'https://untrusted.test/secret-name' }));
   assert.equal(U.playerPreferences().cardBack, 'obsidian');
   assert.equal(U.cardBackURL(), './assets/cardbacks/obsidian.webp');
@@ -81,7 +81,7 @@ test('card back CSS URLs resolve against the document for hosted and packaged en
   sandbox.URL = URL;
   sandbox.document = { baseURI: 'https://example.test/game/index.html', documentElement: { style: { setProperty(key, value) { if (key === '--card-back-image') css = value; } } } };
   U.applyCardBack();
-  assert.equal(css, 'url("https://example.test/game/assets/cardbacks/obsidian.webp")');
+  assert.equal(css, 'url("https://example.test/game/assets/cardbacks/briar.webp")');
   sandbox.document.baseURI = 'file:///bundle/index.html';
   U.selectCardBack('ember');
   assert.equal(css, 'url("file:///bundle/assets/cardbacks/ember.webp")');
@@ -156,6 +156,27 @@ test('saved pods preserve seats and rules without storing a seed, game state, or
   assert.equal(U.savedPods().length, 6);
   assert.equal(U.savedPods().some(pod => pod.name === 'Pod 0'), true, 'saving never silently removes an older pod');
   assert.equal(U.savePod('Pod 0', state), true, 'an existing pod can be updated at the limit');
+});
+
+test('illustrated playmats and sleeves start paired but persist independently', () => {
+  const { U } = tools();
+  assert.equal(U.playerPreferences().playmat, 'briar');
+  assert.equal(U.playerPreferences().playmatStrength, 90);
+  for (const id of ['briar', 'cinder', 'tide']) {
+    const mat = U.playmatPreset(id);
+    assert.equal(mat.sleeve, id);
+    U.savePlayerPreferences({ playmat: id, playmatStrength: 122 });
+    assert.equal(U.playerPreferences().playmatStrength, 100);
+    U.selectCardBack(mat.sleeve);
+    assert.equal(U.cardBackURL(), `./assets/cardbacks/${id}.webp`);
+    U.selectCardBack('ember');
+    assert.equal(U.playerPreferences().playmat, id);
+  }
+  U.savePlayerPreferences({ playmat: 'felt', cardBack: 'obsidian', playmatStrength: 15 });
+  U.savePlayerPreferences({ handSize: 'large' });
+  assert.equal(U.playerPreferences().playmat, 'felt');
+  assert.equal(U.playerPreferences().cardBack, 'obsidian');
+  assert.equal(U.playerPreferences().playmatStrength, 15);
 });
 
 test('playmat preferences survive later setting changes and keep artwork strength within the readable range', () => {

@@ -115,18 +115,27 @@ try {
   assert.match(plain.background, /\/assets\/cardbacks\/[a-z]+\.webp/);
   console.log('PASS a back painted before its sleeve is drawn loads the plain design');
 
-  await page.evaluate(() => { _ui.quickMenuOpen = 'cardbacks'; _ui.render(); });
+  assert.ok(await page.locator('.ct-library-stack').evaluate(stack =>
+    getComputedStyle(stack).backgroundImage.includes(MTG.deckBackURL(_ui.me))));
+  await page.locator('.ct-library-stack').click();
   await page.locator('.cardbackpicker').waitFor();
   const picker = () => page.evaluate(() => ({
     hero: document.querySelector('.cardbackheroimage').getAttribute('src'), frame: document.querySelector('.cardbackheroimage').dataset.frame,
     seats: [...document.querySelectorAll('.cardbacktablesleeve')].map(image => image.getAttribute('src')),
     names: [...document.querySelectorAll('.cardbacktablename b')].map(name => name.textContent), mine: MTG.deckBackURL(_ui.me)}));
   let view = await picker();
-  assert.equal(view.frame, 'obsidian');
+  assert.equal(view.frame, 'briar');
   assert.equal(view.hero, view.mine, 'the large preview is your deck sleeve');
   assert.deepEqual(view.names, ['You', 'AI Dragon', 'AI Wolf', 'AI Raven']);
   assert.equal(new Set(view.seats).size, 4);
   await page.screenshot({path: `${output}/picker.png`});
+  await page.locator('[data-card-back="cinder"]').click();
+  assert.equal(await page.locator('#game').getAttribute('data-playmat'), 'briar');
+  await page.locator('.cardbackcaption .matchart').click();
+  assert.equal(await page.locator('#game').getAttribute('data-playmat'), 'cinder');
+  assert.equal(await page.evaluate(() => MTG.playerPreferences().playmat), 'cinder');
+  await page.waitForFunction(() => document.querySelector('.cardbackheroimage').src.startsWith('blob:'));
+  view = await picker();
   await page.locator('[data-card-back="astral"]').click();
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cardBack), 'astral');
   await page.waitForFunction(previous => {

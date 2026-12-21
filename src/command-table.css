@@ -43,7 +43,10 @@ body.game-active #game.command-table .arenaheader {
 [data-playmat='astral'] { --playmat-art: url('../assets/backgrounds/astral-sanctum.svg'); }
 [data-playmat='ember'] { --playmat-art: url('../assets/backgrounds/molten-forge.svg'); }
 [data-playmat='none'] { --playmat-art: none; }
-body.game-active #game.command-table[data-playmat] :is(.opprow, .opprow.activeai, .myboard),
+[data-playmat='briar'] { --playmat-art: url('../assets/playmats/briar.webp'); }
+[data-playmat='cinder'] { --playmat-art: url('../assets/playmats/cinder.webp'); }
+[data-playmat='tide'] { --playmat-art: url('../assets/playmats/tide.webp'); }
+body.game-active #game.command-table[data-playmat]:where(:not(.illustrated-mat)) :is(.opprow, .opprow.activeai, .myboard),
 #game .playmatpreview {
   background-color: var(--ds-panel) !important;
   background-image: linear-gradient(rgba(var(--ds-panel-rgb), var(--playmat-cover, .8)), rgba(var(--ds-panel-rgb), var(--playmat-cover, .8))), var(--playmat-art) !important;
@@ -51,16 +54,33 @@ body.game-active #game.command-table[data-playmat] :is(.opprow, .opprow.activeai
 }
 body.game-active.high-contrast #game.command-table[data-playmat] :is(.opprow, .opprow.activeai, .myboard),
 body.high-contrast #game .playmatpreview { background-image: none !important; }
-#game .playmatart { background-image: var(--playmat-art); background-color: var(--ds-panel-raised); }
-#game .playmatpreview { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 18px; padding: 18px; border: 1px solid var(--ds-line); border-radius: 10px; }
-#game .playmatpreviewlabel { flex: 0 0 100%; color: var(--ds-muted); font: 600 10px var(--ds-font-body); letter-spacing: .12em; }
-#game .playmatpreviewcard { display: grid; gap: 6px; justify-items: center; padding: 20px; background: var(--ds-panel); border: 1px solid var(--ds-line); border-radius: 8px; }
-#game .playmatpreviewcard > .gameicon { width: 28px; height: 28px; color: var(--ds-accent-bright); }
-#game .playmatpreviewcard small, #game .playmathint { color: var(--ds-muted); font: 12px/1.6 var(--ds-font-body); }
-#game .playmatpreviewzones { display: flex; flex-direction: column; gap: 6px; }
-#game .playmatpreviewzones > span { display: flex; gap: 8px; align-items: center; padding: 7px 10px; background: var(--ds-panel); border: 1px solid var(--ds-line-soft); border-radius: 5px; font-size: 11px; }
-#game .playmatpreviewzones b { margin-left: auto; }
-#game .playmatpreviewzones .gameicon { width: 18px; height: 18px; }
+#game .playmatpicker .playmatart { background-image: var(--playmat-art); background-color: var(--ds-panel-raised); }
+#game .playmatpreview {
+  display: grid; place-items: center; height: clamp(150px, 26vh, 260px);
+  border: 1px solid var(--ds-line); border-radius: 12px;
+}
+#game .playmatpreview.illustrated-mat { background-size: 100% 100% !important; }
+#game .playmatsleeve {
+  height: clamp(100px, 18vh, 180px); aspect-ratio: 5/7; border-radius: 6px;
+  transform: rotate(-7deg);
+  box-shadow: 0 1px var(--ds-muted), 0 3px var(--ds-table), 0 4px var(--ds-muted), 0 10px 20px var(--ds-table);
+}
+#game .playmatcaption { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 14px 0 18px; }
+#game .playmatcaption h3 { color: var(--ds-text); margin: 0; font: 650 22px/1.2 var(--ds-font-display); }
+#game .playmatcaption span, #game .playmathint { color: var(--ds-copy); font: 12px/1.6 var(--ds-font-body); }
+#game .quickmenu .matchart { white-space: normal; font-size: 12px; padding: 8px 12px; min-height: 42px; }
+#game .quickmenu .matchart[hidden] { display: none; }
+#game .quickmenu .matchart:disabled { color: var(--ds-copy); background: transparent; border-color: transparent; opacity: 1; }
+#game .playmatpicker .playmatchoices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#game .playmatpicker .arenabackgrounddimmer { margin-top: 16px; }
+@media (max-width: 610px) {
+  #game .playmatpicker .playmatchoices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #game .playmatpicker .playmatart { height: 54px; }
+  #game .playmatpreview { height: 144px; }
+  #game .playmatsleeve { height: 100px; }
+  #game .playmatcaption h3 { font-size: 18px; }
+  #game .playmatcaption .matchart { max-width: 44%; }
+}
 
 /* The same public battlefield is shown in both layouts. */
 body.game-active #game.command-table .oppsouter { grid-area: opps; padding: 5px 10px 8px !important; min-height: 0; min-width: 0; }

@@ -1693,8 +1693,27 @@ body.game-active #game .arena-drop-over {
   background-color: rgba(239, 198, 118, .16) !important;
   box-shadow: 0 0 0 5px rgba(248, 223, 158, .18), 0 0 34px rgba(248, 223, 158, .56) !important;
 }
+.arena-drag-guide {
+  position: fixed;
+  inset: 0;
+  z-index: 119999;
+  pointer-events: none;
+  fill: none;
+  color: var(--ds-accent-bright);
+  stroke: currentColor;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.arena-drag-guide > path:first-child { stroke: var(--ds-table); stroke-width: 7; opacity: .65; }
+.arena-drag-guide:not([data-state="ready"]) > path:nth-child(2) { stroke-dasharray: 5 9; }
+.arena-drag-guide g { fill: var(--ds-table); stroke-width: 2; }
+.arena-drag-guide g path { fill: currentColor; stroke: none; transform: translateX(6px); }
+.arena-drag-guide[data-state="ready"] { color: var(--ds-good); }
+.arena-drag-guide[data-state="invalid"] { color: var(--ds-danger); }
+.arena-drag-guide[data-state="invalid"] g path { display: none; }
 .arena-drag-ghost {
   position: fixed;
+  left: var(--drag-x);
   z-index: 120000;
   display: grid;
   grid-template-columns: 54px minmax(90px, 160px);
@@ -1708,11 +1727,12 @@ body.game-active #game .arena-drop-over {
   border: 1px solid rgba(239, 198, 118, .8);
   border-radius: 9px;
   box-shadow: 0 18px 42px rgba(0, 0, 0, .68), 0 0 28px rgba(239, 198, 118, .28);
-  transform: translate(14px, -50%) rotate(1.5deg);
+  transform: translate(24px, -50%) rotate(1.5deg);
   transform-origin: left center;
   pointer-events: none;
   transition: border-color 90ms linear, filter 90ms linear;
 }
+.arena-drag-ghost.near-right { transform: translate(calc(-100% - 24px), -50%) rotate(-1.5deg); }
 .arena-drag-ghost.invalid { border-color: #d96358; filter: saturate(.55); }
 .arena-drag-ghost img { display: block; width: 54px; height: 75px; object-fit: cover; border-radius: 5px; }
 .arena-drag-ghost span { display: grid; gap: 5px; min-width: 0; }
@@ -1722,7 +1742,13 @@ body.arena-direct-dragging { user-select: none; }
 
 @media (pointer: coarse) {
   body.game-active #game .arena-draggable .arenadragbadge { padding: 4px 6px; font-size: 7.5px; }
-  .arena-drag-ghost { transform: translate(-50%, -112%); }
+}
+@media (pointer: coarse), (max-width: 550px) {
+  .arena-drag-ghost, .arena-drag-ghost.near-right {
+    transform: translate(-50%, -126%);
+    left: clamp(120px, var(--drag-x), calc(100% - 120px));
+  }
+  .arena-drag-ghost.near-top { transform: translate(-50%, 26%); }
 }
 
 /* Player experience: one setup stage, a personal deck shelf, and table tools. */

@@ -110,6 +110,9 @@ async function swipeBoard(selector, dx, dy) {
       await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: point.x + dx * step / 10, y: point.y + dy * step / 10 }] });
       await page.waitForTimeout(20);
     }
+    // Lift after the finger has stopped. Otherwise Chromium may consume the
+    // next tap to stop the fling instead of opening the selected seat.
+    await page.waitForTimeout(200);
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     await page.waitForTimeout(350);
   } finally { await touch.detach(); }
@@ -148,7 +151,28 @@ try {
     await page.locator('.menubutton').click();
     await page.locator('[data-settings-tab="appearance"]').click();
     await page.locator('.playmatsopen').click();
+    const mat = page.locator('#game > .ct-playmat');
+    for (const id of ['cinder', 'tide', 'briar']) {
+      await page.locator(`.playmatchoice[data-playmat="${id}"]`).click();
+      assert.ok(await mat.evaluate((node, id) => {
+        const css = getComputedStyle(node);
+        return css.backgroundImage.includes(`/assets/playmats/${id}.webp`) && css.pointerEvents === 'none' && node.offsetHeight > 0;
+      }, id));
+      assert.equal(await page.locator('.playmatsleeve').getAttribute('src'), `./assets/cardbacks/${id}.webp`);
+      await page.locator('.playmatcaption .matchart').click();
+      assert.equal(await page.evaluate(() => MTG.playerPreferences().cardBack), id);
+      assert.ok(await page.locator('.playmatcaption .matchart').isDisabled());
+    }
+    await page.locator('#playmat-strength').press('Home');
+    assert.equal(await mat.evaluate(node => getComputedStyle(node).opacity), '0');
+    await page.locator('#playmat-strength').press('End');
+    assert.equal(await mat.evaluate(node => getComputedStyle(node).opacity), '1');
+    await page.evaluate(() => document.body.classList.add('high-contrast'));
+    assert.equal(await mat.isVisible(), false);
+    await page.evaluate(() => document.body.classList.remove('high-contrast'));
     await page.getByRole('button', {name: 'Moonlit grove playmat', exact: true}).click();
+    assert.equal(await mat.isVisible(), false);
+    assert.equal(await page.evaluate(() => MTG.playerPreferences().cardBack), 'briar');
     await page.locator('#playmat-strength').focus();
     await page.locator('#playmat-strength').press('End');
     assert.equal(await page.locator('#playmat-strength').inputValue(), '35');

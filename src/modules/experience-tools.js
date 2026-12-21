@@ -266,7 +266,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const game = ui.game, isCurrent = () => overlay.isConnected && ui.quickMenuOpen === 'cardbacks' && ui.game === game;
     const head = node('header', 'quickmenuhead'), title = node('div', '');
     title.append(node('span', '', 'Table style'), node('h2', '', 'Card backs'));
-    const dismiss = () => { if (!isCurrent()) return; ui.quickMenuOpen = false; ui.render(); document.querySelector('.menubutton')?.focus({ preventScroll: true }); };
+    const fromPile = document.activeElement?.classList.contains('ct-library-stack');
+    const dismiss = () => {
+      if (!isCurrent()) return;
+      ui.quickMenuOpen = false; ui.render();
+      const pile = fromPile && document.querySelector('.ct-library-stack');
+      (pile || document.querySelector('.menubutton'))?.focus({ preventScroll: true });
+    };
     const close = node('button', 'quickmenuclose', '×'); close.type = 'button'; close.setAttribute('aria-label', 'Close card backs'); close.onclick = dismiss;
     head.append(title, close);
     const body = node('div', 'cardbackbody');
@@ -275,11 +281,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const heroArt = node('img', 'cardbackheroimage'); heroArt.width = 600; heroArt.height = 840; heroArt.decoding = 'async';
     const caption = node('figcaption', 'cardbackcaption');
     const heroName = node('h3', ''), heroDetail = node('p', '');
-    caption.append(node('span', 'cardbackeyebrow', 'Your deck sleeve'), heroName, heroDetail);
+    const match = node('button', 'pbtn matchart'); match.type = 'button';
+    match.onclick = () => {
+      if (!isCurrent() || match.hidden || match.disabled) return;
+      const saved = ui.selectPlaymat(U.selectedCardBack().id);
+      update();
+      grid.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      status.textContent = saved ? 'Matching playmat saved on this device' : 'Playmat applied for this session';
+    };
+    caption.append(node('span', 'cardbackeyebrow', 'Your deck sleeve'), heroName, heroDetail, match);
     preview.append(heroArt, caption);
     const grid = node('div', 'cardbackgrid'); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', 'Card back designs');
     const choices = node('div', 'cardbackoptions');
-    choices.append(node('h3', 'cardbackoptiontitle', 'Choose a design'), node('p', 'cardbackintro', 'The design is the frame. Each deck adds its commander and colors, so every player at the table has a different sleeve.'), grid);
+    choices.append(node('h3', 'cardbackoptiontitle', 'Choose a sleeve'), node('p', 'cardbackintro', 'Each deck adds its commander and colors to your chosen frame.'), grid);
     const status = node('p', 'cardbackstatus', 'Applied immediately · saved on this device'); status.setAttribute('role', 'status'); status.setAttribute('aria-live', 'polite');
     // Every seat's sleeve, so the difference between decks is visible here.
     const seats = (game?.players || []).filter(player => U.deckSleeveSpec?.(player));
@@ -303,6 +317,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (Number.isInteger(ui.me?.idx) && U.deckSleeveSpec?.(ui.me)) image.dataset.sleeveOwner = String(ui.me.idx);
       image.alt = `${back.label} card back preview`;
       heroName.textContent = back.label; heroDetail.textContent = back.detail;
+      match.hidden = U.playmatPreset(back.id).sleeve !== back.id;
+      match.disabled = ui.playmat === back.id;
+      match.textContent = match.disabled ? 'Playmat equipped' : 'Use matching playmat';
       seatList.querySelectorAll('img').forEach((sleeve, index) => { sleeve.src = U.deckBackURL(seats[index]); });
       grid.querySelectorAll('button').forEach(button => {
         const selected = button.dataset.cardBack === back.id;
@@ -312,7 +329,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     for (const back of U.CARD_BACKS) {
       const button = node('button', 'cardbackchoice'); button.type = 'button'; button.dataset.cardBack = back.id; button.setAttribute('aria-label', `${back.label} card back`);
       const art = node('img', 'cardbackpreview'); art.src = back.url; art.alt = ''; art.width = 600; art.height = 840; art.decoding = 'async';
-      const copy = node('span', 'cardbackchoicecopy'); copy.append(node('b', '', back.label), node('small', '', back.detail));
+      const copy = node('span', 'cardbackchoicecopy'); copy.append(node('b', '', back.label));
       button.append(art, copy, node('span', 'cardbackselected'));
       button.onclick = () => {
         if (!isCurrent()) return;

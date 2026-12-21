@@ -1,8 +1,22 @@
 # Commander card backs
 
-Original artwork generated with OpenAI ImageGen on 2026-10-17 for the Commander UI refresh, at the user's explicit request. These images are cosmetic card **backs**, not card faces or commander illustrations. Existing card faces and commander art continue to use Scryfall.
+These cosmetic backs frame the public commander artwork. Existing card faces and commander art continue to use Scryfall.
 
-## Assets
+## Illustrated tables
+
+Generated with Google Nano Banana 3 in Higgsfield on 2026-12-21. Each set includes one 600 × 840 frame here and a 1920 × 1080 WebP in `../playmats/` with the same filename. The portrait bezel is centered at (300, 420). Its radius is calibrated to the inner edge of the illustrated metalwork.
+
+| Design | Filename | Radius | Sleeve job | Playmat job |
+| --- | --- | ---: | --- | --- |
+| Jade Drake | `briar.webp` | 122 px | `2dc76374-79bd-4ebc-889d-c4da6b12acc3` | `5f69fd39-905a-4a97-aaba-706499977baa` |
+| Cinderbird | `cinder.webp` | 89 px | `41b09bc1-258a-4824-83e0-d49ff9153693` | `2861a1dd-0299-4b1f-b51b-7c3c62b5c6dd` |
+| Moonray | `tide.webp` | 101 px | `62631020-5ba9-461b-b0df-5b2625ad1bd8` | `2ae8307b-2bde-439c-84fc-e3f8d2e0936a` |
+
+The source WebPs are 864 × 1152 for sleeves and 2720 × 1530 for playmats. Runtime exports use Lanczos scaling and libwebp, compression level 6, quality 91 for sleeves and 89 for playmats.
+
+## Classic frames
+
+Obsidian, Astral and Ember were generated with OpenAI ImageGen on 2026-10-17 for the Commander UI refresh.
 
 | Theme | Runtime asset | Dimensions | Bytes | Art direction |
 | --- | --- | --- | ---: | --- |
@@ -12,7 +26,7 @@ Original artwork generated with OpenAI ImageGen on 2026-10-17 for the Commander 
 
 The unmodified 1,060 × 1,484 ImageGen PNG outputs are retained in `originals/`. Runtime code should request only the WebP assets. All images have a 5:7 portrait aspect ratio and fill the rectangular canvas without a staged card mockup or surrounding whitespace.
 
-## Generation provenance
+### Generation provenance
 
 The original Obsidian prompt requested a premium full-bleed flat card back: a centered symmetric elongated compass-diamond sigil, four balanced points, fine orbital rings and etched filigree, dark tactile stone, a thin double metallic border, quiet negative space and a clear thumbnail silhouette. It explicitly excluded words, letters, numbers, runes, watermarks, logos, Magic branding, official mana symbols, pentagrams, characters and existing franchise card-back designs.
 

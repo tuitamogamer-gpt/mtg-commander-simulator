@@ -2,13 +2,37 @@
    The decision bar, commander and sort control never sit beneath the cards. */
 body.game-active #game.command-table .hand > .hcard {
   scroll-margin-inline: 10px;
-  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-body.game-active #game.command-table .hand > .hcard.castable:not(.threatened,.targetable,.selectedtarget) {
+body.game-active #game.command-table .hand > .hcard.castable:not(.threatened,.targetable,.target-selected) {
   animation: none;
   border-color: #89efd9;
-  box-shadow: 0 0 0 1px #89efd994, 0 0 16px #36d3ae4d, 0 9px 15px #03090e99;
+  box-shadow: 0 0 0 1px #89efd994, 0 0 16px #36d3ae4d, 0 3px 0 #36d3ae55, 0 9px 15px #03090e99;
+}
+/* A short facet in the bottom edge also marks a playable card without
+   relying on the frame colour. Quick play has a button here instead. */
+body.game-active #game.command-table .hand > .hcard.castable:not(.threatened,.targetable,.target-selected)::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 32%;
+  width: 36%;
+  height: 4px;
+  clip-path: polygon(0 100%, 14% 0, 86% 0, 100% 100%);
+  background: linear-gradient(90deg, #89efd9, var(--ds-text), #89efd9);
+  pointer-events: none;
+}
+/* The hand clips its artwork. Keep the selection order inside the art
+   and clear of the name and mana cost, even on the compact phone row. */
+body.game-active #game.command-table .hand > .hcard.target-selected {
+  animation: none;
+  z-index: 2;
+}
+body.game-active #game.command-table .hand > .hcard > .targetorderbadge {
+  top: 35%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
 }
 body.game-active #game.command-table .hand > .hcard:focus-visible {
   outline: 2px solid var(--ds-accent-bright);
@@ -103,6 +127,10 @@ body.game-active #game.command-table .hand > .hcard:focus-visible {
   }
   body.game-active #game.command-table .ct-hand-cards > .hand:not(.is-empty) {
     min-width: 0;
+    /* Use the wrapper's vertical padding for the raised edge and focus ring
+       without moving the dock or the decision bar. */
+    margin-block: -6px;
+    height: calc(100% + 12px) !important;
     justify-content: safe center;
     align-items: center;
     overflow: auto hidden;
@@ -122,24 +150,40 @@ body.game-active #game.command-table .hand > .hcard:focus-visible {
   body.game-active #game.command-table .ct-hand-cards > .hand > .hcard {
     --tilt: 0deg;
     --rise: 2px;
+    --hand-rest: perspective(760px) translateY(var(--rise)) rotateX(6deg) rotateZ(var(--tilt));
     transform-origin: 50% 50%;
-    transform: perspective(760px) translateY(var(--rise)) rotateX(6deg) rotateZ(var(--tilt));
+    transform: var(--hand-rest);
     border-radius: 8px;
-    transition: transform 175ms cubic-bezier(.2,.76,.2,1), filter 140ms ease;
+    transition: transform var(--ds-t-base) var(--ds-ease-out), filter var(--ds-t-fast) var(--ds-ease);
   }
+  /* Normalising the distance from the centre gives a small hand a visible
+     arc and limits the drop of the outer cards in a ten-card hand. */
   body.game-active #game.command-table .ct-hand-cards > .hand.is-fanned > .hcard {
-    --tilt: calc(var(--hand-position) * .58deg);
-    --rise: calc(var(--hand-position) * var(--hand-position) * .09px - 2px);
+    --spread: calc(var(--hand-position) / var(--hand-count));
+    --tilt: calc(var(--spread) * 4.5deg);
+    --rise: calc(var(--spread) * var(--spread) * 8px - 2px);
   }
-  body.game-active #game.command-table .ct-hand-cards > .hand > .hcard:focus-visible {
-    transform: translateY(-3px) scale(1.04);
+  body.game-active #game.command-table .ct-hand-cards > .hand > .hcard:is(:focus-visible,.target-selected) {
+    transform: var(--hand-lift, var(--hand-rest));
+  }
+}
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  /* Keep the seam between Inspect and Play still under the pointer. */
+  body.game-active:not(.reduced-motion) #game.command-table .ct-hand-cards > .hand > .hcard:not(:has(> .quick-land-actions)) {
+    --hand-lift: translateY(-2px) scale(1.10);
+    --hand-press: translateY(-1px) scale(1.07);
   }
 }
 @media (min-width: 901px) and (hover:hover) and (pointer:fine) {
-  body.game-active #game.command-table .ct-hand-cards > .hand > .hcard:hover {
-    transform: translateY(-3px) scale(1.04);
-    filter: brightness(1.07);
+  body.game-active #game.command-table .ct-hand-cards > .hand > .hcard:hover:not(.arena-dragging-source,.threatened) {
+    transform: var(--hand-lift, var(--hand-rest));
+    filter: brightness(1.08) saturate(1.08);
     z-index: 5;
+  }
+  body.game-active #game.command-table .ct-hand-cards > .hand > .hcard:active:not(.arena-dragging-source,.threatened) {
+    transform: var(--hand-press, var(--hand-rest));
+    filter: brightness(1.17);
+    transition-duration: var(--ds-t-instant);
   }
   #game.command-table.ct-hand-command .ct-hand-content .handsort:hover {
     color: var(--ds-accent-bright);
@@ -157,17 +201,6 @@ body.game-active #game.command-table .hand > .hcard:focus-visible {
   body.game-active #game.command-table.ct-phone .hand > .hcard:is(:hover,:focus-visible) { transform: none; }
   body.game-active #game.command-table.ct-phone .hand > .hcard:active { filter: brightness(1.15); }
   body.game-active #game.command-table.ct-phone .hand > .hcard { scroll-margin-inline: 0; }
-  body.game-active #game.command-table.ct-phone .hand > .hcard.castable:not(.threatened,.targetable,.selectedtarget)::after {
-    content: '';
-    position: absolute;
-    bottom: 1px;
-    left: 36%;
-    width: 28%;
-    height: 3px;
-    border-radius: 3px;
-    background: #a5ffe1;
-    pointer-events: none;
-  }
 }
 /* In the narrow landscape side dock, show four full touch targets instead
    of one clipped row when both the height and the width allow it. */

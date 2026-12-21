@@ -102,17 +102,28 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   U.UI.prototype.applyPlaymat = function (root = document.querySelector('#game')) {
     if (!root) return;
-    const preset = U.PLAYMATS.find(item => item.id === this.playmat) || U.PLAYMATS[0];
+    const preset = U.playmatPreset(this.playmat);
     root.dataset.playmat = preset.id;
-    root.style.setProperty('--playmat-cover', String(1 - U.normalizePlaymatStrength(this.playmatStrength) / 100));
+    root.classList.toggle('illustrated-mat', !!preset.sleeve);
+    root.style.setProperty('--playmat-cover', String(1 - U.normalizePlaymatStrength(this.playmatStrength, preset.id) / 100));
+  };
+  U.UI.prototype.selectPlaymat = function (id, strength) {
+    const preset = U.playmatPreset(id);
+    if (strength === undefined && U.playmatLimit(this.playmat) === U.playmatLimit(preset.id)) strength = this.playmatStrength;
+    this.playmat = preset.id;
+    this.playmatStrength = U.normalizePlaymatStrength(strength, preset.id);
+    this.applyPlaymat();
+    return U.savePlayerPreferences({ playmat: this.playmat, playmatStrength: this.playmatStrength });
   };
   U.UI.prototype.renderPlaymats = function () {
     const ui = this, overlay = node('div', 'quickmenuov playmatov');
     const panel = node('section', 'quickmenu arenabackgroundpicker playmatpicker');
     const head = node('header', 'quickmenuhead');
     const heading = node('div', '');
-    heading.append(node('span', '', 'A little atmosphere. A clear battlefield.'), node('h2', '', 'Playmats'));
+    heading.append(node('span', '', 'Table style'), node('h2', '', 'Playmats'));
+    const game = ui.game, isCurrent = () => overlay.isConnected && ui.quickMenuOpen === 'playmats' && ui.game === game;
     const dismiss = () => {
+      if (!isCurrent()) return;
       ui.quickMenuOpen = false; ui.render();
       document.querySelector('.menubutton')?.focus({ preventScroll: true });
     };
@@ -121,32 +132,37 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     head.append(heading, close);
     const body = node('div', 'arenabackgroundbody');
     const preview = node('div', 'playmatpreview');
-    const previewLabel = node('span', 'playmatpreviewlabel', 'BATTLEFIELD PREVIEW');
-    const previewCard = node('div', 'playmatpreviewcard');
-    previewCard.innerHTML = `${U.icon('cards')}<b>Cards stay clear</b><small>Artwork sits beneath the board</small>`;
-    const previewZones = node('div', 'playmatpreviewzones');
-    for (const [key, label, count] of [['cards', 'Hand', 7], ['graveyard', 'Graveyard', 3], ['exile', 'Exile', 2]]) {
-      const stat = node('span', ''); stat.innerHTML = `${U.icon(key)}<span>${label}</span><b>${count}</b>`; previewZones.append(stat);
-    }
-    preview.append(previewLabel, previewCard, previewZones); body.append(preview);
-    body.append(node('p', 'playmathint', 'One motif across every battlefield. Cards, life totals and zone counters keep their own solid surfaces.'));
-    if (document.body.classList.contains('high-contrast')) body.append(node('p', 'playmathint', 'High contrast is on: battlefield artwork is hidden. Your playmat choice is kept.'));
+    const sleeve = node('img', 'playmatsleeve'); sleeve.alt = '';
+    const caption = node('div', 'playmatcaption'), name = node('h3', ''), detail = node('span', '');
+    const match = node('button', 'pbtn matchart'); match.type = 'button';
+    match.onclick = () => {
+      if (!isCurrent() || match.hidden || match.disabled) return;
+      const saved = U.selectCardBack(U.playmatPreset(ui.playmat).sleeve);
+      update();
+      choices.querySelector('[aria-pressed="true"]')?.focus({ preventScroll: true });
+      status.textContent = saved ? 'Matching sleeve saved on this device' : 'Sleeve applied for this session';
+    };
+    const copy = node('div', '');
+    copy.append(name, detail); caption.append(copy, match);
+    preview.append(sleeve); body.append(preview, caption);
+    if (document.body.classList.contains('high-contrast')) body.append(node('p', 'playmathint', 'High contrast hides battlefield artwork. Your choice is kept.'));
     const choices = node('div', 'arenabackgroundgrid scenes playmatchoices');
     choices.setAttribute('role', 'group'); choices.setAttribute('aria-label', 'Playmat design');
     const status = node('div', 'arenabackgroundstatus'); status.setAttribute('role', 'status');
-    const save = () => {
-      const saved = U.savePlayerPreferences({ playmat: ui.playmat, playmatStrength: ui.playmatStrength });
-      ui.applyPlaymat(); update();
+    const save = (id, strength) => {
+      if (!isCurrent()) return;
+      const saved = ui.selectPlaymat(id, strength);
+      update();
       status.textContent = saved ? 'Applied immediately · saved on this device' : 'Applied for this session · device storage is unavailable';
     };
-    for (const preset of U.PLAYMATS) {
+    for (const preset of [...U.PLAYMATS].sort((a, b) => Number(!!b.sleeve) - Number(!!a.sleeve))) {
       const choice = node('button', 'arenabackgroundchoice playmatchoice');
       choice.type = 'button'; choice.dataset.playmat = preset.id;
       choice.setAttribute('aria-label', preset.id === 'none' ? 'No playmat' : `${preset.label} playmat`); choice.title = preset.detail;
       const art = node('span', 'arenabackgroundart playmatart'); art.setAttribute('aria-hidden', 'true');
       const selected = node('span', 'arenabackgroundcheck', '✓'); selected.setAttribute('aria-hidden', 'true');
       choice.append(art, node('span', 'arenabackgroundlabel', preset.label), selected);
-      choice.onclick = () => { ui.playmat = preset.id; save(); };
+      choice.onclick = () => save(preset.id);
       choices.append(choice);
     }
     body.append(choices);
@@ -154,12 +170,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const label = node('label', '', 'Artwork strength'); label.htmlFor = 'playmat-strength';
     const amount = node('output', ''); amount.htmlFor = 'playmat-strength';
     const input = node('input', ''); input.id = 'playmat-strength'; input.type = 'range';
-    input.min = '0'; input.max = '35'; input.step = '5'; input.value = String(ui.playmatStrength);
-    input.oninput = () => { ui.playmatStrength = U.normalizePlaymatStrength(Number(input.value)); save(); };
+    input.min = '0'; input.step = '5';
+    input.oninput = () => save(ui.playmat, Number(input.value));
     dimmer.append(label, amount, input); body.append(dimmer, status);
     const foot = node('footer', 'arenabackgroundfooter');
-    const back = node('button', 'pbtn', '← Arena controls'); back.type = 'button';
-    back.onclick = () => { ui.quickMenuOpen = true; ui.render(); document.querySelector('.playmatsopen')?.focus({ preventScroll: true }); };
+    const back = node('button', 'pbtn', 'Back to settings'); back.type = 'button';
+    back.onclick = () => { if (!isCurrent()) return; ui.quickMenuOpen = true; ui.render(); document.querySelector('.playmatsopen')?.focus({ preventScroll: true }); };
     const done = node('button', 'pbtn primary', 'Done'); done.type = 'button'; done.onclick = dismiss;
     foot.append(back, done); panel.append(head, body, foot); overlay.append(panel);
     overlay.onclick = event => { if (event.target === overlay) dismiss(); };
@@ -167,8 +183,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); dismiss(); }
     });
     function update() {
-      preview.dataset.playmat = ui.playmat;
-      preview.style.setProperty('--playmat-cover', String(1 - ui.playmatStrength / 100));
+      const mat = U.playmatPreset(ui.playmat), back = U.selectedCardBack();
+      ui.applyPlaymat(preview);
+      name.textContent = mat.label;
+      detail.textContent = mat.detail;
+      preview.querySelector('.playmatsleeve').src = U.CARD_BACKS.find(item => item.id === mat.sleeve)?.url || back.url;
+      match.hidden = !mat.sleeve;
+      match.disabled = back.id === mat.sleeve;
+      match.textContent = match.disabled ? 'Sleeve equipped' : 'Use matching sleeve';
+      input.max = String(U.playmatLimit(mat.id));
+      input.value = String(ui.playmatStrength);
       amount.textContent = `${ui.playmatStrength}%`;
       input.disabled = ui.playmat === 'none';
       input.setAttribute('aria-valuetext', `${ui.playmatStrength}% artwork strength`);
@@ -260,7 +284,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ['settings', 'Arena settings', 'Display, pacing, and accessibility', 'menu', 'preferences options contrast motion speed', () => { ui.quickMenuOpen = true; ui.render(); }],
       ['audio', 'Music & sound', 'Music, volume, and mute', 'mana', 'audio effects music sound volume mute', () => { ui.quickMenuOpen = 'audio'; ui.render(); }],
       ['backgrounds', 'Arena background', 'Mana colors, scenes, and brightness', 'playmat', 'appearance theme wallpaper dim', () => { ui.quickMenuOpen = 'backgrounds'; ui.render(); }],
-      ['playmats', 'Playmats', 'Choose your battlefield material', 'playmat', 'play mats appearance table felt', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
+      ['playmats', 'Playmats', 'Choose your battlefield art', 'playmat', 'play mats appearance table felt jade drake cinderbird moonray', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
       ['cardbacks', 'Card backs', 'Choose a sleeve for concealed cards', 'cards', 'cardbacks sleeves appearance deck', () => { ui.quickMenuOpen = 'cardbacks'; ui.render(); }],
       ['log', 'Game log', 'Review every public event', 'log', 'history timeline activity', () => ui.openUtility('log')],
       ['timeline', 'Match timeline', 'Life, creatures and lands by turn', 'log', 'graph history chart board', () => U.openMatchTimeline(ui)],

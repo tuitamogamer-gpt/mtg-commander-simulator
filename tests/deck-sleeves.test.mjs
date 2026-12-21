@@ -49,10 +49,10 @@ test('each deck gets its own sleeve from its public commanders and color identit
   assert.deepEqual(plain(specs[2].colors), ['W', 'B', 'G']);
   assert.deepEqual(plain(specs[3].colors), ['C'], 'a colorless deck has a neutral stone');
   assert.deepEqual(plain(specs[0].arts), ['./art/Jean-Luc%20Picard%2C%20Luminary.art']);
-  assert.ok(specs.every(spec => spec.frame.id === 'obsidian'), 'the chosen design is every sleeve\'s frame');
+  assert.ok(specs.every(spec => spec.frame.id === 'briar'), 'the chosen design is every sleeve\'s frame');
   // Without a canvas the plain design stands in, never a card's own art.
-  for (const player of [picard, worf, hobbits, eldrazi]) assert.equal(U.deckBackURL(player), './assets/cardbacks/obsidian.webp');
-  assert.equal(U.deckBackURL(null), './assets/cardbacks/obsidian.webp');
+  for (const player of [picard, worf, hobbits, eldrazi]) assert.equal(U.deckBackURL(player), './assets/cardbacks/briar.webp');
+  assert.equal(U.deckBackURL(null), './assets/cardbacks/briar.webp');
 });
 
 test('a deck sleeve follows the design choice and separates two copies of one deck', () => {
@@ -61,11 +61,14 @@ test('a deck sleeve follows the design choice and separates two copies of one de
   const first = seat(game, 0, ['Jean-Luc Picard, Luminary']);
   const other = seat(game, 1, ['Worf, Defiant Commander']);
   const mirror = seat(game, 2, ['Jean-Luc Picard, Luminary']);
+  U.selectCardBack('obsidian');
   assert.equal(U.deckSleeveSpec(first).frame.id, 'obsidian');
   assert.equal(U.deckSleeveSpec(other).frame.id, 'obsidian');
   assert.equal(U.deckSleeveSpec(mirror).frame.id, 'astral', 'the later copy takes the next design');
   U.selectCardBack('ember');
   assert.equal(U.deckSleeveSpec(first).frame.id, 'ember');
+  assert.equal(U.deckSleeveSpec(mirror).frame.id, 'briar');
+  U.selectCardBack('tide');
   assert.equal(U.deckSleeveSpec(mirror).frame.id, 'obsidian');
   assert.notEqual(U.deckSleeveSpec(first).key, U.deckSleeveSpec(mirror).key);
 });

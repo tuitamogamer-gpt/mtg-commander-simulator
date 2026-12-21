@@ -70,6 +70,15 @@ const change = (page, action, argument) => page.evaluate(async ({source, argumen
       // A flying copy is a picture: no card identity, focus stop or control.
       plain: !layer.querySelector('[data-iid], [data-stack-iid], [data-cname], [id], [tabindex], [role], button, a[href], input, select'),
       flights: layer.querySelectorAll('.motion-flight').length,
+      sleeves: [...layer.querySelectorAll('.motion-turn .motion-sleeve')].map(back => {
+        const owner = Number(back.dataset.sleeveOwner);
+        return {
+          owner,
+          matching: getComputedStyle(back).backgroundImage.includes(new URL(MTG.deckBackURL(_game.players[owner]), document.baseURI).href),
+          turns: back.parentElement.getAnimations().some(anim => anim.effect.getKeyframes().some(frame => frame.transform?.includes('rotateY'))),
+          backfaceHidden: [back, back.previousElementSibling].every(face => getComputedStyle(face).backfaceVisibility === 'hidden'),
+        };
+      }),
       landings: layer.querySelectorAll('.motion-touchdown').length,
       numbers: [...layer.querySelectorAll('.motion-number')].map(node => node.textContent),
       plates: layer.querySelectorAll('.motion-plate').length,
@@ -125,6 +134,7 @@ try {
       {hidden: true, clickThrough: true, plain: true, flights: 1}, JSON.stringify(report.layer));
     assert.equal(report.layer.text, report.result, 'the copy shows the card it copies and nothing else');
     assert.equal(report.layer.landings, 1, 'one edge accent follows the card onto the battlefield');
+    assert.deepEqual(report.layer.sleeves, [], 'a card played face up stays face up');
     assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector(`.mini[data-iid="${__land}"]`)).opacity), '0',
       'the real card waits for the copy to land');
     await settle(page);
@@ -132,9 +142,24 @@ try {
     assert.deepEqual(await page.evaluate(() => MTG.motionState()), {flights: 0, remembered: 0, layer: false});
     check('1440px a land flies from the hand to its place; the layer is click-through, plain and removed afterwards');
 
-    // A drawn card comes from your library counter; an opponent's land from their hand counter.
-    report = await change(page, () => { const card = _ui.me.library.pop(); card.zone = 'hand'; _ui.me.hand.push(card); });
+    // Start at the top card of your visible library. A re-render during the
+    // turn must keep the same flight, without another drawn copy.
+    report = await change(page, () => {
+      const card = _ui.me.library.pop(); card.zone = 'hand'; _ui.me.hand.push(card);
+      _ui.render();
+      const pile = document.querySelector('.handtools .ct-library-stack').getBoundingClientRect();
+      const flight = document.querySelector('.motion-flight').getBoundingClientRect();
+      return Math.hypot(pile.x - flight.x, pile.y - flight.y, pile.width - flight.width, pile.height - flight.height);
+    });
     assert.ok(kinds(report).includes('fly:h<library'), JSON.stringify(report.log));
+    assert.ok(report.result < 2, `draw origin must match the pile (error: ${report.result}px)`);
+    assert.deepEqual(report.layer.sleeves, [{owner: 0, matching: true, turns: true, backfaceHidden: true}]);
+    assert.ok(report.layer.plain && report.layer.clickThrough && report.layer.hidden);
+    await settle(page);
+    report = await change(page, () => {
+      const player = _game.players[1], card = player.library.pop(); card.zone = 'hand'; player.hand.push(card);
+    });
+    assert.equal(report.layer?.flights || 0, 0, 'a private draw never produces a copy of the card');
     await settle(page);
     report = await change(page, () => {
       const player = _game.players[1], land = player.hand.find(card => card.is('Land'));
@@ -142,8 +167,9 @@ try {
       land.zone = 'battlefield'; land.ctrl = player; land.tapped = true; _game.battlefield.push(land); _game.recalc();
     });
     assert.ok(kinds(report).includes('fly:b<hand'), JSON.stringify(report.log));
+    assert.deepEqual(report.layer.sleeves, [{owner: 1, matching: true, turns: true, backfaceHidden: true}]);
     await settle(page);
-    check('1440px a drawn card and an opponent\'s land come from the zone counters');
+    check('1440px a draw leaves the library pile and an opponent\'s public play turns over from their own sleeve');
 
     // Your spell goes to where the Stack shows it, then to your graveyard counter.
     report = await change(page, () => {
@@ -158,6 +184,19 @@ try {
     assert.ok(kinds(report).includes('away:s<graveyard'), JSON.stringify(report.log));
     await settle(page);
     check('1440px a spell flies to the Stack and from there to its owner\'s graveyard');
+
+    report = await change(page, () => {
+      const player = _game.players[1], spell = player.hand.find(card => card.name === 'Counterspell');
+      player.hand.splice(player.hand.indexOf(spell), 1);
+      spell.zone = 'stack'; _game.stack.push({kind: 'spell', card: spell, ctrl: player, targets: []});
+      _ui.render();
+      _game.stack.pop(); spell.zone = 'graveyard'; player.graveyard.push(spell);
+    });
+    assert.ok(kinds(report).includes('fly:s<hand') && kinds(report).includes('away:s<graveyard'), JSON.stringify(report.log));
+    assert.equal(report.layer.flights, 1, 'the resolved spell cannot still be flying onto the Stack');
+    assert.deepEqual(report.layer.sleeves, []);
+    await settle(page);
+    check('1440px a fast resolution takes over a single flight');
 
     // A card under the pointer is lifted by the stylesheet. When the table is
     // redrawn with a new decision its node is replaced: that is no change of
@@ -380,6 +419,7 @@ try {
       land.zone = 'battlefield'; land.ctrl = player; _game.battlefield.push(land); _game.recalc();
     });
     assert.ok(kinds(report).includes('fly:b<hand'), JSON.stringify(report.log));
+    assert.deepEqual(report.layer.sleeves, [{owner: 3, matching: true, turns: true, backfaceHidden: true}]);
     await settle(page);
     check('390px switching the view or following the turn to another board moves nothing; a card played there still flies');
 

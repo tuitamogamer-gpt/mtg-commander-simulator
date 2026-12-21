@@ -231,6 +231,23 @@ function hideUntilLanding(node, entry, opacity) {
   node.animate([{opacity: 0}, {opacity: 0, offset: wait / (wait + 70)}, {opacity}], {duration: wait + 70, easing: 'linear'});
 }
 
+// The incoming face is already visible at the destination. Turn its owner's
+// sleeve over in flight, without looking up any concealed card by name.
+function turnSleeve(lift, front, owner, direction, travel, delay) {
+  const turn = document.createElement('div'), back = document.createElement('div');
+  turn.className = 'motion-turn';
+  back.className = 'motion-sleeve';
+  U.applyDeckSleeve(back, owner);
+  turn.append(front, back);
+  lift.append(turn);
+  const start = `perspective(540px) rotateY(${direction * 180}deg)`;
+  turn.animate([
+    {transform: start}, {transform: start, offset: .27, easing: 'ease-in-out'},
+    {transform: 'perspective(540px) rotateY(0deg)', offset: .78},
+    {transform: 'none'},
+  ], {duration: travel, delay, fill: 'both'});
+}
+
 // A card flies from one box to another. The larger of the two is the picture
 // that flies, so nothing is drawn enlarged: your hand card shrinks to its
 // place on the table, a spell grows from its thumbnail on the Stack. It lands
@@ -238,19 +255,22 @@ function hideUntilLanding(node, entry, opacity) {
 // Between two small places (an opponent's hand counter and a Stack thumbnail)
 // the card comes forward on the way, large enough to be recognised.
 const SHOWN = 62;
-function fly(ui, key, from, to, {delay = 0, appear = false, face = null} = {}) {
+function fly(ui, key, from, to, {delay = 0, appear = false, face = null, owner = null} = {}) {
   const t = design(), host = layer(), z = zoomOf(ui, host);
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const large = from.w * from.h >= to.w * to.h ? from : to;
   const forward = large.w < SHOWN ? SHOWN / large.w : 1;
-  const travel = Math.round(Math.min(560, Math.max(t.slow - 40, t.flight * .62 + distance * .28)) * (forward > 1 ? 1.25 : 1));
+  const front = picture(face || large.node);
+  const reveal = owner && U.applyDeckSleeve && !front.matches('.cardback-art') && !front.querySelector('.cardback-art');
+  const travel = Math.round(Math.min(560, Math.max(reveal ? t.flight : t.slow - 40, t.flight * .62 + distance * .28)) * (forward > 1 ? 1.25 : 1));
   const total = travel + 110;
   const width = large.w * forward, height = large.h * forward;
   const ghost = document.createElement('div'), lift = document.createElement('div');
   ghost.className = 'motion-flight';
   lift.className = 'motion-lift';
   Object.assign(ghost.style, {left: `${large.x / z - width / 2}px`, top: `${large.y / z - height / 2}px`, width: `${width}px`, height: `${height}px`});
-  lift.append(picture(face || large.node));
+  if (reveal) turnSleeve(lift, front, owner, to.x < from.x ? -1 : 1, travel, delay);
+  else lift.append(front);
   ghost.append(lift);
   host.append(ghost);
   const pose = box => `translate(${(box.x - large.x) / z}px, ${(box.y - large.y) / z}px) ${linear(matrix(box.transform)) || 'matrix(1, 0, 0, 1, 0, 0)'} scale(${box.h / height})`;
@@ -261,15 +281,17 @@ function fly(ui, key, from, to, {delay = 0, appear = false, face = null} = {}) {
   // Tilt toward the direction of travel, straighten before touching down
   // and briefly settle under the card's weight. Keep the outer transform
   // independent so a permanent entering tapped still lands at its true angle.
-  const rise = Math.min(30, 6 + distance * .045);
+  const rise = Math.min(46, (reveal ? 24 : 10) + distance * .06);
   const bank = Math.max(-9, Math.min(9, (to.x - from.x) / z / 40));
-  const liftScale = Math.max(1.08, forward * .92);
+  const liftScale = Math.max(reveal ? 1.4 : 1.12, forward * .92);
+  const contact = travel / total;
   lift.animate([
+    {transform: 'none', easing: t.standard},
+    {transform: `translateY(${-rise}px) perspective(540px) rotateX(13deg) rotateY(${bank}deg) rotate(${bank * .5}deg) scale(${liftScale})`,
+      offset: contact * .4, easing: t.travel},
+    {transform: 'scale(.965)', offset: contact, easing: t.spring},
     {transform: 'none'},
-    {transform: `translateY(${-rise}px) perspective(540px) rotateX(13deg) rotateY(${bank}deg) rotate(${bank * .5}deg) scale(${liftScale})`, offset: .43},
-    {transform: 'scale(.975)', offset: travel / total},
-    {transform: 'none'},
-  ], {duration: total, delay, easing: 'ease-in-out', fill: 'both'});
+  ], {duration: total, delay, fill: 'both'});
   // Anchor this accent to the flight itself. It cannot detach from a card
   // when the player scrolls or leave a second copy behind on the table.
   if (key.startsWith('b') && !to.shared) {
@@ -279,7 +301,7 @@ function fly(ui, key, from, to, {delay = 0, appear = false, face = null} = {}) {
     edge.animate([{opacity: 0}, {opacity: 1, offset: .46}, {opacity: 0, transform: 'scale(1.15)'}],
       {duration: 230, delay: delay + travel - 120, fill: 'both'});
   }
-  const entry = {land: performance.now() + delay + travel, end: performance.now() + delay + total, shared: !!to.shared};
+  const entry = {ghost, land: performance.now() + delay + travel, shared: !!to.shared};
   flights.set(key, entry);
   // A count that stands for several lands stays; the card is taken into it.
   if (!to.shared) hideUntilLanding(to.node, entry, to.opacity);
@@ -347,6 +369,12 @@ function cardOf(ui, iid) {
 // The place on screen that stands for a player's zone: its counter, the
 // command-zone mark, or the stand-in the card flights use (ui.js).
 function zoneBox(ui, player, zone) {
+  // Where the hand rail shows the library, deal from its top card.
+  if (zone === 'library' && player === ui.me) {
+    const stack = document.querySelector('#game .handtools .ct-library-stack');
+    const top = stack && measure(stack);
+    if (top && onScreen(top)) return {...top, pile: true};
+  }
   const seat = `#game [data-player-id="${player.idx}"]`;
   const mark = document.querySelector(zone === 'command' ? `${seat} .oppcmd` : `${seat} .zonecounter.zone-${zone}`);
   const box = mark && measure(mark);
@@ -522,8 +550,10 @@ function arrive(ui, before, now, key, next, order) {
   if (source && (face || !next.shared) && Math.hypot(source.x - next.x, source.y - next.y) > 60) {
     // The card grows out of the mark and travels to its place.
     note('fly', key, resolved ? 'stack' : came.zone);
-    if (face) fly(ui, key, {x: source.x, y: source.y, w: 22, h: 31, transform: 'none'}, {...next, w: 36, h: 50}, {delay, appear: true, face});
-    else fly(ui, key, {x: source.x, y: source.y, w: next.w * .36, h: next.h * .36, transform: 'none', node: next.node}, next, {delay, appear: true});
+    const owner = came?.zone === 'hand' || came?.zone === 'library' ? came.player : null;
+    const scale = source.pile ? source.h / next.h : owner ? .5 : .36;
+    const from = {x: source.x, y: source.y, w: face ? 22 : next.w * scale, h: face ? 31 : next.h * scale, transform: 'none', node: next.node};
+    fly(ui, key, from, face ? {...next, w: 36, h: 50} : next, {delay, appear: !source.pile, face, owner});
     return;
   }
   // The Stack's own window and the dock present their cards themselves.
@@ -627,7 +657,17 @@ function play(ui, root, before) {
   // Keep a card hidden while its flight from an earlier render is in the air.
   for (const [key, entry] of flights) {
     const box = now.get(key);
-    if (box && !entry.shared) hideUntilLanding(box.node, entry, box.opacity);
+    if (box) {
+      if (!entry.shared) hideUntilLanding(box.node, entry, box.opacity);
+      continue;
+    }
+    // A fast play can resolve before it reaches the Stack. Continue from
+    // where the card actually is, leaving no second copy flying behind it.
+    const prev = before.cards.get(key), flying = measure(entry.ghost);
+    if (prev && flying && !entry.shared) { prev.x = flying.x; prev.y = flying.y; }
+    entry.ghost.remove();
+    flights.delete(key);
+    tidy();
   }
   for (const [key, entry] of left) if (clock - entry.at > LEFT_FOR) left.delete(key);
   if (before.layout !== layoutKey(ui, root)) { left.clear(); showBoards(root); return; }

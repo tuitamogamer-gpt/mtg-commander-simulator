@@ -218,6 +218,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     root.dataset.tableView = this.commandTableView;
     root.dataset.mobileBoard = this.commandMobileBoard || 'mine';
     this.applyPlaymat(root);
+    const mat = node('div', 'ct-playmat');
+    mat.setAttribute('aria-hidden', 'true');
+    root.append(mat);
     root.style.setProperty('--ct-opponent-scale', String(this.oppScale || 1));
     root.classList.toggle('ct-show-all', focus.showAll);
     root.classList.toggle('ct-desktop-lands', !mobileLayout.matches);
@@ -378,6 +381,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const cards = node('div', 'ct-hand-cards');
       tools.remove();
       cards.append(...hand.children);
+      // The library is a stack of identical backs. Its top card stays private.
+      if (!mobileLayout.matches && this.me.library?.length) {
+        const stack = button('ct-library-stack', undefined, () => {
+          if (!stack.isConnected || this.game !== game) return;
+          this.quickMenuOpen = 'cardbacks';
+          this.render();
+        });
+        stack.title = 'Choose a deck sleeve';
+        stack.setAttribute('aria-label', stack.title);
+        U.applyDeckSleeve?.(stack, this.me);
+        tools.prepend(stack);
+      }
       // The Ring is an emblem, not a commander. Preserve its original control
       // beside the hand tools instead of giving it a command-zone card effect.
       if (commandZone?.childElementCount) {

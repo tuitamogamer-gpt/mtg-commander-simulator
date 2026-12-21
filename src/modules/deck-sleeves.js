@@ -11,8 +11,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const COLORS = ['W', 'U', 'B', 'R', 'G'];
   const TINT = { W: '#f0dfae', U: '#3d8fe6', B: '#8f5fc0', R: '#e5513a', G: '#38b25d', C: '#b5b0a6' };
   // The metal of each design, for the hairlines around the medallion.
-  const METAL = { obsidian: '#c9a45c', astral: '#c9d2de', ember: '#c98a58' };
-  // All three designs share one layout: 600 x 840 with the sigil's ring here.
+  const METAL = { obsidian: '#c9a45c', astral: '#c9d2de', ember: '#c98a58', briar: '#efc679', cinder: '#ffae57', tide: '#cee4fa' };
+  // Map the classic portrait into each illustrated frame's inner bezel.
+  const BEZEL = { briar: 122, cinder: 89, tide: 101 };
   const WIDTH = 600, HEIGHT = 840, CX = 300, CY = 405, RADIUS = 146;
   const KEEP = 16;
   const identities = new WeakMap();
@@ -155,7 +156,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     canvas.width = WIDTH; canvas.height = HEIGHT;
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.drawImage(base, 0, 0, WIDTH, HEIGHT);
-    tintStone(ctx, spec.colors);
+    const radius = BEZEL[spec.frame.id];
+    tintStone(ctx, spec.colors, radius ? 0.24 : 0.92);
+    if (radius) {
+      ctx.translate(CX, HEIGHT / 2);
+      ctx.scale(radius / RADIUS, radius / RADIUS);
+      ctx.translate(-CX, -CY);
+    }
     medallion(ctx, arts.filter(Boolean), spec);
     let blob = await blobOf(canvas, 'image/webp');
     // Browsers without WebP encoding return PNG; JPEG keeps an opaque back small.
@@ -178,12 +185,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   // Recolor the dark stone in the deck's colors at its own brightness; the
   // brighter metal and sparks keep the design's finish.
-  function tintStone(ctx, colors) {
+  function tintStone(ctx, colors, strength) {
     const table = diagonal(colors), image = ctx.getImageData(0, 0, WIDTH, HEIGHT), data = image.data;
     for (let y = 0, i = 0; y < HEIGHT; y++) {
       for (let x = 0; x < WIDTH; x++, i += 4) {
         const r = data[i], g = data[i + 1], b = data[i + 2], l = light(r, g, b);
-        const weight = Math.min(1, (105 - l) / 70) * 0.92;
+        const weight = Math.min(1, (105 - l) / 70) * strength;
         if (weight <= 0) continue;
         const t = Math.round(255 * (x / WIDTH * 0.55 + y / HEIGHT * 0.45)) * 3;
         const tr = table[t], tg = table[t + 1], tb = table[t + 2], scale = (l * 1.3 + 6) / (light(tr, tg, tb) + 1);

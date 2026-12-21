@@ -396,6 +396,37 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return 'CAST SPELL';
     }
 
+    // A pointer-transparent guide. Both the card and the pointer are measured
+    // in viewport pixels, so the SVG keeps its aim at any table zoom.
+    arenaDragGuide(node, zoom) {
+      const rect = node.getBoundingClientRect();
+      const sx = rect.left + rect.width / 2, sy = rect.top + rect.height / 2;
+      const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      svg.setAttribute('class', 'arena-drag-guide');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('viewBox', `0 0 ${innerWidth} ${innerHeight}`);
+      svg.style.width = `${innerWidth / zoom}px`;
+      svg.style.height = `${innerHeight / zoom}px`;
+      svg.innerHTML = '<path/><path/><g><circle r="13"/><path d="M-12 -7 L0 0 L-12 7 L-8 0 Z"/></g>';
+      const [shadow, line, tip] = svg.children;
+      document.body.appendChild(svg);
+      return {
+        move(x, y, hit) {
+          const dx = x - sx, dy = y - sy, length = Math.hypot(dx, dy);
+          svg.style.visibility = length < 35 ? 'hidden' : 'visible';
+          if (length < 35) return;
+          const bend = Math.min(.22, 84 / length) * Math.max(-1, Math.min(1, dx / 100));
+          const cx = sx + dx / 2 + dy * bend, cy = sy + dy / 2 - dx * bend;
+          const path = `M${sx} ${sy} Q${cx} ${cy} ${x} ${y}`;
+          shadow.setAttribute('d', path);
+          line.setAttribute('d', path);
+          tip.setAttribute('transform', `translate(${x} ${y}) rotate(${Math.atan2(y - cy, x - cx) * 180 / Math.PI})`);
+          svg.dataset.state = !hit ? 'aim' : hit.valid ? 'ready' : 'invalid';
+        },
+        remove() { svg.remove(); },
+      };
+    }
+
     enableArenaDrag(node, source) {
       const combatDrag = this.pending?.battlefieldCombat && this.pending.boardPeek && ['attacker', 'blocker'].includes(source?.kind);
       if (!(this.arenaDragEnabled || combatDrag) || !node || !source || !source.card) return node;
@@ -413,7 +444,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const pointerId = down.pointerId;
         const startX = down.clientX, startY = down.clientY;
         let lastX = startX, lastY = startY, active = false, ghost = null, hover = null;
-        let holdTimer = null;
+        let holdTimer = null, guide = null, zoom = 1;
 
         const clearHighlights = () => {
           document.querySelectorAll('.arena-drop-ready, .arena-drop-over')
@@ -421,9 +452,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         };
         const positionGhost = (x, y) => {
           if (!ghost) return;
-          ghost.style.left = `${x}px`;
-          ghost.style.top = `${y}px`;
+          ghost.style.setProperty('--drag-x', `${x / zoom}px`);
+          ghost.style.top = `${y / zoom}px`;
+          ghost.classList.toggle('near-right', x > innerWidth - 250 * zoom);
+          ghost.classList.toggle('near-top', y < 105 * zoom);
           const hit = this.arenaDropAt(x, y, source);
+          guide.move(x, y, hit);
           if (hover && hover !== hit?.node) hover.classList.remove('arena-drop-over');
           hover = hit && hit.valid ? hit.node : null;
           if (hover) hover.classList.add('arena-drop-over');
@@ -438,8 +472,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (hoverPreview) hoverPreview.style.display = 'none';
           node.classList.add('arena-dragging-source');
           document.body.classList.add('arena-direct-dragging');
+          zoom = this.viewportZoom(document.body);
+          guide = this.arenaDragGuide(node, zoom);
           ghost = el('div', 'arena-drag-ghost');
-          ghost.innerHTML = `${cardArtHTML(source.card)}<span><small>${this.arenaSourceLabel(source)}</small><b>${esc(source.card.name.split(' // ')[0])}</b></span>`;
+          ghost.setAttribute('aria-hidden', 'true');
+          const label = source.card.faceDown ? 'Face-down card' : source.card.name.split(' // ')[0];
+          ghost.innerHTML = `${cardArtHTML(source.card)}<span><small>${this.arenaSourceLabel(source)}</small><b>${esc(label)}</b></span>`;
           document.body.appendChild(ghost);
           document.querySelectorAll('[data-arena-drop]').forEach(targetNode => {
             if (this.arenaCanDrop(source, targetNode._arenaDropTarget)) targetNode.classList.add('arena-drop-ready');
@@ -451,10 +489,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           window.removeEventListener('pointermove', move, true);
           window.removeEventListener('pointerup', up, true);
           window.removeEventListener('pointercancel', cancel, true);
+          window.removeEventListener('blur', cleanup);
           clearHighlights();
           node.classList.remove('arena-dragging-source');
           document.body.classList.remove('arena-direct-dragging');
           if (ghost) ghost.remove();
+          guide?.remove();
           if (this.arenaDragState && this.arenaDragState.node === node) this.arenaDragState = null;
         };
         const move = event => {
@@ -497,6 +537,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         window.addEventListener('pointermove', move, true);
         window.addEventListener('pointerup', up, true);
         window.addEventListener('pointercancel', cancel, true);
+        window.addEventListener('blur', cleanup);
         if (down.pointerType === 'touch') holdTimer = setTimeout(activate, 180);
       });
       return node;

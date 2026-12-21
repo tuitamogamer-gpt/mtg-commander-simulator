@@ -1,4 +1,73 @@
 [data-arena-background="observatory"] { --arena-art: url('../assets/backgrounds/observatory.webp'); }
+/* Share one surface across seats. The grid clips the scene at the hand,
+   even when a decision or the combat controls need another row. */
+#game.command-table > .ct-playmat { display: none; }
+body.game-active:not(.high-contrast) #game.command-table.illustrated-mat {
+  isolation: isolate;
+}
+body.game-active:not(.high-contrast) #game.command-table.illustrated-mat > .ct-playmat {
+  display: block;
+  grid-column: 1 / -1;
+  grid-row: 3 / 6;
+  min-height: 0;
+  pointer-events: none;
+  z-index: -1;
+  background: var(--playmat-art) center / 100% 100% no-repeat;
+  opacity: calc(1 - var(--playmat-cover));
+}
+body.game-active:not(.high-contrast) #game.command-table.illustrated-mat[data-playmat]
+  :is(.opprow, .myboard, .oppstrip, .mybattlefieldmain):not(.targetable, .ct-combat-selected, .selectedtarget) {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+  background: linear-gradient(180deg, rgba(var(--ds-table-rgb), .12), rgba(var(--ds-table-rgb), .03) 60%, rgba(var(--ds-table-rgb), .15)) !important;
+}
+body.game-active:not(.high-contrast) #game.command-table.illustrated-mat :is(.emptystrip, .emptyrow, .boardlanelabel) {
+  color: var(--ds-text);
+  text-shadow: 0 1px 3px var(--ds-table), 0 1px 8px var(--ds-table);
+}
+body.game-active:not(.high-contrast) #game.command-table.illustrated-mat.ct-desktop-lands .ct-resource-dock {
+  background: rgba(var(--ds-table-rgb), .44);
+  border-color: var(--pod-edge);
+}
+@media (max-width: 900px) {
+  body.game-active:not(.high-contrast) #game.command-table.illustrated-mat > .ct-playmat {
+    grid-row: 3 / 4;
+    background-size: cover;
+    background-position: 6% center;
+  }
+  body.game-active:not(.high-contrast) #game.command-table.illustrated-mat[data-playmat="tide"] > .ct-playmat {
+    background-position: 96% center;
+  }
+  body.game-active:not(.high-contrast) #game.command-table.illustrated-mat.ct-across[data-mobile-view="mine"] > .ct-playmat {
+    grid-row: 3 / 5;
+  }
+}
+/* Keep the draw pile inside the existing sort column, clear of the fan.
+   Collapse to the usual library counter if an emblem needs this space. */
+#game.command-table .ct-library-stack { display: none; }
+@media (min-width: 901px) {
+  #game.command-table.ct-hand-command .ct-hand-content > .handtools:has(.ct-library-stack):not(:has(.ct-command-extras)) {
+    gap: 6px;
+  }
+  #game.command-table.ct-hand-command .handtools:not(:has(.ct-command-extras)) .ct-library-stack {
+    display: block;
+    height: clamp(44px, calc(var(--ct-hand) + var(--ct-hand-extra) - 100px), 94px);
+    aspect-ratio: 5 / 7;
+    flex: none;
+    margin: 0 0 6px;
+    padding: 0;
+    background: var(--ds-panel) var(--card-back-image) center / cover;
+    border: 1px solid var(--ds-line);
+    border-radius: 5px;
+    box-shadow: 0 1px var(--ds-table), 0 2px var(--ds-muted), 0 3px var(--ds-table),
+      0 4px var(--ds-muted), 0 5px var(--ds-table), 0 6px var(--ds-muted), 0 9px 12px var(--ds-table);
+    cursor: pointer;
+  }
+  #game.command-table .ct-library-stack:is(:hover, :focus-visible) {
+    outline: 2px solid var(--ds-accent-bright);
+    outline-offset: 2px;
+  }
+}
 /* One uninterrupted floor under the four seats. The image is already shaded
    by the player's own dimmer. Avoid a second layer of frosted glass here. */
 body.game-active:not(.high-contrast) #game.command-table[data-arena-background="observatory"][data-playmat="felt"] {
