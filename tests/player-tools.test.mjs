@@ -28,6 +28,17 @@ test('quick-play lands requires explicit opt-in and survives other hand settings
   assert.equal(U.playerPreferences().handSize, 'large');
 });
 
+test('the battlefield shows whole cards unless the player chose artwork', () => {
+  const { U, values } = tools();
+  assert.equal(U.playerPreferences().boardCards, 'card');
+  // Stored automatically by the version that drew artwork by default.
+  values.set('mtgPlayerPreferences', JSON.stringify({ boardCards: 'art' }));
+  assert.equal(U.playerPreferences().boardCards, 'card');
+  assert.equal(U.savePlayerPreferences({ boardCards: 'artwork' }), true);
+  U.savePlayerPreferences({ handSize: 'large' });
+  assert.equal(U.playerPreferences().boardCards, 'artwork');
+});
+
 test('combat animation defaults on, remembers explicit off and survives unrelated display settings', () => {
   const { U, values, sandbox } = tools();
   assert.equal(U.playerPreferences().combatAnimationEnabled, true);

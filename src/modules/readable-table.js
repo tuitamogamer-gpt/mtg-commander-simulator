@@ -1,5 +1,6 @@
-// A flat table that can be read at a glance: art-forward permanents, one pile
-// per kind of land, a land column that always fits, and a tint per seat.
+// A flat table that can be read at a glance: one pile per kind of land,
+// a land column that always fits, a tint per seat and, if the player chooses it,
+// permanents drawn as artwork.
 // Presentation only: every card keeps its own control, handler and label.
 'use strict';
 var MTG = globalThis.MTG || (globalThis.MTG = {});
@@ -57,14 +58,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   if (typeof document === 'undefined' || !U.UI) return;
   const P = U.UI.prototype;
   const desktop = window.matchMedia('(min-width: 901px)');
-  U.boardCardStyle = () => U.playerPreferences?.().boardCards === 'card' ? 'card' : 'art';
+  U.boardCardStyle = () => U.playerPreferences?.().boardCards === 'artwork' ? 'artwork' : 'card';
 
   const table = P.renderCommandTable;
   P.renderCommandTable = function (game, root) {
     table.call(this, game, root);
     const roomy = desktop.matches;
     root.classList.toggle('ct-readable', roomy);
-    root.classList.toggle('ct-art-cards', roomy && U.boardCardStyle() === 'art');
+    root.classList.toggle('ct-art-cards', roomy && U.boardCardStyle() === 'artwork');
     for (const board of root.querySelectorAll('.opprow, .myboard')) {
       const player = board.matches('.myboard') ? this.me
         : game.players.find(item => String(item.idx) === board.dataset.playerId);

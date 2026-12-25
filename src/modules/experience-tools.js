@@ -214,7 +214,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const readability = section('Readability');
       toggle(readability, 'combo-alerts', 'Combo warnings', 'Say when two known combo cards meet. Uses only public cards and your own hand.', U.playerPreferences().comboAlerts, value =>
         U.savePlayerPreferences({ comboAlerts: value }));
-      select(readability, 'board-cards', 'Battlefield cards', 'Large artwork with the name and power, or the whole printed card. Hover shows the full card either way.', U.playerPreferences().boardCards, [['art', 'Large artwork'], ['card', 'Whole card']], value => {
+      select(readability, 'board-cards', 'Battlefield cards', 'The whole printed card, or only its artwork with the name and power. Hover shows the full card either way.', U.playerPreferences().boardCards, [['card', 'Whole card'], ['artwork', 'Artwork only']], value => {
         return U.savePlayerPreferences({ boardCards: value });
       });
       select(readability, 'hand-size', 'Hand card size', 'Make the cards in your hand easier to inspect.', ui.handSize, [['standard', 'Standard'], ['large', 'Large']], value => {

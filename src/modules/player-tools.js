@@ -67,7 +67,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       handSort: choose(raw.handSort, ['draw', 'mana', 'type', 'name'], 'draw'),
       handSize: choose(raw.handSize, ['standard', 'large'], 'standard'),
       comboAlerts: raw.comboAlerts !== false,
-      boardCards: choose(raw.boardCards, ['art', 'card'], 'art'),
+      // The whole card is the default. The first version stored its automatic
+      // 'art' with any setting, so the player's own choice is 'artwork'.
+      boardCards: choose(raw.boardCards, ['card', 'artwork'], 'card'),
       quickPlayLands: raw.quickPlayLands === true,
       contrast: raw.contrast === true,
       combatAnimationEnabled: raw.combatAnimationEnabled !== false,

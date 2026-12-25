@@ -1,7 +1,7 @@
 /* Readable flat table (desktop). Loaded last: it only resizes and restyles
    what command-table.css lays out. Classes come from readable-table.js:
    .ct-readable  compact hand, fitted land column, seat tint
-   .ct-art-cards permanents drawn as artwork with a name bar
+   .ct-art-cards permanents drawn as artwork with a name bar (a setting)
    No perspective and no tilt on the battlefield. The doubled id outranks the
    older sheets, which size the same elements through long :has() chains. */
 @media (min-width: 901px) {
