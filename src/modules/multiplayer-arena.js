@@ -5,7 +5,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 (function () {
   const U = MTG;
   if (typeof document === 'undefined' || !U.UI) return;
-  const publicEvents = new Set(['turn', 'gameEffect', 'effectNotice', 'battlefieldArrival', 'monarchChanged', 'gameover', 'cardPlayed', 'combat', 'combatReplay', 'dungeon']);
   const decisionEvents = new Set(['decisionRequest', 'decisionResponse', 'decisionPreview', 'previewAck']);
   // A live broadcast and a later PostgreSQL JSONB read can have different
   // property order. Choice lists are ordered, so never sort their elements.
@@ -69,6 +68,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!status) { status = document.createElement('div'); status.className = 'live-arena-status'; status.setAttribute('role', 'status'); root.appendChild(status); }
       const paused = this.room?.phase === 'paused' && (!this.game.gameOver || this.awaitingMatchResult);
       status.textContent = this.room?.protocolMismatch ? 'The room uses another game version. Reload all players and create a new room.'
+        : U.serverTable?.(this.room) ? paused ? 'Connection lost · reconnecting…' : this.sending ? 'Sending your action…'
+          : this.error || (this.room.phase === 'finished' && !this.game.gameOver && this.room.notice || '')
         : paused && this.room.seats?.every(seat => seat.connected) ? 'Everyone is connected · waiting for the host to resume.'
         : paused ? 'Table paused · waiting for players to reconnect.'
         : this.sending ? 'Sending your action…' : this.error || '';
@@ -76,6 +77,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (paused || this.sending || this.game.lastResortPaused) root.querySelectorAll('.promptbar button, .actionstage button, .reactbar button, .modal:not(.fatalrecovery):not(.matchrecap) button:not([data-testid="show-combat-battlefield"])').forEach(button => { button.disabled = true; });
       if (paused || this.sending) root.querySelectorAll('.sheetacts button:not(:last-child)').forEach(button => { button.disabled = true; });
       if (this.manualSending) root.querySelectorAll('.lastresortgrid button, .lastresorttokens button, .lastresortfoot button').forEach(button => { button.disabled = true; });
+      this.renderSeatNote(root);
       this.saveSelection();
       const auto = this.autoResponse;
       if (auto && !auto.queued && this.room.phase === 'running' && !this.room.protocolMismatch && !this.game.lastResortPaused) {
@@ -85,6 +87,49 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (this.autoResponse === auto && this.nextDecision === undefined) void this.submit(auto.answer, auto.descriptor);
         });
       }
+    }
+    // At a server table: who plays this seat now, and the end of the clock.
+    renderSeatNote(root) {
+      if (!U.serverTable?.(this.room)) return;
+      let note = root.querySelector(':scope > .live-seat-note');
+      if (!note) { note = document.createElement('div'); note.className = 'live-seat-note'; note.setAttribute('role', 'status'); root.appendChild(note); }
+      const id = this.descriptor?.id || null;
+      if (id !== this.clockId) {
+        this.clockId = id;
+        this.clockEnds = id && this.descriptor.clock ? Date.now() + this.descriptor.clock * 1000 : 0;
+      }
+      const held = this.room.phase === 'running' && !!this.room.seats[this.you]?.botHeld;
+      const left = this.clockEnds && !this.sending && this.room.phase === 'running' ? Math.max(0, Math.ceil((this.clockEnds - Date.now()) / 1000)) : null;
+      note.classList.toggle('held', held);
+      note.hidden = !held && (left === null || left > 30);
+      if (held) {
+        if (!note.querySelector('button')) {
+          note.innerHTML = '<span>A bot is playing your seat.</span><button type="button" class="pbtn primary">Take it back</button>';
+          note.querySelector('button').onclick = event => {
+            event.currentTarget.disabled = true;
+            this.client.dispatch({ type: 'resumeSeat' }).catch(error => { this.ui.toast(error.message); note.replaceChildren(); this.ui.render(); });
+          };
+        }
+      } else if (!note.hidden) note.textContent = `${left} s left, then a bot answers for you.`;
+      else note.replaceChildren();
+      if (!note.hidden) this.placeSeatNote(root, note);
+      clearTimeout(this.clockTimer);
+      if (left) this.clockTimer = setTimeout(() => this.renderSeatNote(root), left > 30 ? (left - 30) * 1000 : 1000);
+    }
+    // Just above the hand, where it covers no life total. A phone's question
+    // covers the hand, so there the note takes the place of its heading.
+    placeSeatNote(root, note) {
+      const box = selector => { const found = root.querySelector(selector)?.getBoundingClientRect(); return found?.height ? found : null; };
+      const rail = box('.ct-decision-rail'), hand = box('.handwrap');
+      const phone = rail && rail.width > innerWidth * .8;
+      let bottom = innerHeight - (phone ? Math.min(rail.top, hand?.top ?? rail.top) : hand?.top ?? innerHeight) + 8;
+      if (phone && rail.top < innerHeight / 2) bottom = innerHeight - rail.top - note.offsetHeight - 4;
+      note.style.bottom = `${Math.max(8, Math.round(bottom))}px`;
+    }
+    // Leaving a server table frees the seat; the game goes on without you.
+    async leaveTable() {
+      if (!U.serverTable?.(this.room) || this.room.phase === 'finished') return;
+      await Promise.race([this.client.dispatch({ type: 'leaveSeat' }), new Promise(resolve => setTimeout(resolve, 1500))]).catch(() => {});
     }
     installActions() {
       const ui = this.ui;
@@ -219,17 +264,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     publishEvent(event) {
       if (!this.authority) return;
       this.hostBoardDirty = true;
-      if (publicEvents.has(event.type)) {
-        const g = this.authority;
-        const fields = ['type', 'p', 'card', 'src', 'source', 'target', 'targets', 'amount', 'n', 'kind', 'text', 'name', 'color', 'combat', 'player', 'winner', 'from', 'to', 'previous', 'current', 'phase', 'step', 'targetKind', 'targetCard', 'targetPlayer', 'toPlayer', 'fromZone', 'toZone', 'combatStep', 'combatIndex', 'previousLife', 'life', 'count', 'counter', 'delta', 'spellTypes', 'dungeon', 'room'];
-        fields.push('attacks', 'blocks', 'pairs', 'replay', 'cause', 'fromPlayer');
-        // A staged board wipe: its cards (permanents on the battlefield), kind and beats.
-        if (event.type === 'gameEffect' && ['boardWipe', 'boardWipeImpact'].includes(event.kind)) fields.push('cards', 'mode', 'timing');
-        const entry = Object.fromEntries(fields.filter(key => event[key] !== undefined).map(key => [key, event[key]]));
-        const audioFacts = U.sanitizeAudioFacts(event.audioFacts);
-        if (audioFacts) entry.audioFacts = audioFacts;
-        g._onlineEventSerial = (g._onlineEventSerial || 0) + 1;
-        g._onlinePublicEvents = [...(g._onlinePublicEvents || []), { id: g._onlineEventSerial, event: entry }].slice(-24);
+      if (U.recordOnlineEvent(this.authority, event)) {
         // Capture cues at the moment they happen. Plain logs and engine
         // notifications only need the latest board when the next frame paints.
         if (!this.snapshotPending) {

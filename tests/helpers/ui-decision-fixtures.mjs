@@ -7,7 +7,8 @@ const source = fs.readFileSync(process.env.DECISION_UI_SOURCE || new URL('../../
 
 // Rendering uses the production decision controls. Only browser layout,
 // localization and image parsing are omitted from this small DOM fixture.
-export function decisionTable() {
+// `modules` are interface files that extend ui.js, in load order.
+export function decisionTable({modules = []} = {}) {
   const document = {activeElement: null, addEventListener() {}};
   class Node {
     constructor(tag) {
@@ -21,6 +22,8 @@ export function decisionTable() {
     }
     appendChild(child) {child.remove(); this.children.push(child); child.parentNode = this; return child;}
     replaceChildren(...children) {for (const child of [...this.children]) child.remove(); for (const child of children) this.appendChild(child);}
+    append(...children) {for (const child of children) this.appendChild(child);}
+    before(node) {node.remove(); const list = this.parentNode.children; list.splice(list.indexOf(this), 0, node); node.parentNode = this.parentNode;}
     remove() {if (this.contains(document.activeElement)) document.activeElement = document.body;
       if (this.parentNode) this.parentNode.children.splice(this.parentNode.children.indexOf(this), 1); this.parentNode = null;}
     get isConnected() {return this === document.body || !!this.parentNode?.isConnected;}
@@ -56,7 +59,9 @@ export function decisionTable() {
   document.createElement = tag => new Node(tag);
   document.querySelector = selector => selector === '#game' ? root : null;
   const library = {...M, localizeTree() {}};
-  vm.runInNewContext(source, {MTG: library, document, Error, console, setTimeout, clearTimeout, requestAnimationFrame: callback => callback()});
+  const context = vm.createContext({MTG: library, document, Error, console, setTimeout, clearTimeout, requestAnimationFrame: callback => callback()});
+  vm.runInContext(source, context);
+  for (const file of modules) vm.runInContext(fs.readFileSync(new URL(`../../src/modules/${file}`, import.meta.url), 'utf8'), context);
   const game = new M.Game({seed: 131028, paced: false});
   const me = game.addPlayer('You', {name: 'Decision callbacks'}, null, false);
   const rival = game.addPlayer('Opponent', {name: 'Decision callbacks'}, {decide: async (_g, q) => {
@@ -76,7 +81,7 @@ export function decisionTable() {
     const card = new M.CardInst(M.DEFS[name], owner); card.zone = zone; card.sick = false;
     (zone === 'battlefield' ? game.battlefield : owner[zone]).push(card); game.recalc(); return card;
   };
-  return {game, me, rival, ui, root, document, put};
+  return {game, me, rival, ui, root, document, put, library};
 }
 
 export async function until(predicate) {

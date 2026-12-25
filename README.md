@@ -54,6 +54,7 @@ For friends, choose **Play with friends** to open Commander Live and invite them
 | --- | --- |
 | Solo | Control one seat against one to three local AI opponents. Choose decks, opponent styles, difficulty, and optional Politics rules. No model API or AI subscription is required. |
 | Commander Live | Invite friends to a private table of two to four seats; the host can fill empty seats with local AI bots. The host runs the game engine; the room server synchronizes decisions and sends each guest their own view. Keep the host's game tab open. |
+| Open tables | On a room server that plays the games itself: a public list, brackets, a time limit, and taking over a bot's seat mid-game. No host tab is needed. See [Tables the server plays](docs/deployment.md#tables-the-server-plays). |
 | Imported decks | Paste a Commander decklist, check it against the supported catalog, and save it to My Library. Ready lists can be used by you, Solo opponents, and Live players. |
 
 ### Current catalog
@@ -79,6 +80,7 @@ Browse the [supported-card CSV](docs/catalog/imported-cards.csv), [remaining-car
 
 - **Star Trek Commander** includes all four official 100-card precons, 137 new native definitions, local card art and deck guides. [Import report](reports/decks/precon-trc-2026-10-29/README.md)
 
+- **25 December take back, open tables and a clearer board:** five changes to the table. **Take back** (Ctrl+Z) returns a Solo game to before your last choice, and **History** to any earlier one; the game is replayed from its last saved turn, so the shuffle stays the same. Battlefield cards are larger and show their art, name and power, lands sit in one pile per kind, and each seat has its own tint. Several triggers that ask for targets can be split across them in one window. The table says when a player has both halves of a known two-card combo, or one half with the other in sight. On a room server that plays the games itself, **Open tables** lists public games: open one with a [Commander bracket](https://magic.wizards.com/en/news/announcements/commander-brackets-beta-update-december-14-2026), a time limit and house rules, sit down before it starts, or take over a bot in a running game. A bot covers a player who disconnects and gives the seat back.
 - **20 November bots attack before a board wipe, and the wipe's sounds:** a bot with a board wipe in hand cast it in its first main phase and then had nothing left to attack with. It now attacks first with everything the wipe would take anyway, for whatever damage gets through, and casts the wipe in its second main phase; nothing before the wipe may spend the mana it needs. A wipe that spares the bot's creatures (one-sided, or its hardest hitters survive it) still goes first, so they attack into an empty table; a creature that taps for mana pays for the wipe instead of attacking. In thirty-four whole bot games bots cast eight sweeps after attacking first; before the change it was none in ten. A sweep whose cost the table is reducing (Blasphemous Act) waits only when the bot can still pay for it if its attackers die. **The three sounds of a staged wipe** (build-up, impact, each card breaking) are now cut from sound effects generated with Fish Audio, edited the way a sound editor works with raw recordings: layered, sped up and slowed down, filtered and shaped, then held to the pack's loudness and tone. They were measured, not listened to. **The phone's hand** is a row of cards side by side again: the fan of overlapping cards from the day before is gone, the larger cards and the rest of the phone table stay. [Report](reports/releases/2026-11-20-attack-before-wipe.md)
 
 - **19 November phone table:** on a phone the table was a dashboard: a framed panel with a heading, a row of four labelled buttons, lane titles, three small hand cards under their own heading and a prompt of three stacked lines. It is laid out like a card game on a phone now. **The board is the screen:** no frame and no headings; with room for it, your creatures face the table and their support stands behind them, and lands are one line of counts with the mana rocks beside them. **Two front lines:** on a tall phone the creatures of the opponent across the table stand above your board; tap a seat for that opponent's whole board, and your own creatures stand below it. **You are beside your hand:** your portrait (ringed on your turn), your life in large figures and your piles are one bar that stays in view while you look at an opponent's board. **The hand has larger cards:** side by side in a row that scrolls, as before (a fan of overlapping cards was tried and taken out after the first play test); the Hand pile opens the whole hand. **One action:** the instruction and its button share a line, the button at your thumb. **Combat is cards:** your attackers and blockers are a grid of pictures instead of a list, and a chosen card steps forward. The card sheet shows the card larger. The phone also holds less graphics memory than before: 26 MB of layers at rest at an iPhone's pixel ratio instead of 44 MB, and 51 MB instead of 65 MB at the peak of a board wipe. Nothing about the rules or the decisions changed. [Report](reports/releases/2026-11-19-phone-table.md)
@@ -617,6 +619,8 @@ Built-in deck artwork is bundled locally. Other catalog cards and unresolved alt
 
 In Solo, the browser owns the complete rules engine. In Live, the host browser owns it and publishes per-player projections through the room service. This is a **trusted-host private-table model**: the server validates room roles and decision contracts, but does not independently simulate every game rule or prevent a modified host from cheating.
 
+A room server started with `LIVE_MAX_TABLES` can also play tables itself ([server/table-host.js](server/table-host.js)): each game runs in its own thread, no browser holds the full state or the shuffle, and a game continues from its last turn after a restart. Vercel functions cannot do this, because they stop after 300 seconds.
+
 ```mermaid
 flowchart LR
   Solo["Solo browser: rules and local AI"]
@@ -686,7 +690,7 @@ Guest and account deck libraries are separate; signing in does not silently merg
 | An imported list is rejected | Paste decklist text, then fix the reported size, commander, color-identity, singleton, or unsupported-card errors. A deck-builder URL is not a decklist. |
 | Cards show a fallback image | Unbundled artwork needs a network connection. Card-image availability and rules support are separate. |
 | Play is waiting | Check the decision panel, Stack review, negotiation, HOLD/priority stop, or recovery pause. Confirm the pending action; use **Finish recovery & resume** after Last Resort. |
-| Live loses its connection | Keep the original host tab active and allow reconnection. Use the visible **Resume** control when available; a closed or refreshed host cannot be replaced by another player. |
+| Live loses its connection | Keep the original host tab active and allow reconnection. Use the visible **Resume** control when available; a closed or refreshed host cannot be replaced by another player. At an open table, reopen the same address: a bot keeps your seat until you return. |
 | A saved deck seems missing | Check the account, browser, and website origin. Guest and account libraries are separate. |
 | A debug import starts at turn one | Public snapshots reproduce setup. Use **Open problem replay** for a report with recorded Solo decisions, or Continue for a saved game. |
 
@@ -861,7 +865,10 @@ These reports describe their dated imports and checks. Use the [generated catalo
 ## Current limits
 
 - Only cards accepted by the catalog and deck validator can be imported. New sets and unsupported mechanics require implementation and verification.
-- Live is invite-only, its local AI bots always use the balanced style, and it requires a trusted host whose game tab stays open. There is no public matchmaking, host migration, or durable midgame Live restore.
+- A private Live room requires a trusted host whose game tab stays open; it has no host migration or durable midgame restore. Its bots always use the balanced style.
+- Open tables need an always-on room server with `LIVE_MAX_TABLES` set. The Vercel deployment has none, so its menu does not show them. There are no accounts, reports or bans at open tables, and no chat.
+- The bracket check reads the decklist only: Game Changers, extra turns, mass land denial and the two-card combos it knows. It cannot judge how a deck plays.
+- Taking back a move works only in Solo.
 - Browser-local guest lists, skills, and pod presets do not automatically follow you to another device or domain.
 - Account password reset/change, email verification, and self-service account deletion are not implemented. See [account behavior](docs/data-and-accounts.md) for current retention and recovery limits.
 - Passing tests covers the documented scenarios; a large imported catalog does not establish exhaustive multiplayer interaction coverage.

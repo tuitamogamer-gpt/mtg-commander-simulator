@@ -212,6 +212,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         ui.combatAnimationEnabled = value; return U.setCombatAnimationPreference(value);
       }).dataset.testid = 'combat-animation-toggle';
       const readability = section('Readability');
+      toggle(readability, 'combo-alerts', 'Combo warnings', 'Say when two known combo cards meet. Uses only public cards and your own hand.', U.playerPreferences().comboAlerts, value =>
+        U.savePlayerPreferences({ comboAlerts: value }));
+      select(readability, 'board-cards', 'Battlefield cards', 'Large artwork with the name and power, or the whole printed card. Hover shows the full card either way.', U.playerPreferences().boardCards, [['art', 'Large artwork'], ['card', 'Whole card']], value => {
+        return U.savePlayerPreferences({ boardCards: value });
+      });
       select(readability, 'hand-size', 'Hand card size', 'Make the cards in your hand easier to inspect.', ui.handSize, [['standard', 'Standard'], ['large', 'Large']], value => {
         ui.handSize = value; return U.savePlayerPreferences({ handSize: value });
       });

@@ -3279,7 +3279,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       section('Help & recovery');
       action('Report a problem', 'Describe what happened and attach a Solo replay', () => this.openProblemReport(g));
       action('Support & diagnostics', 'Download share-safe debug snapshot', () => this.downloadDebugSnapshot(g));
-      if (MTG.DECKS[this.me?.deckName]?.custom || this.pending?.q.type === 'manualResolve') {
+      const noCorrections = U.serverTable?.(this.liveSession?.room) && !this.liveSession.room.settings.corrections;
+      if (!noCorrections && (MTG.DECKS[this.me?.deckName]?.custom || this.pending?.q.type === 'manualResolve')) {
         const canUseJudge = () => ['main', 'manualResolve'].includes(this.pending?.q.type);
         const judge = action('Judge', 'Manual card actions', () => {
           if (!canUseJudge()) return;
@@ -3298,6 +3299,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         this.render();
       });
       lastResort.classList.add('lastresortmenu');
+      if (noCorrections) lastResort.remove();
       if (this.lastResortActive) lastResort.classList.add('active');
       if (g.diplomacy && g.diplomacy.enabled) action('Diplomacy & Politics', 'Deals and proposals', () => this.openUtility('diplomacy'));
       action('Help & shortcuts', 'Rules and controls', () => { this.quickMenuOpen = false; this.showHelp = true; this.render(); });
@@ -3309,7 +3311,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         });
       }
       action('Main menu', soloSaveAvailable && account?.user ? 'Leave after the latest autosave' : 'Leave the current game', async () => {
-        const warning = soloSaveAvailable && account?.user
+        const serverTable = U.serverTable?.(this.liveSession?.room) && !g.gameOver;
+        const warning = serverTable ? 'Leave this table? A bot takes over your seat, and another player can have it.'
+          : soloSaveAvailable && account?.user
           ? 'Leave this game? Your latest recorded action will be saved to your profile first.'
           : 'Leave this game? The current game will be lost.';
         if (!confirm(warning)) return;
@@ -3319,6 +3323,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           this.render();
           if (!await MTG.flushAccountSave?.({ notify: false })) return;
         }
+        if (serverTable) await this.liveSession.leaveTable();
         if (typeof MTG.exitToMainMenu === 'function') MTG.exitToMainMenu();
         else if (typeof MTG.showMainMenu === 'function') MTG.showMainMenu();
         else location.reload();
@@ -5809,6 +5814,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           m.appendChild(hero);
           m.appendChild(el('div', 'damageallocationprogress',
             `<span style="width:${allocation.total ? Math.min(100, previewAssigned / allocation.total * 100) : 0}%"></span>`));
+          const quick = this.renderDamageQuickSplits?.(pd);
+          if (quick) m.appendChild(quick);
           const list = el('div', 'damageallocationlist');
           targets.forEach((target, index) => {
             const prior = assigned[index];
@@ -6130,8 +6137,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const pd = this.pending;
       if (!pd || pd.q.type !== 'chooseTargets') return false;
       if (!this.targetSelectionAllows(x)) return false;
-      return pd.sel.length < pd.q.max && pd.q.candidates.includes(x) && !pd.sel.includes(x);
+      return pd.sel.length < this.targetLimit(pd) && pd.q.candidates.includes(x) && !pd.sel.includes(x);
     }
+    // trigger-split.js raises this while one choice covers several triggers.
+    targetLimit(pd) { return pd.q.max; }
     selectedTargetIndex(x) {
       const pd = this.pending;
       if (!pd || pd.q.type !== 'chooseTargets') return -1;
@@ -6167,7 +6176,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const pd = this.pending;
       if (!pd) return;
       if (pd.sel.includes(x)) { this.removeTargetCandidate(x); return; }
-      if (pd.sel.length >= pd.q.max) return;
+      if (pd.sel.length >= this.targetLimit(pd)) return;
       if (pd.q.type === 'chooseTargets' && !this.isCandidate(x)) return;
       pd.sel.push(x);
       this.render();

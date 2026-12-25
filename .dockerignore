@@ -8,6 +8,8 @@
 !logic.js
 !api/ws.js
 !server
+!src
+!scripts/source-audit.mjs
 !scripts/live-smoke.mjs
 !api/account.js
 !scripts/migrate-postgres.mjs

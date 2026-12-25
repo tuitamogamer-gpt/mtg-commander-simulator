@@ -49,6 +49,7 @@ services:
       DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
       LIVE_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS:?Set LIVE_ALLOWED_ORIGINS in .env to the game page origins}
       LIVE_MAX_CONNECTIONS: ${LIVE_MAX_CONNECTIONS:-400}
+      LIVE_MAX_TABLES: ${LIVE_MAX_TABLES:-0}
     depends_on:
       redis:
         condition: service_healthy

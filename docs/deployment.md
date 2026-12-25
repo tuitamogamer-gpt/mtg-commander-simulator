@@ -32,6 +32,18 @@ Solo arrow also includes private Save & Continue; Live uses its room state.
 The static client supports guest Solo without either backend. Accounts and
 internet multiplayer need their respective server endpoints.
 
+## Tables the server plays
+
+A room server on an always-on host can play games itself instead of leaving them to a host's browser. Set `LIVE_MAX_TABLES` to the number of games it may play at once; without it nothing changes. Vercel functions stop after 300 seconds, so this needs `server/live-server.js` on a VPS or container (`npm run live`), and a page built with `COMMANDER_LIVE_ORIGIN` pointing at it.
+
+- `server/table-host.js` lists public tables (`GET /api/ws?tables=1`), starts and stops games, and lets a bot cover a player who has been away for a minute.
+- `server/table-worker.js` is one thread per game. It loads the same rules files as the page (about 350 MB of memory, up to 900 MB when a seat brings an imported deck).
+- `server/table-game.js` decides who answers for a seat: its player, or a bot.
+- The game is saved with the room at the start of every turn. After a crash or restart it continues from there; a second crash in the same turn ends the game with a message.
+- Rooms, saves and the list use the configured Redis or PostgreSQL storage and expire like other rooms.
+
+`npm run test:server` includes these tables with a real WebSocket server and engine.
+
 ## Local development
 
 Use Node.js 22 or newer and Python 3 for the static server:

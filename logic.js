@@ -4,6 +4,11 @@ const MIN_HUMAN_SEATS = 2;
 const MAX_HUMAN_SEATS = 4;
 const MAX_SYNC_BYTES = 2_000_000;
 const HUMAN_NAMES = ['Host', 'Player 2', 'Player 3', 'Player 4'];
+// A table run by the room server has no host browser: the engine there is a
+// participant of its own. No client can claim this id, because a player id
+// never contains a colon (api/ws.js).
+const ENGINE_PLAYER = 'engine:server';
+const DECISION_CLOCKS = [0, 60, 120, 240];
 
 const clone = value => value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 const cleanText = (value, max = 80) => String(value || '').trim().replace(/[\u0000-\u001f\u007f]/g, '').slice(0, max);
@@ -16,6 +21,42 @@ const cleanPlayerCount = value => {
   return Number.isInteger(count) && count >= MIN_HUMAN_SEATS && count <= MAX_HUMAN_SEATS
     ? count : MIN_HUMAN_SEATS;
 };
+
+const serverRun = state => !!state && state.settings?.authority === 'server';
+const isEngine = (state, playerId) => serverRun(state) && String(playerId) === ENGINE_PLAYER;
+// Who sets the table up and starts it. A host-run room is its first seat;
+// a server-run table passes to the next player when that one leaves.
+function hostSeat(state) {
+  if (!serverRun(state)) return 0;
+  const seated = state.seats.filter(item => item.kind === 'human' && item.playerId);
+  return (seated.find(item => item.connected) || seated[0])?.seat ?? null;
+}
+
+// What a public table says about itself. Anything unknown becomes a default,
+// so the lobby list never carries text or options nobody can read.
+function cleanTable(value) {
+  const table = isObject(value) ? value : {};
+  const bracket = Number(table.bracket);
+  return {
+    public: table.public === true,
+    name: cleanText(table.name, 40) || 'Commander table',
+    bracket: Number.isInteger(bracket) && bracket >= 1 && bracket <= 5 ? bracket : null,
+    clock: DECISION_CLOCKS.includes(table.clock) ? table.clock : 120,
+    dropIn: table.dropIn !== false,
+    // With strangers, moving cards by hand is off unless the table allows it.
+    corrections: table.corrections === undefined ? table.public !== true : table.corrections === true,
+  };
+}
+
+// Two players called the same would be told apart by nothing on the board.
+function freeName(state, wanted, exceptSeat, fallback) {
+  const base = cleanText(wanted, 28) || fallback;
+  const taken = new Set(state.seats.filter(item => item.seat !== exceptSeat).map(item => item.name.toLowerCase()));
+  for (let n = 1; ; n++) {
+    const name = n === 1 ? base : `${base} ${n}`;
+    if (!taken.has(name.toLowerCase())) return name;
+  }
+}
 
 function meta() {
   return {
@@ -114,6 +155,7 @@ function setup(playerIds = [], options = {}) {
       seed: null,
       diplomacyEnabled: false,
       sumPartnerDamage: !!options.sumPartnerDamage,
+      ...(options.table ? { authority: 'server', ...cleanTable(options.table) } : {}),
     },
     views,
     pendingDecision: null,
@@ -215,6 +257,17 @@ function validateAction(state, action, playerId) {
   if (!isObject(action) || !cleanText(action.type, 40)) return { ok: false, error: 'Invalid action.' };
   const type = action.type;
   const seat = seatFor(state, playerId);
+  if (isEngine(state, playerId)) return validateEngineAction(state, action);
+  if (type === 'takeSeat') {
+    if (seat) return { ok: false, error: 'You already have a seat at this table.' };
+    if (!serverRun(state) || state.phase !== 'running' || !state.settings.dropIn)
+      return { ok: false, error: 'This table is not taking new players.' };
+    if (!Number.isInteger(action.seat)) return { ok: false, error: 'This game has already started. Open the list of tables to take over a bot.' };
+    const target = state.seats[action.seat];
+    if (!target || target.kind !== 'bot') return { ok: false, error: 'That seat is taken. Choose another one.' };
+    if (state.table?.seats?.find(item => item.seat === target.seat)?.lost) return { ok: false, error: 'That player is out of the game.' };
+    return { ok: true };
+  }
   if (type === 'join') {
     if (state.phase !== 'lobby') return { ok: false, error: 'The game already started.' };
     if (seat) return { ok: true };
@@ -227,8 +280,17 @@ function validateAction(state, action, playerId) {
     return { ok: true };
   }
   if (!seat) return { ok: false, error: 'Join the room first.' };
+  const isHost = seat.seat === hostSeat(state);
+  if (type === 'leaveSeat') {
+    if (!serverRun(state) || state.phase === 'finished') return { ok: false, error: 'This seat cannot be given up.' };
+    return { ok: true };
+  }
+  if (type === 'resumeSeat') {
+    if (!serverRun(state) || !seat.botHeld) return { ok: false, error: 'You already play this seat.' };
+    return { ok: true };
+  }
   if (type === 'resizeRoom') {
-    if (state.phase !== 'lobby' || seat.seat !== 0) return { ok: false, error: 'Only the host changes seats in the lobby.' };
+    if (state.phase !== 'lobby' || !isHost) return { ok: false, error: 'Only the host changes seats in the lobby.' };
     if (!Number.isInteger(action.playerCount) || action.playerCount < 2 || action.playerCount > 4)
       return { ok: false, error: 'Choose two to four total seats.' };
     if (state.seats.slice(action.playerCount).some(item => item.playerId))
@@ -237,14 +299,14 @@ function validateAction(state, action, playerId) {
   }
   if (type === 'configureSeat') {
     const target = state.seats[action.seat];
-    if (state.phase !== 'lobby' || seat.seat !== 0 || !Number.isInteger(action.seat) || !target || target.seat === 0 || target.playerId)
+    if (state.phase !== 'lobby' || !isHost || !Number.isInteger(action.seat) || !target || target.seat === 0 && !serverRun(state) || target.playerId)
       return { ok: false, error: 'Only the host changes unoccupied seats in the lobby.' };
     if (!['human', 'bot'].includes(action.kind)) return { ok: false, error: 'Choose a human or a bot.' };
     return { ok: true };
   }
   if (type === 'configure') {
     const target = action.seat === undefined ? seat : state.seats[action.seat];
-    if (state.phase !== 'lobby' || !target || !(target.seat === seat.seat || (seat.seat === 0 && target.kind === 'bot'))) return { ok: false, error: 'Seat cannot be configured now.' };
+    if (state.phase !== 'lobby' || !target || !(target.seat === seat.seat || (isHost && target.kind === 'bot'))) return { ok: false, error: 'Seat cannot be configured now.' };
     if (!cleanText(action.deckId, 120)) return { ok: false, error: 'Choose a deck.' };
     if (action.deckRecord !== undefined && action.deckRecord !== null) {
       const record = cleanDeckRecord(action.deckRecord);
@@ -256,12 +318,13 @@ function validateAction(state, action, playerId) {
     return { ok: true };
   }
   if (type === 'configureSettings') {
-    if (state.phase !== 'lobby' || seat.seat !== 0) return { ok: false, error: 'Only the host configures room rules.' };
+    if (state.phase !== 'lobby' || !isHost) return { ok: false, error: 'Only the host configures room rules.' };
+    if (action.table !== undefined && (!serverRun(state) || !isObject(action.table))) return { ok: false, error: 'This room has no table rules.' };
     if (typeof action.sumPartnerDamage !== 'boolean') return { ok: false, error: 'Invalid Commander damage setting.' };
     return { ok: true };
   }
   if (type === 'start') {
-    if (state.phase !== 'lobby' || seat.seat !== 0) return { ok: false, error: 'Only the host starts the game.' };
+    if (state.phase !== 'lobby' || !isHost) return { ok: false, error: 'Only the host starts the game.' };
     if (!state.seats.every(item => (item.kind === 'bot' || item.playerId) && item.connected && item.ready))
       return { ok: false, error: `All ${state.seats.length} seats must be ready; human players must be connected.` };
     if (!uniqueDecksReady(state)) return { ok: false, error: 'Every seat needs a different deck.' };
@@ -273,20 +336,14 @@ function validateAction(state, action, playerId) {
     return { ok: true };
   }
   if (type === 'sync') {
-    if (seat.seat !== 0 || !['running', 'paused'].includes(state.phase)) return { ok: false, error: 'Only the host can synchronize the game.' };
+    if (serverRun(state) || seat.seat !== 0 || !['running', 'paused'].includes(state.phase)) return { ok: false, error: 'Only the host can synchronize the game.' };
     if (!isObject(action.views) || byteSize(action.views) > MAX_SYNC_BYTES) return { ok: false, error: 'Invalid or oversized game views.' };
     if (!state.seats.filter(item => item.kind === 'human').every(item => String(item.seat) in action.views)) return { ok: false, error: 'Every human view is required.' };
     return { ok: true };
   }
   if (type === 'decisionRequest') {
-    if (seat.seat !== 0 || state.phase !== 'running') return { ok: false, error: 'Only the active host can request a decision.' };
-    if (state.pendingDecision || !isObject(action.decision) || cleanText(action.decision.id, 100) === '')
-      return { ok: false, error: 'Invalid or overlapping decision.' };
-    const targetSeat = state.seats[action.decision.seat];
-    if (!targetSeat || targetSeat.kind !== 'human' || targetSeat.seat === 0 || !targetSeat.connected || !isObject(action.decision.legal))
-      return { ok: false, error: 'Decision must target a connected remote human seat.' };
-    if (byteSize(action.decision) > 500_000) return { ok: false, error: 'Decision payload is too large.' };
-    return { ok: true };
+    if (serverRun(state) || seat.seat !== 0 || state.phase !== 'running') return { ok: false, error: 'Only the active host can request a decision.' };
+    return validateDecisionRequest(state, action);
   }
   if (type === 'decisionResponse') {
     if (state.phase !== 'running') return { ok: false, error: 'The table is paused.' };
@@ -296,7 +353,7 @@ function validateAction(state, action, playerId) {
     return validateLegalResponse(state.pendingDecision.legal, action.response);
   }
   if (type === 'decisionAck') {
-    if (seat.seat !== 0 || !state.lastDecision || String(action.decisionId) !== state.lastDecision.id)
+    if (serverRun(state) || seat.seat !== 0 || !state.lastDecision || String(action.decisionId) !== state.lastDecision.id)
       return { ok: false, error: 'No matching decision to acknowledge.' };
     return { ok: true };
   }
@@ -309,11 +366,12 @@ function validateAction(state, action, playerId) {
     return validateLegalResponse(decision.legal, action.response);
   }
   if (type === 'previewAck') {
-    if (seat.seat !== 0 || !state.pendingPreview || state.pendingPreview.id !== action.previewId)
+    if (serverRun(state) || seat.seat !== 0 || !state.pendingPreview || state.pendingPreview.id !== action.previewId)
       return { ok: false, error: 'Stale decision preview.' };
     return isObject(action.result) && byteSize(action.result) < 100_000 ? { ok: true } : { ok: false, error: 'Invalid preview result.' };
   }
   if (type === 'manualAction') {
+    if (serverRun(state) && !state.settings.corrections) return { ok: false, error: 'This table does not allow manual corrections.' };
     if (state.phase !== 'running' || state.pendingManualAction) return { ok: false, error: 'A Last Resort correction is already pending.' };
     if (!isObject(action.action) || byteSize(action.action) > 4_000) return { ok: false, error: 'Invalid Last Resort correction.' };
     const manual = action.action;
@@ -332,21 +390,89 @@ function validateAction(state, action, playerId) {
     return { ok: true };
   }
   if (type === 'manualAck') {
-    if (seat.seat !== 0 || !state.pendingManualAction || String(action.manualId) !== state.pendingManualAction.id)
+    if (serverRun(state) || seat.seat !== 0 || !state.pendingManualAction || String(action.manualId) !== state.pendingManualAction.id)
       return { ok: false, error: 'No matching Last Resort correction to acknowledge.' };
     return { ok: true };
   }
   if (type === 'resume') {
-    if (seat.seat !== 0 || state.phase !== 'paused' || !state.seats.every(item => item.connected))
+    if (serverRun(state) || seat.seat !== 0 || state.phase !== 'paused' || !state.seats.every(item => item.connected))
       return { ok: false, error: 'Every player must reconnect before the host resumes.' };
     return { ok: true };
   }
   if (type === 'finish') {
-    if (seat.seat !== 0 || !['running', 'paused'].includes(state.phase)) return { ok: false, error: 'Only the host can finish the game.' };
+    if (serverRun(state) || seat.seat !== 0 || !['running', 'paused'].includes(state.phase)) return { ok: false, error: 'Only the host can finish the game.' };
     if (action.winnerSeat !== null && !state.seats.some(item => item.seat === action.winnerSeat)) return { ok: false, error: 'Invalid winner.' };
     return { ok: true };
   }
   return { ok: false, error: `Unsupported action: ${cleanText(type, 40)}` };
+}
+
+function validateDecisionRequest(state, action) {
+  if (state.pendingDecision || !isObject(action.decision) || cleanText(action.decision.id, 100) === '')
+    return { ok: false, error: 'Invalid or overlapping decision.' };
+  const target = state.seats[action.decision.seat];
+  if (!target || target.kind !== 'human' || !serverRun(state) && target.seat === 0 || !target.connected || target.botHeld || !isObject(action.decision.legal))
+    return { ok: false, error: 'Decision must target a connected remote human seat.' };
+  if (byteSize(action.decision) > 500_000) return { ok: false, error: 'Decision payload is too large.' };
+  return { ok: true };
+}
+
+// What the engine on the room server may do. It plays no seat, so it has
+// its own list; everything a browser host does arrives here too.
+function validateEngineAction(state, action) {
+  const running = state.phase === 'running';
+  const target = Number.isInteger(action.seat) ? state.seats[action.seat] : null;
+  switch (action.type) {
+    case 'sync':
+      if (!running) return { ok: false, error: 'The game is not running.' };
+      if (!isObject(action.views) || byteSize(action.views) > MAX_SYNC_BYTES) return { ok: false, error: 'Invalid or oversized game views.' };
+      if (!state.seats.filter(item => item.kind === 'human').every(item => String(item.seat) in action.views)) return { ok: false, error: 'Every human view is required.' };
+      return { ok: true };
+    case 'decisionRequest':
+      return running ? validateDecisionRequest(state, action) : { ok: false, error: 'The game is not running.' };
+    case 'decisionCancel':
+      return [state.pendingDecision?.id, state.lastDecision?.id].includes(String(action.decisionId))
+        ? { ok: true } : { ok: false, error: 'No matching decision to cancel.' };
+    case 'decisionAck':
+      return state.lastDecision && String(action.decisionId) === state.lastDecision.id
+        ? { ok: true } : { ok: false, error: 'No matching decision to acknowledge.' };
+    case 'previewAck':
+      if (!state.pendingPreview || state.pendingPreview.id !== action.previewId) return { ok: false, error: 'Stale decision preview.' };
+      return isObject(action.result) && byteSize(action.result) < 100_000 ? { ok: true } : { ok: false, error: 'Invalid preview result.' };
+    case 'manualAck':
+      return state.pendingManualAction && String(action.manualId) === state.pendingManualAction.id
+        ? { ok: true } : { ok: false, error: 'No matching Last Resort correction to acknowledge.' };
+    // The game starts again from its last saved turn after a restart: a
+    // question from the lost process has no one left to receive its answer.
+    case 'engineReset':
+      return running ? { ok: true } : { ok: false, error: 'The game is not running.' };
+    case 'seatToBot':
+      if (!target || target.kind !== 'human' || !target.playerId || target.botHeld) return { ok: false, error: 'No player to replace in that seat.' };
+      return running || state.phase === 'lobby' ? { ok: true } : { ok: false, error: 'The game is over.' };
+    case 'abortStart':
+      return running ? { ok: true } : { ok: false, error: 'The game is not running.' };
+    case 'finish':
+      if (!running) return { ok: false, error: 'The game is not running.' };
+      return action.winnerSeat === null || state.seats.some(item => item.seat === action.winnerSeat)
+        ? { ok: true } : { ok: false, error: 'Invalid winner.' };
+    default: return { ok: false, error: `Unsupported action: ${cleanText(action.type, 40)}` };
+  }
+}
+
+function clearDecisions(next) {
+  next.pendingDecision = null; next.lastDecision = null; next.pendingPreview = null; next.lastPreview = null;
+}
+
+// Seat -> computer player. In the lobby the seat simply opens again.
+function vacateSeat(next, index, keepOwner) {
+  const seat = next.seats[index];
+  if (next.phase === 'lobby') { next.seats[index] = seatRecord(index); return; }
+  if (next.pendingDecision?.seat === index) clearDecisions(next);
+  if (next.pendingManualAction?.seat === index) next.pendingManualAction = null;
+  if (keepOwner) { seat.botHeld = true; return; }
+  Object.assign(seat, { kind: 'bot', role: 'bot', playerId: null, connected: true, botHeld: false, connectionId: null,
+    name: freeName(next, `Bot ${index + 1}`, index, `Bot ${index + 1}`), aiStyle: seat.aiStyle || 'balanced' });
+  next.views[index] = null;
 }
 
 function applyAction(state, action, playerId) {
@@ -360,10 +486,34 @@ function applyAction(state, action, playerId) {
       seat = next.seats.find(item => item.kind === 'human' && !item.playerId);
       seat.playerId = String(playerId);
       seat.connected = true;
-      seat.name = cleanText(action.name || HUMAN_NAMES[seat.seat], 32);
+      seat.name = serverRun(next) ? freeName(next, action.name, seat.seat, `Player ${seat.seat + 1}`)
+        : cleanText(action.name || HUMAN_NAMES[seat.seat], 32);
     }
+  } else if (type === 'takeSeat') {
+    seat = next.seats[action.seat];
+    Object.assign(seat, { kind: 'human', role: 'guest', playerId: String(playerId), connected: true, ready: true, botHeld: false,
+      name: freeName(next, action.name, seat.seat, `Player ${seat.seat + 1}`) });
+    next.views[seat.seat] = null;
+  } else if (type === 'leaveSeat') {
+    vacateSeat(next, seat.seat, false);
+  } else if (type === 'seatToBot') {
+    vacateSeat(next, action.seat, true);
+  } else if (type === 'resumeSeat') {
+    seat.botHeld = false;
+  } else if (type === 'decisionCancel' || type === 'engineReset') {
+    clearDecisions(next);
+    if (type === 'engineReset') next.pendingManualAction = null;
+  } else if (type === 'abortStart') {
+    next.phase = 'lobby';
+    next.notice = cleanText(action.message, 300) || 'The game could not start.';
+    const blocked = Number.isInteger(action.seat) ? next.seats[action.seat] : null;
+    if (blocked) blocked.ready = false;
+    clearDecisions(next);
+    next.table = null;
+    next.views = Object.fromEntries(next.seats.filter(item => item.kind === 'human').map(item => [item.seat, null]));
   } else if (type === 'reconnect') {
     seat.connected = true;
+    if (seat.botHeld) seat.botHeld = false;
   } else if (type === 'resizeRoom') {
     next.seats = Array.from({ length: action.playerCount }, (_, index) => next.seats[index] || seatRecord(index));
     next.settings.playerCount = action.playerCount;
@@ -377,22 +527,27 @@ function applyAction(state, action, playerId) {
     target.deckId = cleanText(action.deckId, 120);
     target.deckRecord = cleanDeckRecord(action.deckRecord);
     target.commanderNames = (action.commanderNames || []).map(name => cleanText(name, 160)).filter(Boolean).slice(0, 2);
-    target.name = cleanText(action.name || target.name, 32);
+    target.name = serverRun(next) ? freeName(next, action.name || target.name, target.seat, target.name) : cleanText(action.name || target.name, 32);
     target.ready = action.ready !== false;
   } else if (type === 'configureSettings') {
     next.settings.sumPartnerDamage = action.sumPartnerDamage;
+    // Public or private is decided when the table opens and stays that way.
+    if (action.table) Object.assign(next.settings, cleanTable({ ...next.settings, ...action.table, public: next.settings.public }));
   } else if (type === 'start') {
     next.phase = 'running';
     next.settings.seed = action.seed;
     next.pause = null;
+    if (next.notice) next.notice = null;
   } else if (type === 'presence') {
     seat.connected = action.connected;
-    if (!action.connected && ['running', 'paused'].includes(next.phase)) {
+    // The server keeps a table going; its engine lets a bot cover the seat.
+    if (!action.connected && !serverRun(next) && ['running', 'paused'].includes(next.phase)) {
       next.phase = 'paused';
       next.pause = { reason: 'player-disconnected', seat: seat.seat };
     }
   } else if (type === 'sync') {
     next.views = Object.fromEntries(next.seats.filter(item => item.kind === 'human').map(item => [item.seat, clone(action.views[item.seat] ?? action.views[String(item.seat)])]));
+    if (action.table) next.table = clone(action.table);
   } else if (type === 'decisionRequest') {
     next.pendingDecision = clone(action.decision);
     next.lastDecision = null;
@@ -430,6 +585,7 @@ function applyAction(state, action, playerId) {
   } else if (type === 'finish') {
     next.phase = 'finished';
     next.winnerSeat = action.winnerSeat ?? null;
+    if (action.message) next.notice = cleanText(action.message, 300);
     next.pendingDecision = null;
     next.pendingManualAction = null;
     next.pause = null;
@@ -446,27 +602,30 @@ function isGameOver(state) {
 function viewFor(state, playerId) {
   const seat = seatFor(state, playerId);
   const seatIndex = seat ? seat.seat : null;
+  const runs = serverRun(state) ? isEngine(state, playerId) : seatIndex === 0;
   return {
     protocolVersion: state.protocolVersion,
     phase: state.phase,
     revision: state.revision,
     you: seatIndex,
+    ...(serverRun(state) ? { host: hostSeat(state), notice: state.notice || null, table: clone(state.table) || null } : {}),
     seats: state.seats.map(item => ({
       seat: item.seat, kind: item.kind, role: item.role, name: item.name,
       occupied: !!item.playerId, connected: item.connected, ready: item.ready, deckId: item.deckId,
       // Everyone sees that a seat brought an imported deck; only the host,
       // who has to build it, and its own player receive the list itself.
       deckImported: !!item.deckRecord,
-      deckRecord: seatIndex === 0 || item.seat === seatIndex ? clone(item.deckRecord) : null,
+      deckRecord: runs || item.seat === seatIndex ? clone(item.deckRecord) : null,
       commanderNames: item.commanderNames, aiStyle: item.aiStyle,
+      ...(item.botHeld ? { botHeld: true } : {}),
     })),
-    settings: { ...clone(state.settings), seed: seatIndex === 0 ? state.settings.seed : null },
+    settings: { ...clone(state.settings), seed: runs ? state.settings.seed : null },
     gameView: seatIndex !== null ? clone(state.views[seatIndex]) : null,
     pendingDecision: state.pendingDecision && state.pendingDecision.seat === seatIndex ? clone(state.pendingDecision) : null,
-    pendingPreview: seatIndex === 0 ? clone(state.pendingPreview) : null,
+    pendingPreview: runs ? clone(state.pendingPreview) : null,
     lastPreview: state.lastPreview && state.lastPreview.seat === seatIndex ? clone(state.lastPreview) : null,
-    lastDecision: seatIndex === 0 ? clone(state.lastDecision) : null,
-    pendingManualAction: seatIndex === 0 ? clone(state.pendingManualAction) : null,
+    lastDecision: runs ? clone(state.lastDecision) : null,
+    pendingManualAction: runs ? clone(state.pendingManualAction) : null,
     lastManualAction: state.lastManualAction && state.lastManualAction.seat === seatIndex ? clone(state.lastManualAction) : null,
     pause: clone(state.pause),
     winnerSeat: state.winnerSeat,
@@ -484,4 +643,4 @@ const serverIsGameOver = state => {
   const seat = Number.isInteger(state.winnerSeat) ? state.seats[state.winnerSeat] : null;
   return { over: true, winner: seat?.playerId || `seat:${state.winnerSeat}`, winnerSeat: state.winnerSeat };
 };
-export { roomMeta as meta, setup, serverValidateAction as validateAction, serverApplyAction as applyAction, serverIsGameOver as isGameOver, viewFor };
+export { roomMeta as meta, setup, serverValidateAction as validateAction, serverApplyAction as applyAction, serverIsGameOver as isGameOver, viewFor, serverRun, hostSeat, ENGINE_PLAYER };

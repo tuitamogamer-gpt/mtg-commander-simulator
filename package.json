@@ -24,7 +24,7 @@
     "benchmark:ai": "node scripts/benchmark-ai.mjs",
     "package:public": "node scripts/package-public.mjs",
     "serve": "python3 -m http.server 8000 --bind 127.0.0.1",
-    "test:server": "node --test tests/vercel-multiplayer-server.test.mjs tests/vercel-action-replay.test.mjs tests/redis-room-lease.test.mjs tests/multiplayer-reconnect.test.mjs tests/live-self-host.test.mjs tests/live-config.test.mjs tests/account-self-host.test.mjs",
+    "test:server": "node --test tests/vercel-multiplayer-server.test.mjs tests/vercel-action-replay.test.mjs tests/redis-room-lease.test.mjs tests/multiplayer-reconnect.test.mjs tests/live-self-host.test.mjs tests/server-tables.test.mjs tests/live-config.test.mjs tests/account-self-host.test.mjs",
     "live": "node server/live-server.js",
     "live:smoke": "node scripts/live-smoke.mjs",
     "accounts": "node server/account-server.js",

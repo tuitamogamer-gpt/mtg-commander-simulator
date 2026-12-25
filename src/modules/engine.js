@@ -271,6 +271,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // ============================================================
   // Oblik odgovora po tipu pitanja. Nepoznati tipovi ostaju netaknuti, a
   // eksplicitni "cancel" iz UI-ja se nikad ne pretvara u prazan izbor.
+  let triggerBatchId = 0;
   const LIST_ANSWERS = new Set(['chooseCards', 'chooseTargets', 'chooseMulti', 'bottomCards',
     'orderTriggers', 'attackers', 'blockers']);
   MTG.normalizeDecision = function (question, answer, game, player) {
@@ -3949,6 +3950,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               group = chosen;
             }
           }
+          // Copies of one trigger say how many there are, so their controller
+          // can choose all the targets at once. Rules never read this.
+          const copies = new Map();
+          for (const tr of group) {
+            const kind = `${tr.src?.name}|${tr.name}`;
+            copies.set(kind, [...copies.get(kind) || [], tr]);
+          }
+          for (const same of copies.values()) if (same.length > 1) {
+            const id = ++triggerBatchId;
+            same.forEach((tr, index) => { tr.triggerBatch = { id, index, total: same.length }; });
+          }
           for (const tr of group) {
             if (await this.resolveTriggerNow(tr)) stacked++;
             this._placingTriggers=this._placingTriggers.filter(item=>item!==tr);
@@ -3978,6 +3990,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const ctx = {
         g: this, src: tr.src, you: ctrl, data: tr.data, targets: [],
         ...(tr.triggerOrigin ? {triggerOrigin: tr.triggerOrigin} : {}),
+        ...(tr.triggerBatch ? {triggerBatch: tr.triggerBatch} : {}),
         // A triggered ability belongs to the exact source object that created
         // it. CardInst instances are reused across zones, so scripts that need
         // to re-check an intervening-if condition at resolution must also be
@@ -4299,6 +4312,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           type: 'chooseTargets', spec, candidates: cands, min: Math.min(min, cands.length), max,
           src, so: ctx.so || null, ability: ctx.ability || null, effectText: ctx.effectText || null, prompt: spec.prompt || 'Izaberi metu',
           targetStep: specIndex + 1, targetSteps: ctx.boundTargetSpecs.length,
+          ...(ctx.triggerBatch && decisionPlayer === ctrl ? {triggerBatch: ctx.triggerBatch} : {}),
           previousTargets: ctx.targets.map(target => Array.isArray(target) ? target.slice() : target),
           // A "may" trigger still announces its required targets now. The
           // optional action is offered only when it resolves (CR 603.5); expose

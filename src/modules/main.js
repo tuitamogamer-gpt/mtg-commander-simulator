@@ -2622,7 +2622,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
   }
 
-  async function openOnlineLobby(state, roomCode = null) {
+  async function openOnlineLobby(state, roomCode = null, options = {}) {
     const root = $('#setup');
     const setupUrl = location.href;
     root.removeAttribute('role');
@@ -2658,7 +2658,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     root.innerHTML = '<main class="online-lobby loading"><div class="online-waiting-game"><i></i><h1>Opening your private table…</h1></div></main>';
     try {
       const client = await MTG.createHiggsfieldRoomClient({
-        create: !roomCode, roomCode, playerCount: state && state.livePlayers,
+        create: !roomCode, roomCode, playerCount: options.playerCount || state && state.livePlayers,
+        table: options.table, name: options.name, takeSeat: options.takeSeat,
       });
       return MTG.mountOnlineLobby({
         root,
@@ -2671,7 +2672,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         } : null,
         onHostStart: (view, roomClient) => MTG.startOnlineHostGame(view, roomClient),
         onBack: () => {
-          if (roomCode) location.href = location.pathname;
+          if (options.onBack) {
+            history.replaceState(history.state, '', setupUrl);
+            options.onBack();
+          } else if (roomCode) location.href = location.pathname;
           else {
             history.replaceState(history.state, '', setupUrl);
             renderSetup();
@@ -2711,6 +2715,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const recordedTimeline = resumeSave ? resumeSave.decisions.slice() : [];
     let replayCursor = replayingBoardTail ? resumeSave.checkpointTimelineIndex : 0;
     let replayingSave = !!resumeSave && (!restoringBoard || replayingBoardTail && replayCursor < savedTimeline.length);
+    // Every table keeps its own rewind points; a rewound table inherits those
+    // that lie before the chosen action.
+    const undoHistory = state.onlineBridge || state.diagnosticReplay ? null : MTG.createUndoHistory(state.undoHistory);
     const matchId = resumeSave?.matchId || (globalThis.crypto?.randomUUID
       ? globalThis.crypto.randomUUID() : `match-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const matchCreatedAt = resumeSave?.createdAt || new Date().toISOString();
@@ -2827,6 +2834,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
                 const recorded = savedTimeline[replayCursor];
                 if (recorded?.kind && recorded.kind !== 'decision') throw new Error(`Saved game: timeline entry ${replayCursor + 1} is invalid.`);
                 const result = MTG.restoreSaveDecision(request, p, recorded);
+                undoHistory?.mark(replayCursor, MTG.undoLabel(game, request, result), game.turnNo);
                 replayCursor += 1;
                 ui.accountReplay = { current: replayCursor, total: savedTimeline.length };
                 return result;
@@ -2840,13 +2848,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               game.paced = true;
               ui.applySpeed();
               ui.accountReplay = null;
-              ui.toast(`Saved game restored · turn ${game.turnNo} · ${recordedTimeline.length} recorded actions.`);
+              ui.toast(state.rewoundFrom ? `Undone: ${state.rewoundFrom}`
+                : `Saved game restored · turn ${game.turnNo} · ${recordedTimeline.length} recorded actions.`);
               queueAccountSave({ immediate: true });
             }
             const result = await human.decide(game, request);
             // A guest may disconnect while the host is choosing. Preserve the
             // choice, but do not advance the engine until the host resumes.
             if (state.onlineBridge?.waitUntilRunning) await state.onlineBridge.waitUntilRunning();
+            if (!request.planned) undoHistory?.mark(recordedTimeline.length, MTG.undoLabel(game, request, result), game.turnNo);
             recordedTimeline.push({ kind: 'decision', ...MTG.recordSaveDecision(request, p, result) });
             queueAccountSave();
             return result;
@@ -2931,6 +2941,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (snapshot) {
         latestBoardState = snapshot;
         latestBoardTimelineIndex = replayingSave ? replayCursor : recordedTimeline.length;
+        undoHistory?.snapshot(latestBoardTimelineIndex, snapshot, g.turnNo);
         queueAccountSave();
       }
     };
@@ -3191,7 +3202,27 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     ui.game = g;
     ui.applySpeed();
+    // Only a replay skips the waits. A board restored at its exact decision has
+    // nothing to replay, so the table keeps the chosen AI speed.
     if (resumeSave) g.speedFactor = 0;
+    if (resumeSave && !replayingSave) ui.applySpeed();
+    if (undoHistory && resumeSave?.state) undoHistory.snapshot(resumeSave.checkpointTimelineIndex, resumeSave.state, resumeSave.state.turnNo);
+    ui.soloUndo = undoHistory && accountCheckpointEnabled ? {
+      history: undoHistory,
+      rewind(index, label) {
+        // The engine is waiting inside this table's own decision promise. It is
+        // never answered, so the old game stops here for good.
+        if (window._game !== g || replayingSave || g.gameOver || (!ui.pending && !ui.react)) return false;
+        const plan = undoHistory.plan(index);
+        const save = MTG.validateAccountSave(MTG.buildRewindSave(captureActiveSoloSave(g), plan,
+          { manaMode: ui.manaMode, prioMode: ui.prioMode }));
+        clearTimeout(saveTimer);
+        ui.soloUndo = null;
+        startGame({ ...save.setup, mode: 'solo', ai: save.setup.aiDecks.length, resumeSave: save,
+          undoHistory: plan.history, rewoundFrom: label });
+        return true;
+      },
+    } : null;
     window._game = g;
     window._ui = ui;
     if (state.onlineBridge) {
@@ -5304,7 +5335,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         // Put the saved board back and carry on from the turn it was saved at.
         MTG.restoreGameState(g, resumeSave.state);
         ui.render();
-        ui.toast(`Saved game restored · turn ${g.turnNo + 1} · the board is exactly as you left it.`);
+        if (!state.rewoundFrom) ui.toast(`Saved game restored · turn ${g.turnNo + 1} · the board is exactly as you left it.`);
+        else if (!replayingSave) ui.toast(`Undone: ${state.rewoundFrom}`);
         await MTG.resumeGame(g);
       })()
       : g.start();

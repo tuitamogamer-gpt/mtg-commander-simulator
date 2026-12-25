@@ -1,0 +1,185 @@
+/* Readable flat table (desktop). Loaded last: it only resizes and restyles
+   what command-table.css lays out. Classes come from readable-table.js:
+   .ct-readable  compact hand, fitted land column, seat tint
+   .ct-art-cards permanents drawn as artwork with a name bar
+   No perspective and no tilt on the battlefield. The doubled id outranks the
+   older sheets, which size the same elements through long :has() chains. */
+@media (min-width: 901px) {
+  /* ---------- seat tint: each board carries its commander's colours ---------- */
+  body.game-active #game#game.command-table.ct-readable :is(.opprow, .myboard) {
+    background:
+      linear-gradient(100deg, color-mix(in srgb, var(--seat-from) 24%, transparent), color-mix(in srgb, var(--seat-from) 7%, transparent) 38%, color-mix(in srgb, var(--seat-to) 7%, transparent) 62%, color-mix(in srgb, var(--seat-to) 22%, transparent)),
+      rgba(9, 13, 22, .42) !important;
+    border: 1px solid color-mix(in srgb, var(--seat-from) 38%, transparent) !important;
+  }
+  body.game-active #game#game.command-table.ct-readable :is(.opphead, .ct-player-head) {
+    background: linear-gradient(90deg, color-mix(in srgb, var(--seat-from) 26%, #0d1421), #0d1421 46%, color-mix(in srgb, var(--seat-to) 20%, #0d1421)) !important;
+    border-bottom: 2px solid color-mix(in srgb, var(--seat-to) 55%, transparent) !important;
+  }
+
+  /* ---------- compact hand: name, art and type line stay visible ---------- */
+  body.game-active #game#game.command-table.ct-readable:not(.empty-hand) { --ct-hand: 124px; }
+  body.game-active #game#game.command-table.ct-readable.empty-hand { --ct-hand: 100px; }
+  body.game-active #game#game.command-table.ct-readable.ct-hand-command { --fan-card: 104px; --ct-dock-art: calc(var(--ct-hand) + var(--ct-hand-extra) - 50px); }
+  body.game-active #game#game.command-table.ct-readable[data-hand-size='large'] { --fan-card: 124px; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-cards > .hand > .hcard {
+    height: calc(var(--ct-hand) + var(--ct-hand-extra) - 26px) !important;
+  }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-cards > .hand > .hcard > :is(img, .tokenface) {
+    height: auto !important; min-height: 100%; object-fit: cover; object-position: top;
+  }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-cards > .hand > .hcard { --rise: 0px; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-cards > .hand.is-fanned > .hcard { --tilt: 0deg; --rise: 0px; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-cards > .hand > .hcard { --hand-rest: translateY(var(--rise)); }
+  body.game-active #game#game.command-table.ct-readable .handwrap { padding-block: 6px !important; }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-dock { padding: 3px 7px; }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card { flex-direction: row; justify-content: flex-start; gap: 9px; padding: 2px; text-align: left; }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card > img { flex: 0 0 auto; transform: none !important; }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card .czinfo { min-width: 0; flex: 1 1 0; text-align: left; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-content > .handtools {
+    display: grid; grid-template-columns: 36px minmax(0, 1fr); align-content: center; align-items: center; gap: 6px 10px;
+  }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-content .handtoolstitle { font-size: 11px; gap: 4px; white-space: nowrap; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-content .handtoolstitle .gameicon { display: none; }
+  body.game-active #game#game.command-table.ct-readable .ct-library-stack { width: 36px !important; height: 50px !important; margin: 0 4px 0 0 !important; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-content > .handtools > :is(.handsortlabel, .ct-command-extras) { grid-column: 1 / -1; }
+  body.game-active #game#game.command-table.ct-readable .ct-hand-content .handsort { min-height: 30px; padding: 3px 6px; }
+
+  /* ---------- decision bar ---------- */
+  body.game-active #game#game.command-table.ct-readable:not(.ct-expanded-decision) .ct-decision-rail { min-height: 48px; padding-block: 5px; }
+  #game#game.command-table .ct-undo { display: flex; gap: 0; flex: 0 0 auto; }
+  #game#game.command-table .ct-undo button {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 6px 11px; cursor: pointer;
+    border: 1px solid var(--ds-line); background: rgba(var(--ds-panel-raised-rgb), .7); color: var(--ds-text);
+    font: 650 12px/1.2 var(--ds-font-body);
+  }
+  #game#game.command-table .ct-undo-button { border-radius: 8px 0 0 8px; }
+  #game#game.command-table .ct-undo-history { border-radius: 0 8px 8px 0; border-left: 0 !important; color: var(--ds-copy) !important; }
+  #game#game.command-table .ct-undo-arrow { font-size: 16px; line-height: 1; color: var(--ds-accent-bright); }
+  #game#game.command-table .ct-undo button:hover:not(:disabled) { border-color: rgba(var(--ds-accent-rgb), .6); color: var(--ds-accent-bright) !important; }
+  #game#game.command-table .ct-undo button:disabled { opacity: .45; cursor: default; }
+  #game#game.command-table .ct-undo button:focus-visible { outline: 2px solid var(--ds-accent-bright); outline-offset: 2px; z-index: 1; }
+
+  /* ---------- lands: one pile per kind, sized so the column fits ---------- */
+  body.game-active #game#game.command-table.ct-readable :is(.myboard, .opprow) { grid-template-columns: minmax(0, 1fr) var(--ct-dock, 124px); }
+  body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-resource-dock .mini.sm {
+    width: var(--ct-land, 44px) !important; height: calc(var(--ct-land, 44px) * 1.4) !important; margin: 0 0 2px !important;
+  }
+  body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-resource-dock .permanentpile.sm { width: var(--ct-land, 44px) !important; }
+  body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-land-stack { width: var(--ct-land, 44px); height: calc(var(--ct-land, 44px) * 1.4 + 2px); }
+  body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-untapped-stack > .ct-land-card { translate: calc(var(--ct-stack-step, 0) * 2px) calc(var(--ct-stack-step, 0) * 3px); }
+  body.game-active #game#game.command-table.ct-readable .ct-land-stack-count { font-size: 12px; padding: 2px 5px; }
+
+  /* ---------- permanents as artwork ---------- */
+  body.game-active #game#game.command-table.ct-art-cards.ct-desktop-lands .creaturelane { flex: 1 1 0 !important; width: auto !important; max-width: none !important; }
+  body.game-active #game#game.command-table.ct-art-cards.ct-desktop-lands .creaturelane + .supportlane {
+    flex: 0 0 min(45%, calc(var(--support-columns, 1) * (var(--ct-card) * var(--lane-scale, 1) + 7px) + 6px)) !important; width: auto !important; max-width: none !important;
+  }
+  body.game-active #game#game.command-table.ct-art-cards.ct-desktop-lands .oppstrip { --lane-scale: var(--ct-opponent-scale, 1); }
+  #game#game.command-table.ct-art-cards.ct-grid-view :is(.mybattlefieldmain, .oppstrip) {
+    --ct-card: clamp(88px, calc(((100cqh - 90px) / 2 - 34px) / .72), 132px);
+    --ct-opponent-card: var(--ct-card);
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini {
+    --tile: var(--ct-card); --bar: 22px;
+    height: calc(var(--tile) * .72 + var(--bar)) !important;
+    border-radius: 9px; background: #0b111c;
+    border: 1px solid #000; box-shadow: 0 0 0 1px color-mix(in srgb, var(--seat-from, #9fb0bd) 45%, transparent), 0 5px 14px #0009;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini.sm { --tile: calc(var(--ct-opponent-card) * var(--ct-opponent-scale, 1)); }
+  /* The printed illustration window, scaled to the tile's width. */
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini:not([data-art-frame]) > img {
+    position: absolute; inset: auto; left: -9.1%; top: calc(var(--bar) - var(--tile) * .187); width: 118.2%; max-width: none;
+    height: auto !important; aspect-ratio: 488 / 680; object-fit: fill; border-radius: 0;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini[data-art-frame='saga'] > img {
+    position: absolute; inset: auto; left: -112%; top: calc(var(--bar) - var(--tile) * .42); width: 222%; max-width: none;
+    height: auto !important; aspect-ratio: 488 / 680; object-fit: fill; border-radius: 0;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini[data-art-frame='class'] > img {
+    position: absolute; inset: auto; left: -17%; top: calc(var(--bar) - var(--tile) * .42); width: 222%; max-width: none;
+    height: auto !important; aspect-ratio: 488 / 680; object-fit: fill; border-radius: 0;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini[data-art-frame='whole'] > img {
+    position: absolute; inset: var(--bar) 0 0; width: 100%; height: calc(100% - var(--bar)) !important; object-fit: contain; object-position: center;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini > .mname {
+    display: block !important; position: absolute; inset: 0 0 auto; z-index: 3; height: var(--bar); max-height: none !important; padding: 0 5px 0 6px !important;
+    background: linear-gradient(90deg, #0b111cf2, #0b111cf2), #0b111c; border-left: 4px solid; border-image: var(--frame) 1;
+    border-image: linear-gradient(var(--seat-from, #9fb0bd), var(--seat-to, #9fb0bd)) 1;
+    color: #f4f1ea; font: 650 clamp(10.5px, calc(var(--tile) * .105), 14px)/22px var(--ds-font-body) !important; text-align: left; letter-spacing: 0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: none;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini > .pt,
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini > .markeddamagestats { bottom: 4px !important; top: auto !important; right: 4px !important; }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini .pt {
+    padding: 3px 8px; border-radius: 7px; border: 1px solid #ffffff2e; background: #070b13ee; color: #fff;
+    font: 750 17px/1.1 var(--ds-font-mono, monospace) !important; font-variant-numeric: tabular-nums;
+  }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini > .keywordrack { top: auto !important; bottom: 4px !important; left: 4px !important; }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini :is(.cnt, .m1counter) { top: calc(var(--bar) + 4px); }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini .att { top: calc(var(--bar) + 4px); }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini .stackn { top: calc(var(--bar) + 4px); right: 4px; font-size: 13px; }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini:has(> .keywordrack) .toktag { bottom: 26px; }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini > .tokenface { position: absolute; inset: var(--bar) 0 0; height: auto; }
+  body.game-active #game#game.command-table.ct-art-cards .boardlanecards .mini > .tokenface .tokenface-name { display: none; }
+}
+@media (max-width: 900px) {
+  #game#game.command-table .ct-undo { display: flex; gap: 6px; flex: 0 0 auto; }
+  #game#game.command-table .ct-undo button {
+    flex: 1 1 0; min-height: 44px; padding: 6px 12px; border: 1px solid var(--ds-line); border-radius: 8px;
+    background: rgba(var(--ds-panel-raised-rgb), .8); color: var(--ds-text); font: 650 13px/1.2 var(--ds-font-body);
+  }
+  #game#game.command-table .ct-undo-arrow { margin-right: 6px; color: var(--ds-accent-bright); }
+  #game#game.command-table .ct-undo button:disabled { opacity: .45; }
+}
+.undohistory .undohistorynote { margin: 0 2px 4px; color: var(--ds-copy); font: 500 13px/1.45 var(--ds-font-body); }
+
+/* ---------- one decision for several triggers ---------- */
+.triggersplit { display: grid; gap: 7px; padding: 9px; border: 1px solid rgba(var(--ds-accent-rgb), .38); border-radius: 9px; background: rgba(var(--ds-accent-rgb), .07); }
+.triggersplithead { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; font: 650 14px/1.3 var(--ds-font-body); color: var(--ds-text); }
+.triggersplithead b { margin-inline-end: auto; }
+.triggersplithead .pbtn.triggersplitmode { min-height: 32px; padding: 4px 10px; font-size: 12px; }
+.triggersplitrows { display: grid; gap: 5px; max-height: 210px; overflow-y: auto; }
+.triggersplitrow { display: grid; grid-template-columns: minmax(0, 1fr) 36px 34px 36px; align-items: center; gap: 6px; font: 600 13px/1.25 var(--ds-font-body); }
+.triggersplitrow b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.triggersplitrow strong { text-align: center; font: 750 18px/1 var(--ds-font-mono, monospace); font-variant-numeric: tabular-nums; }
+.triggersplitrow .pbtn { min-width: 0; min-height: 34px; padding: 0; font-size: 18px; }
+@media (max-width: 900px) {
+  .triggersplitrow { grid-template-columns: minmax(0, 1fr) 44px 34px 44px; }
+  .triggersplitrow .pbtn { min-height: 44px; }
+  /* The answer button never leaves the screen: the rows scroll above it, and
+     Take back waits until the targets are chosen. */
+  body.game-active #game#game.command-table .ct-decision-rail.has-targets > .ct-undo { display: none; }
+  body.game-active #game#game.command-table .ct-decision-rail.has-targets:has(.triggersplit) { max-height: min(44dvh, 380px) !important; }
+  body.game-active #game#game.command-table .targetprompt:has(.triggersplit) > .targetpromptbody { display: none; }
+  .triggersplit { flex: 0 1 auto; min-height: 108px; grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
+  .triggersplitrows { max-height: none; min-height: 0; }
+}
+.damagequicksplit { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 12px; }
+.damagequicksplit .pbtn { display: grid; gap: 2px; flex: 1 1 130px; min-height: 48px; padding: 7px 11px; text-align: left; }
+.damagequicksplit b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 650 13px/1.25 var(--ds-font-body); }
+.damagequicksplit span { color: var(--ds-accent-bright); font: 700 14px/1.2 var(--ds-font-mono, monospace); }
+
+/* ---------- combo warnings ---------- */
+body.game-active #game#game.command-table > .ct-combos {
+  position: fixed !important; z-index: 32 !important; inset: 50px auto auto 50%; translate: -50% 0; display: grid; gap: 5px;
+  width: max-content; max-width: min(560px, calc(100vw - 20px)); pointer-events: none;
+}
+.ct-combo {
+  display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: start; gap: 6px; padding: 5px 5px 5px 12px; pointer-events: auto;
+  border: 1px solid #ff8a5c99; border-inline-start: 4px solid #ff8a5c; border-radius: 9px; background: #1a1012f5; color: var(--ds-text); box-shadow: 0 8px 22px #000a;
+}
+.ct-combo.is-near, .ct-combo.is-mine { border-color: rgba(var(--ds-accent-rgb), .5); border-inline-start-color: var(--ds-accent-bright); background: #10151ff5; }
+.ct-combo-copy { font: 500 13px/1.4 var(--ds-font-body); color: var(--ds-copy); }
+.ct-combo-copy summary { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; min-height: 32px; cursor: pointer; list-style: none; }
+.ct-combo-copy summary::-webkit-details-marker { display: none; }
+.ct-combo-copy summary:focus-visible, .ct-combo-close:focus-visible { outline: 2px solid var(--ds-accent-bright); outline-offset: 1px; }
+.ct-combo-copy b { color: var(--ds-text); font: 700 13px/1.3 var(--ds-font-body); }
+.ct-combo-copy .ct-combo-cards { color: #ffc2a3; font-weight: 650; }
+.ct-combo:is(.is-near, .is-mine) .ct-combo-cards { color: var(--ds-accent-bright); }
+.ct-combo-copy p { margin: 2px 0 5px; max-width: 58ch; }
+.ct-combo-copy small { display: block; margin-bottom: 5px; font: 500 12px/1.4 var(--ds-font-body); }
+.ct-combo-close { width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--ds-copy); font-size: 19px; cursor: pointer; }
+.ct-combo-close:hover { background: #ffffff14; color: var(--ds-text); }
+body.game-active #game#game.command-table .mini.combo-piece { outline: 2px solid #ff8a5c; outline-offset: 2px; }

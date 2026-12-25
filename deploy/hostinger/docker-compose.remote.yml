@@ -49,7 +49,8 @@ services:
       - sh
       - -c
       - >-
-        if [ -f "$$HOME/app/$$LIVE_REVISION/.ready" ]; then
+        if [ -f "$$HOME/app/$$LIVE_REVISION/.ready" ] &&
+        { [ "$$LIVE_MAX_TABLES" = 0 ] || [ -f "$$HOME/app/$$LIVE_REVISION/.tables" ]; }; then
         cd "$$HOME/app/$$LIVE_REVISION" && exec node "$$COMMANDER_ENTRY"; fi;
         wget -q -O /tmp/bootstrap.sh
         "https://raw.githubusercontent.com/$${LIVE_REPOSITORY}/$${LIVE_REVISION}/deploy/hostinger/bootstrap.sh"
@@ -63,6 +64,7 @@ services:
       REDIS_URL: redis://redis:6379
       LIVE_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS:?Set LIVE_ALLOWED_ORIGINS to the game page origins}
       LIVE_MAX_CONNECTIONS: ${LIVE_MAX_CONNECTIONS:-400}
+      LIVE_MAX_TABLES: ${LIVE_MAX_TABLES:-0}
     volumes:
       - live-app:/home/node
     depends_on:

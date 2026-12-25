@@ -1,12 +1,12 @@
 import express from 'express';
 import { createServer } from 'node:http';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import Redis from 'ioredis';
 import { PostgresRoomStore } from '../server/postgres-room-store.js';
 import { databaseUrl, directDatabaseUrl } from '../server/postgres.js';
 import { parseOrigins, originAllowed } from '../server/origins.js';
-import { setup, validateAction, applyAction, viewFor } from '../logic.js';
+import { setup, validateAction, applyAction, viewFor, serverRun, ENGINE_PLAYER } from '../logic.js';
 
 const ROOM_TTL_SECONDS = 24 * 60 * 60;
 const MAX_MESSAGE_BYTES = 2_100_000;
@@ -22,7 +22,8 @@ const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 function cleanRoom(value) {
   const room = String(value || '').trim().toLowerCase();
-  return /^[a-z0-9-]{12,64}$/.test(room) ? room : '';
+  // Two names belong to the server's own records: the public list and saves.
+  return /^[a-z0-9-]{12,64}$/.test(room) && room !== 'public-tables-index' && !room.startsWith('save-') ? room : '';
 }
 
 function cleanPlayerId(value) {
@@ -197,6 +198,8 @@ function assignConnection(state, playerId, connectionId) {
     seat.playerId = playerId;
   }
   seat.connected = true;
+  // Back at the table: the bot that covered the seat gives it up.
+  if (seat.botHeld) seat.botHeld = false;
   seat.connectionId = connectionId;
   state.revision += 1;
   state.lastEvent = { type: 'connected', seat: seat.seat, revision: state.revision };
@@ -208,6 +211,10 @@ export function createCommanderLiveServer({
   allowedOrigins = parseAllowedOrigins(process.env.LIVE_ALLOWED_ORIGINS),
   maxClients = Number(process.env.LIVE_MAX_CONNECTIONS) || 0,
   heartbeatMs = 30_000,
+  // Given by a host that stays up (server/live-server.js): plays tables on
+  // this server and lists the public ones. Without it, every room is played
+  // by its host's browser, as on Vercel.
+  createTables = null,
 } = {}) {
   const app = express();
   const server = createServer(app);
@@ -215,18 +222,28 @@ export function createCommanderLiveServer({
   // Disconnect updates still being written; a shutdown waits for them.
   const pending = new Set();
   let closing = false;
-
-  app.get('/api/ws', async (request, response) => {
+  let tables = null;
+  const answerPage = (request, response) => {
     response.set('Cache-Control', 'no-store');
-    // The landing page reads this health answer from the game's own origin.
+    // The page reads these answers from the game's own origin.
     const origin = request.headers.origin;
     if (origin && allowedOrigins.includes(origin)) {
       response.set('Access-Control-Allow-Origin', origin);
       response.vary('Origin');
     }
+  };
+
+  app.get('/api/ws', async (request, response) => {
+    answerPage(request, response);
+    // The public tables share this address, so nothing in front of the server
+    // needs a second route.
+    if (request.query.tables !== undefined) {
+      if (!tables) return response.status(404).json({ ok: false, error: 'Public tables are not available on this server.' });
+      return response.json({ ok: true, tables: tables.tables(), ...tables.capacity() });
+    }
     try {
       await store.ping();
-      response.status(200).json({ ok: true, service: 'commander-live', storage: store.kind, minPlayers: 2, maxPlayers: 4 });
+      response.status(200).json({ ok: true, service: 'commander-live', storage: store.kind, minPlayers: 2, maxPlayers: 4, serverTables: !!tables });
     } catch {
       response.status(503).json({ ok: false, service: 'commander-live', error: 'Live room storage is unavailable.' });
     }
@@ -262,6 +279,7 @@ export function createCommanderLiveServer({
     // connection ID must never eject a seat whose newer join was accepted.
     if (state.revision < client.lastRevision) return;
     const seat = state.seats.find(item => item.playerId === client.playerId);
+    if (!seat && client.left) return;
     if (!seat || seat.connectionId !== client.connectionId) {
       // A reconnect replaces the old transport. Never send a private view to
       // a superseded socket, including one attached to a different instance.
@@ -312,6 +330,7 @@ export function createCommanderLiveServer({
     if (next) {
       onStored?.();
       broadcastLocal(room, next);
+      tables?.onState(room, next);
       // The mutation is already durable. A notification failure must not turn
       // a committed action into a rejection that could be applied again.
       for (let attempt = 0; attempt < 3; attempt++) {
@@ -324,6 +343,16 @@ export function createCommanderLiveServer({
     }
     return next;
   };
+
+  tables = createTables?.({
+    store,
+    dispatch: (room, action) => commit(room, state => {
+      if (!state) throw new Error('This room expired.');
+      const verdict = validateAction(state, ENGINE_PLAYER, action);
+      if (!verdict.ok) throw new Error(verdict.error);
+      return applyAction(state, ENGINE_PLAYER, action);
+    }),
+  }) || null;
 
   wss.on('connection', (ws, request) => {
     const url = new URL(request.url || '/', 'http://commander.local');
@@ -359,9 +388,20 @@ export function createCommanderLiveServer({
         }
         if (!state) {
           if (!client.mayCreate) throw new Error('This private room does not exist or expired.');
-          state = setup([playerId], { playerCount });
+          const table = message.table && typeof message.table === 'object' ? message.table : null;
+          if (table && !tables) throw new Error('This server does not play tables itself. Create a private room instead.');
+          const refusal = table && tables.refusal(table);
+          if (refusal) throw new Error(refusal);
+          state = setup([playerId], { playerCount, playerNames: table ? [message.name] : undefined, table });
         } else {
           state = clone(state);
+          if (serverRun(state) && !state.seats.some(item => item.playerId === playerId)) {
+            const action = state.phase === 'lobby' ? { type: 'join', name: message.name }
+              : { type: 'takeSeat', seat: message.takeSeat, name: message.name };
+            const verdict = validateAction(state, playerId, action);
+            if (!verdict.ok) throw new Error(verdict.error);
+            state = applyAction(state, playerId, action);
+          }
         }
         assignConnection(state, playerId, client.connectionId);
         return state;
@@ -393,6 +433,8 @@ export function createCommanderLiveServer({
         !Number.isSafeInteger(Number(replayId.split(':').at(-1))))) throw new Error('Invalid replay request identity.');
       const digest = replayId ? createHash('sha256').update(JSON.stringify(message.action)).digest('hex') : null;
       let deferred = false;
+      // Whoever gives the seat up still hears that it worked, then goes.
+      if (message.action.type === 'leaveSeat') client.left = true;
       await commit(room, state => {
         if (ws.readyState !== WebSocket.OPEN) throw new Error('This connection is closed.');
         if (!state) throw new Error('This private room expired.');
@@ -410,9 +452,11 @@ export function createCommanderLiveServer({
           deferred = true;
           return null;
         }
-        const result = validateAction(state, client.playerId, message.action);
+        // Nobody at a server table may choose, or know, how it is shuffled.
+        const action = message.action.type === 'start' && serverRun(state) ? { type: 'start', seed: randomInt(2 ** 47) } : message.action;
+        const result = validateAction(state, client.playerId, action);
         if (!result || result.ok !== true) throw new Error(result && result.error || 'The room rejected the action.');
-        const next = applyAction(state, client.playerId, message.action);
+        const next = applyAction(state, client.playerId, action);
         if (replayId) {
           // Stored with the mutation under the same room lock. This stays out
           // of viewFor's allowlisted public/private presentation fields.
@@ -450,7 +494,9 @@ export function createCommanderLiveServer({
             if (requestId) safeSend(ws, result.deferred
               ? { type: 'actionDeferred', requestId, reason: 'paused' }
               : { type: 'actionAck', requestId });
+            if (client.left) ws.close(1000, 'Left the table');
           } catch (error) {
+            client.left = false;
             safeSend(ws, error.code === 'ROOM_BUSY' && requestId?.startsWith('action:v1:')
               ? { type: 'actionDeferred', requestId, reason: 'busy', retryAfterMs: 1000 }
               : { type: 'error', requestId, error: error.message || String(error) });
@@ -504,6 +550,7 @@ export function createCommanderLiveServer({
     for (const client of clients) client.ws.terminate();
     while (clients.size && Date.now() < deadline + 1000) await delay(20);
     await Promise.allSettled([...pending]);
+    await tables?.close();
     await new Promise(resolve => wss.close(() => resolve()));
     if (server.listening) {
       await new Promise(resolve => {
@@ -513,7 +560,7 @@ export function createCommanderLiveServer({
     }
     await closeStore();
   };
-  server.commanderLive = { store, wss, clients, shutdown, allowedOrigins };
+  server.commanderLive = { store, wss, clients, shutdown, allowedOrigins, tables };
   return server;
 }
 

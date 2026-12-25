@@ -157,10 +157,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const colors = card.def.producesColors || [];
       return colors.length === 1 ? colorOrder.indexOf(colors[0]) : colors.length > 1 ? 5 : 6;
     };
-    // Tapped copies of one land share a single pile (two Swamps tapped for
-    // {B}{B} read as one stack); untapped lands keep their own cells. Every
-    // copy stays its own control, and a pile with a legal or chosen target
-    // opens up while targets are chosen.
+    // Identical copies share a single pile, one for the untapped and one for
+    // the tapped (two Swamps tapped for {B}{B} read as one stack). Every copy
+    // stays its own control, and a pile with a legal or chosen target opens
+    // up while targets are chosen.
     const targeting = this.pending?.q.type === 'chooseTargets';
     const pickable = card => targeting && (this.isCandidate(card) || this.selectedTargetIndex(card) >= 0);
     const entries = [], piles = new Map();
@@ -184,21 +184,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       colorKey(a) - colorKey(b) || a.name.localeCompare(b.name) || Number(a.tapped) - Number(b.tapped) || a.iid - b.iid)) {
       const item = this.permanentPile(game, card, { sm: true });
       item.classList.add('ct-land-card');
-      if (!card.tapped) { entries.push(item); continue; }
-      const face = item.matches('.mini') ? item : item.querySelector('.mini');
-      face.append(node('span', 'ct-land-state', 'Tapped'));
-      face.setAttribute('aria-label', `${face.getAttribute('aria-label')} Tapped.`);
-      let pile = piles.get(card.name);
-      if (!pile) { pile = { name: card.name, items: [], open: false }; piles.set(card.name, pile); entries.push(pile); }
+      if (card.tapped) {
+        const face = item.matches('.mini') ? item : item.querySelector('.mini');
+        face.append(node('span', 'ct-land-state', 'Tapped'));
+        face.setAttribute('aria-label', `${face.getAttribute('aria-label')} Tapped.`);
+      }
+      const key = U.landPileKey(card);
+      let pile = piles.get(key);
+      if (!pile) { pile = { name: card.name, tapped: card.tapped, items: [], open: false }; piles.set(key, pile); entries.push(pile); }
       pile.items.push(item);
       pile.open ||= pickable(card);
     }
     return entries.flatMap(entry => {
-      if (!entry.items) return [entry];
       if (entry.items.length < 2 || entry.open) return entry.items;
-      const stack = node('div', 'ct-land-stack');
+      const stack = node('div', 'ct-land-stack' + (entry.tapped ? '' : ' ct-untapped-stack'));
       stack.setAttribute('role', 'group');
-      stack.setAttribute('aria-label', `${entry.items.length} tapped ${entry.name}`);
+      stack.setAttribute('aria-label', `${entry.items.length} ${entry.tapped ? 'tapped' : 'untapped'} ${entry.name}`);
       // Up to four visible layers, centred in the cell; the last copy is in front.
       const layers = Math.min(entry.items.length, 4);
       entry.items.forEach((item, index) => {
@@ -473,6 +474,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       rail.append(prompt);
     }
     const utilities = root.querySelector(':scope > .utilityrail');
+    const undo = this.renderUndoControls?.();
+    if (undo) rail.append(undo);
     if (utilities) rail.append(utilities);
     root.append(rail);
     const center = root.querySelector(':scope > .center');
@@ -508,6 +511,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // motion.js carries a card from one size to the next like any other move.
   const roomy = window.matchMedia('(min-width: 901px)');
   const MAX_CARD = 124;
+  // An art tile (readable-table.css) is a name bar over a wide illustration.
+  const ART_CARD = { most: 168, least: 86, ratio: .72, bar: 22 };
   const overflows = board => [board, ...board.querySelectorAll('.oppboardmain, .boardlane, .boardlanecards')]
     .some(box => box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1);
   function fitBoardCards(ui, host) {
@@ -518,7 +523,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const first = board.querySelector('.boardlanecards .mini');
       if (!roomy.matches || !first) { size(0); fits.delete(owner); continue; }
       // What decides the answer: the room, and what stands in each lane.
-      const signature = [board.clientWidth, board.clientHeight, ...[...board.querySelectorAll('.boardlanecards')]
+      const signature = [host.classList.contains('ct-art-cards'), board.clientWidth, board.clientHeight, ...[...board.querySelectorAll('.boardlanecards')]
         .map(lane => [...lane.children].map(item => `${item.className}:${item.childElementCount}`).join(','))].join('|');
       const known = fits.get(owner);
       if (known?.signature === signature) { size(known.size); continue; }
@@ -526,7 +531,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // An opponent's card is the property times the player's own size setting.
       const scale = first.classList.contains('sm') ? parseFloat(getComputedStyle(first).getPropertyValue('--ct-opponent-scale')) || 1 : 1;
       const given = first.offsetWidth / scale;
-      let most = Math.min(MAX_CARD, Math.floor((board.clientHeight - 26) / 1.48 / scale)), best = 0;
+      let most = host.classList.contains('ct-art-cards')
+        ? Math.min(ART_CARD.most, Math.floor((board.clientHeight - 26 - ART_CARD.bar) / ART_CARD.ratio / scale))
+        : Math.min(MAX_CARD, Math.floor((board.clientHeight - 26) / 1.48 / scale)), best = 0;
       if (most > given + 2 && !overflows(board)) {
         let least = given;
         size(most);
@@ -537,6 +544,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (overflows(board)) most = middle; else least = middle;
         }
         if (least > given + 1) best = Math.floor(least);
+      } else if (host.classList.contains('ct-art-cards') && given > ART_CARD.least && overflows(board)) {
+        // Artwork stays recognisable a little smaller; past that it scrolls.
+        let least = ART_CARD.least, top = given;
+        size(least);
+        if (!overflows(board)) while (top - least > 2) {
+          const middle = Math.round((least + top) / 2);
+          size(middle);
+          if (overflows(board)) top = middle; else least = middle;
+        }
+        best = least;
       }
       size(best);
       fits.set(owner, {signature, size: best});

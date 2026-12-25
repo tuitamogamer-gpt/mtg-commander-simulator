@@ -142,6 +142,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return { encode, objects };
   }
 
+  // The public part of an engine event, kept for the next snapshots. Used by a
+  // browser host and by the engine on the room server alike.
+  const publicEvents = new Set(['turn', 'gameEffect', 'effectNotice', 'battlefieldArrival', 'monarchChanged', 'gameover', 'cardPlayed', 'combat', 'combatReplay', 'dungeon']);
+  U.recordOnlineEvent = function (g, event) {
+    if (!publicEvents.has(event.type)) return false;
+    const fields = ['type', 'p', 'card', 'src', 'source', 'target', 'targets', 'amount', 'n', 'kind', 'text', 'name', 'color', 'combat', 'player', 'winner', 'from', 'to', 'previous', 'current', 'phase', 'step', 'targetKind', 'targetCard', 'targetPlayer', 'toPlayer', 'fromZone', 'toZone', 'combatStep', 'combatIndex', 'previousLife', 'life', 'count', 'counter', 'delta', 'spellTypes', 'dungeon', 'room'];
+    fields.push('attacks', 'blocks', 'pairs', 'replay', 'cause', 'fromPlayer');
+    // A staged board wipe: its cards (permanents on the battlefield), kind and beats.
+    if (event.type === 'gameEffect' && ['boardWipe', 'boardWipeImpact'].includes(event.kind)) fields.push('cards', 'mode', 'timing');
+    const entry = Object.fromEntries(fields.filter(key => event[key] !== undefined).map(key => [key, event[key]]));
+    const audioFacts = U.sanitizeAudioFacts(event.audioFacts);
+    if (audioFacts) entry.audioFacts = audioFacts;
+    g._onlineEventSerial = (g._onlineEventSerial || 0) + 1;
+    g._onlinePublicEvents = [...(g._onlinePublicEvents || []), { id: g._onlineEventSerial, event: entry }].slice(-24);
+    return true;
+  };
+
   U.onlineArenaView = function (game, viewer) {
     const enc = encoder(game, viewer);
     const card = object => { enc.encode(object); return enc.objects.get(token(object)); };
@@ -211,7 +228,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     'effectKind', 'effectText', 'optionalEffect', 'recap', 'eligible', 'forSpell', 'forced', 'free', 'from', 'kind', 'lands', 'max', 'min', 'mulls', 'n',
     'names', 'opponents', 'options', 'opts', 'oracleGroupRuleV22', 'player', 'potential', 'reason', 'repeats', 'revealedCards', 'searchableChoices', 'source',
     'sources', 'spec', 'src', 'stackObject', 'status', 'sub', 'suggested', 'surveil', 'target', 'targets', 'title', 'triggers', 'values', 'quickTarget',
-    'targetStep', 'targetSteps', 'previousTargets', 'dungeonChoice', 'ringChoice', 'mutateChoice',
+    'targetStep', 'targetSteps', 'triggerBatch', 'previousTargets', 'dungeonChoice', 'ringChoice', 'mutateChoice',
     'libraryReveal', 'revealStage', 'revealAction', 'libraryOwner'];
   const decisionTypes = new Set(['threatAlert', 'cardReveal', 'combatReview', 'effectReview', 'manualResolve', 'diplomacyReview',
     'mulligan', 'chooseOption', 'chooseMulti', 'chooseX', 'bottomCards', 'chooseCards', 'chooseTargets', 'chooseManaSources',

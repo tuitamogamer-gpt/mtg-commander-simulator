@@ -20,7 +20,7 @@ const serverIsGameOver = state => {
   const seat = Number.isInteger(state.winnerSeat) ? state.seats[state.winnerSeat] : null;
   return { over: true, winner: seat?.playerId || \`seat:\${state.winnerSeat}\`, winnerSeat: state.winnerSeat };
 };
-export { roomMeta as meta, setup, serverValidateAction as validateAction, serverApplyAction as applyAction, serverIsGameOver as isGameOver, viewFor };
+export { roomMeta as meta, setup, serverValidateAction as validateAction, serverApplyAction as applyAction, serverIsGameOver as isGameOver, viewFor, serverRun, hostSeat, ENGINE_PLAYER };
 `;
 if (process.argv.includes('--check')) {
   if (readSource(target) !== generated) throw new Error('Run node scripts/sync-online-room.mjs before shipping a room protocol change.');

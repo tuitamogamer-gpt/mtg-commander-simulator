@@ -16,6 +16,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   const gameIcon = name => `<svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-${name}"></use></svg>`;
   const arrow = '<svg class="lobby-arrow" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.65" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>';
+  Object.assign(U, { landingIcon: gameIcon, landingArrow: arrow });
   const featured = [
     ['Elven Council', 'GU', 'Elves & politics', 'Grow an Elf army and sway the vote.'],
     ['Planar Portal', 'BR', 'Exile & treasure', 'Cast from exile and stockpile Treasure.'],
@@ -680,6 +681,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     document.body.classList.toggle('reduced-motion', U.readPreference('mtgReducedMotion', 0) === 1);
     U.bindCombatLab?.(page);
     prepareChapters(page);
+    void U.addPublicTablesEntry?.(page);
     bindScenes(page);
     const hero = page.querySelector('.mainmenu-hero');
     const proof = page.querySelector('.mainmenu-proof');

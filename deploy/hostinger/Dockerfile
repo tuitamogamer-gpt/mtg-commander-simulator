@@ -15,6 +15,9 @@ RUN npm ci --omit=dev --no-audit --no-fund && npm cache clean --force
 COPY logic.js ./
 COPY api/ws.js api/account.js ./api/
 COPY server ./server
+# The rules engine, for tables the server plays itself (LIVE_MAX_TABLES).
+COPY src ./src
+COPY scripts/source-audit.mjs ./scripts/
 # The schema migration, the outside checks and account housekeeping.
 COPY scripts/migrate-postgres.mjs scripts/live-smoke.mjs scripts/account-smoke.mjs scripts/account-admin.mjs ./scripts/
 

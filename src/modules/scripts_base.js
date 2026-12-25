@@ -205,7 +205,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         kind: 'damage', source, total: amount, targets: chosenTargets.slice(),
         assigned: division.map((entry, assignedIndex) =>
           Object.assign({ target: chosenTargets[assignedIndex] }, entry)),
-        index, left,
+        index, left, resource: opts.resource || (/counter/i.test(opts.aiKind || '') ? 'counters' : 'damage'),
       };
       // Ask even for the final forced value (min === max).  That last review is
       // intentional: the player sees the complete split before it is locked.

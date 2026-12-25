@@ -96,6 +96,27 @@ osveži karticu, partija je izgubljena.
 Nije rađen test opterećenja, pa nema obećanja o broju igrača. U mirovanju
 kontejneri troše oko 100 MB memorije od 8 GB.
 
+## Stolovi koje vodi server
+
+Bez dodatnog podešavanja partiju vodi pregledač domaćina, kao i do sada. Kad se
+u projektu postavi `LIVE_MAX_TABLES` (na primer `4`), server može i sam da vodi
+partije: tada u meniju igre postoji „Open tables", igrač može da preuzme mesto
+bota usred partije, a gašenje bilo čije kartice ne prekida igru.
+
+- Svaka partija radi u svojoj niti. Izmereno: oko 350 MB po stolu, do 900 MB
+  kad je za stolom uvezen špil. Četiri stola na ovom VPS-u od 8 GB imaju mesta.
+- Pri prvom startu server preuzima i pravila igre (oko 100 MB iz `src/`).
+  Prvi start zato traje duže.
+- Partija se čuva u skladištu soba na početku svakog poteza. Posle restarta
+  nastavlja odatle kad se neko od igrača vrati.
+- Izmena pravila ili karata u `src/` tada traži i novu verziju servera, ne samo
+  stranice.
+- Stranica mora da zna adresu ovog servera (`COMMANDER_LIVE_ORIGIN`). Dok sobe
+  služi Vercel, javnih stolova nema i meni ih ne prikazuje.
+
+Ovo nije pušteno na VPS. Provereno je lokalno: testovi
+`tests/server-tables.test.mjs` i partija u pregledaču.
+
 ## Nova verzija servera
 
 Server treba ažurirati samo kad se menja `api/ws.js`, `api/account.js`,

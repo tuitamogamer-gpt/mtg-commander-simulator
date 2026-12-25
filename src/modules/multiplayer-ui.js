@@ -33,7 +33,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   function editableSeat(view, seat) {
-    return view?.phase === 'lobby' && seat && (view.you === seat.seat || view.you === 0 && seat.kind === 'bot');
+    return view?.phase === 'lobby' && seat && (view.you === seat.seat || MTG.hostsRoom(view) && seat.kind === 'bot');
   }
 
   function commanderArt(names, gallery = false) {
@@ -113,8 +113,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     }
 
-    leave() {
+    async leave() {
       if (!this.root) return;
+      // A seat at a server table is given up, so someone else can have it.
+      if (MTG.serverTable(this.view) && this.view.you !== null && !this.view.joinError && this.view.phase !== 'finished') {
+        await Promise.race([this.client.dispatch({ type: 'leaveSeat' }), new Promise(resolve => setTimeout(resolve, 1500))]).catch(() => {});
+        if (!this.root) return;
+      }
       this.closeDeckChooser(false);
       this.root = null;
       this.renderHostReconnect(null);
@@ -144,18 +149,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const status = !seat.connected ? (seat.occupied ? 'Reconnecting' : 'Open seat')
         : conflictingDeck ? 'Deck also selected by another seat'
         : ready ? 'Ready to play' : 'Choose a deck';
+      const hosting = MTG.hostsRoom(view), hostSeat = view.host === undefined ? 0 : view.host;
+      const misfit = MTG.deckBracketProblem(seat.deckId, view.settings?.bracket);
       const card = el('article', `onlineseat ${seat.kind} ${mine ? 'mine' : ''} ${seat.connected ? 'connected' : 'waiting'} ${ready ? 'ready' : ''}`);
       card.dataset.seat = String(seat.seat);
       card.setAttribute('aria-label', `Seat ${seat.seat + 1}: ${seat.name}${mine ? ', you' : ''}. ${status}.`);
       const deck = MTG.DECKS[seat.deckId];
       const commanders = seat.commanderNames?.length ? seat.commanderNames : deck ? MTG.defaultCommanders(deck, MTG.DEFS) : [];
       card.innerHTML = `
-        <div class="onlineseattop"><span class="onlineseatnum">SEAT <b>${String(seat.seat + 1).padStart(2, '0')}</b></span><span class="onlineseatidentity">${mine ? 'You' : seat.kind === 'bot' ? 'AI opponent' : seat.seat === 0 ? 'Host' : 'Player'}</span></div>
-        <div class="onlineseatart${commanders.length > 1 ? ' partners' : ''}">${commanders.length ? commanderArt(commanders) : `<div class="onlineseatempty">${icon('player')}<span>${seat.kind === 'bot' ? 'Choose an AI deck' : mine ? 'Make this seat yours' : 'A seat for your friend'}</span></div>`}</div>
-        <div class="onlineseatcopy"><small>${seat.kind === 'bot' ? 'AI OPPONENT' : seat.seat === 0 ? 'TABLE HOST' : 'HUMAN PLAYER'}</small><b>${esc(seat.name)}</b><span>${seat.deckId ? esc(seat.deckId) : 'No deck selected'}</span>${commanders.length ? `<span class="onlineseatcommander">${esc(commanders.join(' + '))}</span>` : ''}${seat.deckImported ? '<em class="onlineseatimported">From My Library</em>' : ''}</div>
+        <div class="onlineseattop"><span class="onlineseatnum">SEAT <b>${String(seat.seat + 1).padStart(2, '0')}</b></span><span class="onlineseatidentity">${mine ? 'You' : seat.kind === 'bot' ? 'AI opponent' : seat.seat === hostSeat ? 'Host' : 'Player'}</span></div>
+        <div class="onlineseatart${commanders.length > 1 ? ' partners' : ''}">${commanders.length ? commanderArt(commanders) : `<div class="onlineseatempty">${icon('player')}<span>${seat.kind === 'bot' ? 'Choose an AI deck' : mine ? 'Make this seat yours' : view.settings?.public ? 'A seat for another player' : 'A seat for your friend'}</span></div>`}</div>
+        <div class="onlineseatcopy"><small>${seat.kind === 'bot' ? 'AI OPPONENT' : seat.seat === hostSeat ? 'TABLE HOST' : 'HUMAN PLAYER'}</small><b>${esc(seat.name)}</b><span>${seat.deckId ? esc(seat.deckId) : 'No deck selected'}</span>${commanders.length ? `<span class="onlineseatcommander">${esc(commanders.join(' + '))}</span>` : ''}${seat.deckImported ? '<em class="onlineseatimported">From My Library</em>' : ''}</div>
         <div class="onlineseatstatus"><i aria-hidden="true"></i>${esc(status)}</div>`;
       const fields = el('div', 'onlineseatfields');
-      if (view.you === 0 && seat.seat !== 0 && !seat.occupied && view.phase === 'lobby') {
+      if (hosting && seat.seat !== view.you && !seat.occupied && view.phase === 'lobby') {
         const field = el('label', 'online-field', '<span>Who plays here?</span>');
         const kind = el('select', 'online-seat-kind');
         kind.setAttribute('aria-label', `Seat ${seat.seat + 1} type`);
@@ -183,6 +190,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       else if (!ready) card.appendChild(el('p', 'onlineseathint', !seat.connected
         ? (seat.occupied ? 'Their seat is saved while they reconnect.' : 'Share the invite link to fill this seat.')
         : 'This player is choosing their deck.'));
+      if (misfit) card.appendChild(el('p', 'onlineseatmisfit', esc(`Does not fit ${MTG.bracketLabel(view.settings.bracket)}. ${misfit}.`)));
       return card;
     }
 
@@ -274,9 +282,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         button.hidden = chooser.tab === 'library' && !deck.libraryId || !words.every(word => row.searchText.includes(word));
         if (!button.hidden) visible++;
         button.setAttribute('aria-pressed', String(selected));
-        button.disabled = this.busy || taken.length > 0;
+        const misfit = MTG.deckBracketProblem(deck.name, this.view.settings?.bracket);
+        button.disabled = this.busy || taken.length > 0 || !!misfit;
         const owners = taken.map(other => `Seat ${other.seat + 1} · ${other.name}`);
-        row.status.textContent = [selected ? 'Selected' : '', ...owners].filter(Boolean).join(' / ');
+        row.status.textContent = [selected ? 'Selected' : '', ...owners, misfit].filter(Boolean).join(' / ');
         row.status.hidden = !row.status.textContent;
       }
       const empty = dialog.querySelector('.online-deck-empty');
@@ -352,7 +361,40 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     }
 
+    // Rules of a table the server plays: the host sets them, everyone reads them.
+    tableRules(view) {
+      const { settings } = view, section = el('section', 'online-table-rules');
+      section.setAttribute('aria-label', 'Table rules');
+      if (!MTG.hostsRoom(view)) {
+        section.innerHTML = `<p>${MTG.tableRuleLabels(settings).map(esc).join(' · ')}</p>`;
+        return section;
+      }
+      const option = (value, label, selected) => `<option value="${value}"${selected ? ' selected' : ''}>${esc(label)}</option>`;
+      section.innerHTML = `
+        <label class="pt-field"><span>Bracket</span><select data-rule="bracket" data-live-focus="rule-bracket">${option('', 'Any bracket', !settings.bracket)}${MTG.BRACKETS.map(row => option(row.n, `${row.n} · ${row.name}`, row.n === settings.bracket)).join('')}</select></label>
+        <label class="pt-field"><span>Time to answer</span><select data-rule="clock" data-live-focus="rule-clock">${MTG.ONLINE_DECISION_CLOCKS.map(value => option(value, value ? `${value / 60} min` : 'No limit', value === settings.clock)).join('')}</select></label>
+        <label class="pt-check"><input type="checkbox" data-rule="dropIn" data-live-focus="rule-dropin"${settings.dropIn ? ' checked' : ''}><span><b>Players can replace bots</b></span></label>
+        <label class="pt-check"><input type="checkbox" data-rule="corrections" data-live-focus="rule-corrections"${settings.corrections ? ' checked' : ''}><span><b>Allow manual corrections</b></span></label>`;
+      section.querySelectorAll('[data-rule]').forEach(field => {
+        field.disabled = this.busy;
+        field.onchange = () => {
+          const value = field.type === 'checkbox' ? field.checked : field.value === '' ? null : Number(field.value);
+          void this.perform({ type: 'configureSettings', sumPartnerDamage: !!settings.sumPartnerDamage, table: { [field.dataset.rule]: value } });
+        };
+      });
+      return section;
+    }
+
+    async fillWithBots() {
+      for (const { seat } of this.view.seats.filter(item => item.kind === 'human' && !item.occupied)) {
+        const deckId = MTG.pickTableDeck(this.view.seats.map(item => item.deckId), this.view.settings.bracket);
+        if (!deckId || !await this.perform({ type: 'configureSeat', seat, kind: 'bot' })) return;
+        if (!await this.perform(configureAction(deckId, { seat, ready: true, commanderNames: MTG.defaultCommanders(MTG.DECKS[deckId], MTG.DEFS) }))) return;
+      }
+    }
+
     renderLobby(view) {
+      const hosting = MTG.hostsRoom(view), server = MTG.serverTable(view), listed = server && view.settings.public;
       const shell = el('main', 'online-lobby');
       const share = this.client.shareUrl || location.href;
       const playerCount = view.settings && view.settings.playerCount || view.seats.length;
@@ -362,7 +404,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // Two players can pick the same deck before either receives the other's update.
       const conflictingSeats = view.seats.filter(seat => seat.deckId &&
         view.seats.some(other => other.seat !== seat.seat && other.deckId === seat.deckId));
-      const readySeats = view.seats.filter(seat => seat.connected && seat.ready && seat.deckId && !conflictingSeats.includes(seat));
+      const misfits = view.seats.filter(seat => MTG.deckBracketProblem(seat.deckId, view.settings?.bracket));
+      const readySeats = view.seats.filter(seat => seat.connected && seat.ready && seat.deckId && !conflictingSeats.includes(seat) && !misfits.includes(seat));
       const disconnected = view.seats.filter(seat => !seat.connected);
       const missingDecks = view.seats.filter(seat => seat.connected && (!seat.ready || !seat.deckId));
       const ready = readySeats.length === playerCount;
@@ -371,10 +414,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         : ready ? 'Your pod is ready' : `${readySeats.length} of ${playerCount} seats ready`;
       const hint = paused ? (disconnected.length ? `${disconnected.map(seat => seat.name).join(', ')} will return to the same seat.` : 'The host can resume when everyone is ready.')
         : conflictingSeats.length ? `Each seat needs a different deck. Check seats ${conflictingSeats.map(seat => seat.seat + 1).join(', ')}.`
+        : misfits.length ? `${misfits.map(seat => seat.name).join(', ')} ${misfits.length === 1 ? 'needs' : 'need'} a deck for ${MTG.bracketLabel(view.settings.bracket)}.`
+        : openSeats && server ? 'Wait for players, or fill the empty seats with bots.'
         : openSeats ? `Invite ${openSeats === 1 ? 'a friend' : `${openSeats} friends`}, or fill open seats with AI opponents.`
         : disconnected.length ? `Waiting for ${disconnected.map(seat => seat.name).join(', ')} to reconnect.`
         : missingDecks.length ? `${missingDecks.map(seat => seat.name).join(', ')} ${missingDecks.length === 1 ? 'needs' : 'need'} to choose a deck.`
-        : view.you === 0 ? 'Start whenever your table is ready.' : 'The host will start the game.';
+        : hosting ? 'Start whenever your table is ready.' : 'The host will start the game.';
       shell.dataset.onlineView = 'lobby';
       shell.dataset.playerCount = String(playerCount);
       shell.dataset.you = String(view.you);
@@ -383,18 +428,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       shell.innerHTML = `
         <header class="online-lobby-head">
           <button type="button" class="online-back" data-live-focus="back"><span aria-hidden="true">←</span> Back</button>
-          <div class="online-lobby-title"><span>COMMANDER LIVE</span><h1>${paused ? 'Your table is paused.' : view.you === 0 ? 'Gather your pod.' : 'You’re at the table.'}</h1><p>${view.you === 0 ? 'Invite your friends, choose your decks, and settle in.' : 'Choose your deck below. The host starts when everyone is ready.'}</p><div class="online-pod-summary"><span>${playerCount} seats</span><span>${humanCount} human${humanCount === 1 ? '' : 's'}</span>${botCount ? `<span>${botCount} AI opponent${botCount === 1 ? '' : 's'}</span>` : ''}</div></div>
+          <div class="online-lobby-title"><span>COMMANDER LIVE</span><h1>${paused ? 'Your table is paused.' : server ? esc(view.settings.name) : hosting ? 'Gather your pod.' : 'You’re at the table.'}</h1><p>${listed && hosting ? 'Your table is in the public list. Anyone can take an open seat.' : hosting ? 'Invite your friends, choose your decks, and settle in.' : 'Choose your deck below. The host starts when everyone is ready.'}</p><div class="online-pod-summary"><span>${playerCount} seats</span><span>${humanCount} human${humanCount === 1 ? '' : 's'}</span>${botCount ? `<span>${botCount} AI opponent${botCount === 1 ? '' : 's'}</span>` : ''}</div></div>
           <div class="online-room-state${paused ? ' paused' : ''}" role="status"><i aria-hidden="true"></i>${paused ? 'Game paused' : 'Room connected'}</div>
         </header>
-        ${view.you === 0 ? `<section class="online-invite" aria-label="Invite friends"><div class="online-invite-copy"><small>YOUR PRIVATE TABLE</small><strong>${openSeats ? `Invite ${openSeats === 1 ? 'a friend' : 'your friends'}` : 'Everyone has a seat'}</strong><span>${openSeats ? `${openSeats} open human seat${openSeats === 1 ? '' : 's'} · Anyone with this link can join an open seat.` : 'Keep this link handy if a player needs to reconnect.'}</span><b title="${esc(share)}">${esc(share)}</b></div><button type="button" class="online-copy" data-live-focus="invite-copy"${this.copyingInvite ? ' disabled' : ''}>${this.copyingInvite ? 'Copying…' : this.inviteFeedback && !this.inviteCopyFailed ? 'Copy again' : 'Copy invite link'}</button><p class="online-invite-feedback" role="status" aria-live="polite">${esc(this.inviteFeedback)}</p>${this.inviteCopyFailed ? `<label class="online-invite-manual"><span>Invite link — select and copy</span><input type="text" readonly value="${esc(share)}" data-live-focus="invite-manual" spellcheck="false" autocomplete="off"></label>` : ''}</section>` : ''}
+        ${view.notice ? `<p class="online-notice" role="alert">${esc(view.notice)}</p>` : ''}
+        ${hosting ? `<section class="online-invite" aria-label="Invite friends"><div class="online-invite-copy"><small>${listed ? 'YOUR OPEN TABLE' : 'YOUR PRIVATE TABLE'}</small><strong>${openSeats ? `Invite ${openSeats === 1 ? 'a friend' : 'your friends'}` : 'Everyone has a seat'}</strong><span>${openSeats ? `${openSeats} open human seat${openSeats === 1 ? '' : 's'} · Anyone with this link can join an open seat.` : 'Keep this link handy if a player needs to reconnect.'}</span><b title="${esc(share)}">${esc(share)}</b></div><button type="button" class="online-copy" data-live-focus="invite-copy"${this.copyingInvite ? ' disabled' : ''}>${this.copyingInvite ? 'Copying…' : this.inviteFeedback && !this.inviteCopyFailed ? 'Copy again' : 'Copy invite link'}</button><p class="online-invite-feedback" role="status" aria-live="polite">${esc(this.inviteFeedback)}</p>${this.inviteCopyFailed ? `<label class="online-invite-manual"><span>Invite link — select and copy</span><input type="text" readonly value="${esc(share)}" data-live-focus="invite-manual" spellcheck="false" autocomplete="off"></label>` : ''}</section>` : ''}
         <div class="online-seats-heading"><div><small>THE POD</small><h2>${paused ? 'Your players' : 'Choose your seats'}</h2></div><span>Every seat uses a different deck</span></div>
         <section class="online-seats" aria-label="Commander seats"></section>
         <label class="cmdcheck combatanimationsetup"><input type="checkbox" data-combat-animation-toggle data-live-focus="combat-animation" aria-label="Combat animation"><span><b>Combat animation</b><small>Show card clashes and damage on your screen. Other players keep their own choice.</small><em>On by default · saved on this device</em></span></label>
         <footer class="online-lobby-actions">
           <div class="online-ready-summary" role="status" aria-live="polite"><small>${this.busy ? 'UPDATING TABLE' : 'TABLE STATUS'}</small><b>${esc(this.busy ? this.busyLabel : status)}</b><span>${esc(hint)}</span><div class="online-ready-track" aria-hidden="true">${view.seats.map(seat => `<i class="${readySeats.includes(seat) ? 'ready' : ''}"></i>`).join('')}</div></div>
         </footer>
-        <p class="online-host-note">${icon('info')}<span>${view.you === 0 ? 'Keep this host tab open during the game. The table pauses if a player disconnects.' : 'The table pauses if a player disconnects. Reopen your invite link to return to your seat.'}</span></p>`;
+        <p class="online-host-note">${icon('info')}<span>${server ? 'The server runs this game. If you lose the connection, a bot plays your seat after a minute until you are back.' : view.you === 0 ? 'Keep this host tab open during the game. The table pauses if a player disconnects.' : 'The table pauses if a player disconnects. Reopen your invite link to return to your seat.'}</span></p>`;
       shell.querySelector('.online-back').onclick = () => this.leave();
+      if (server) shell.querySelector('.online-seats-heading').before(this.tableRules(view));
       const combatAnimation = shell.querySelector('[data-combat-animation-toggle]');
       combatAnimation.checked = MTG.combatAnimationPreference();
       combatAnimation.closest('.combatanimationsetup').classList.toggle('enabled', combatAnimation.checked);
@@ -407,7 +454,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const seatsRoot = shell.querySelector('.online-seats');
       view.seats.forEach(seat => seatsRoot.appendChild(this.seatCard(seat, view, conflictingSeats.includes(seat))));
       const actions = shell.querySelector('.online-lobby-actions');
-      if (view.you === 0) {
+      if (hosting) {
         if (view.phase === 'lobby') {
           const resize = el('div', 'online-seat-count');
           if (playerCount < 4) {
@@ -425,6 +472,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             remove.disabled = this.busy;
             remove.onclick = () => this.perform({ type: 'resizeRoom', playerCount: playerCount - 1 });
             resize.appendChild(remove);
+          }
+          if (server && openSeats) {
+            const fill = el('button', 'online-choice', 'Fill empty seats with bots');
+            fill.type = 'button';
+            fill.dataset.liveFocus = 'fill-bots';
+            fill.disabled = this.busy;
+            fill.onclick = () => void this.fillWithBots();
+            resize.prepend(fill);
           }
           if (resize.children.length) actions.appendChild(resize);
         }
@@ -505,9 +560,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.refreshDeckChooser();
       if (view?.protocolMismatch) return this.renderUnavailable('Your game versions differ.', 'Everyone needs to reload the game, then join a new room together.');
       if (view?.joinError) return this.renderUnavailable('The live room could not be joined.', view.joinError);
-      const hostRecap = view?.you === 0 && !this.started && (view.phase === 'finished' || view.gameView?.gameOver);
+      const server = MTG.serverTable(view);
+      const hostRecap = !server && view?.you === 0 && !this.started && (view.phase === 'finished' || view.gameView?.gameOver);
       if (hostRecap && !view.gameView) return this.renderUnavailable('The game has finished.', 'Return to setup to start a new room.');
-      if (view?.you === 0 && !this.started && !hostRecap) {
+      if (server && view.phase === 'finished' && !view.gameView) return this.renderUnavailable('The game has finished.', view.notice || 'Open another table to play again.');
+      if (!server && view?.you === 0 && !this.started && !hostRecap) {
         // The room stores seat views, while the authoritative game lives in
         // the original host tab. A fresh engine would overwrite the match.
         if (view.gameView && ['paused', 'running'].includes(view.phase)) {
@@ -522,7 +579,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (this.startError) return this.renderUnavailable('The live game could not start.', this.startError);
       if (!view && this.error) return this.renderUnavailable('The table could not open.', this.error);
       this.renderHostReconnect(view);
-      if (hostRecap || view && view.you !== 0 && view.phase !== 'lobby') {
+      if (hostRecap || view && (server || view.you !== 0) && view.phase !== 'lobby') {
         if (this.view.gameView) {
           if (!this.arena) {
             this.root.replaceChildren();
@@ -530,7 +587,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           }
         } else {
           const paused = view.phase === 'paused';
-          this.root.innerHTML = `<main class="online-lobby"><div class="online-waiting-game"><small>JOINING YOUR GAME</small><h1>${paused ? 'The table is paused.' : 'Setting the table…'}</h1><p role="status">${paused ? 'The host can resume when everyone reconnects.' : 'Your cards and the current turn will appear here.'}</p><button type="button" class="online-back">Back to setup</button></div></main>`;
+          this.root.innerHTML = `<main class="online-lobby"><div class="online-waiting-game"><small>JOINING YOUR GAME</small><h1>${paused ? 'The table is paused.' : 'Setting the table…'}</h1><p role="status">${paused && server ? 'Reconnecting to the room server…' : paused ? 'The host can resume when everyone reconnects.' : 'Your cards and the current turn will appear here.'}</p><button type="button" class="online-back">Back to setup</button></div></main>`;
           this.root.querySelector('.online-back').onclick = () => this.leave();
         }
         return;

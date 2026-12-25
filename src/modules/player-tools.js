@@ -66,6 +66,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       deckOrder: choose(raw.deckOrder, ['name', 'recent', 'newest'], 'newest'),
       handSort: choose(raw.handSort, ['draw', 'mana', 'type', 'name'], 'draw'),
       handSize: choose(raw.handSize, ['standard', 'large'], 'standard'),
+      comboAlerts: raw.comboAlerts !== false,
+      boardCards: choose(raw.boardCards, ['art', 'card'], 'art'),
       quickPlayLands: raw.quickPlayLands === true,
       contrast: raw.contrast === true,
       combatAnimationEnabled: raw.combatAnimationEnabled !== false,
