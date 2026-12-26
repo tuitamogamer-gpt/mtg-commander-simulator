@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const read = file => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+const read = file => fs.readFileSync(new URL(file, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 function block(source, from, closing) {
   const start = source.indexOf(from);
   assert.ok(start >= 0, `the source has: ${from}`);

@@ -1,0 +1,3401 @@
+{
+  "date": "2026-12-26",
+  "baseline": "48bb78be AI modules",
+  "mode": "Local four-bot unpaced games. All bots use the same build within a game. No head-to-head win-rate inference.",
+  "targeted": {
+    "before": {
+      "passed": 16,
+      "total": 56
+    },
+    "after": {
+      "passed": 56,
+      "total": 56
+    }
+  },
+  "openings": {
+    "firstSeed": 326120,
+    "identicalDeals": 3600,
+    "perDeck": 20,
+    "histogramIndex": "Exact number of cards or lands, 0 through 7.",
+    "before": {
+      "decks": 180,
+      "hands": 3600,
+      "keptInitial": 2762,
+      "redraws": 1121,
+      "cardsKept": [
+        0,
+        0,
+        2,
+        2,
+        7,
+        37,
+        170,
+        3382
+      ],
+      "landsKept": [
+        0,
+        2,
+        1315,
+        1329,
+        736,
+        218,
+        0,
+        0
+      ],
+      "short": 11,
+      "oneLandWithSolRing": 0
+    },
+    "after": {
+      "decks": 180,
+      "hands": 3600,
+      "keptInitial": 2439,
+      "redraws": 1514,
+      "cardsKept": [
+        0,
+        0,
+        0,
+        0,
+        2,
+        65,
+        217,
+        3316
+      ],
+      "landsKept": [
+        0,
+        70,
+        1096,
+        1431,
+        768,
+        235,
+        0,
+        0
+      ],
+      "short": 2,
+      "oneLandWithSolRing": 62
+    }
+  },
+  "matches": {
+    "firstSeed": 268030,
+    "scheduled": 45,
+    "before": {
+      "finished": 44,
+      "distinctDecks": 176,
+      "styles": 10,
+      "draws": 0,
+      "turns": 2299,
+      "decisions": 44480,
+      "fallbacks": 0,
+      "mulligans": 55,
+      "lands": 1741,
+      "spells": 3027,
+      "commanderCasts": 437,
+      "attackers": 2155,
+      "blockers": 601,
+      "checkpoints": 2299,
+      "keptCards": 1219,
+      "shortHands": 0,
+      "threeTurnSeats": 176,
+      "threeLandDrops": 165,
+      "spellByTurnThree": 147
+    },
+    "after": {
+      "finished": 45,
+      "distinctDecks": 180,
+      "styles": 10,
+      "draws": 0,
+      "turns": 2168,
+      "decisions": 41093,
+      "fallbacks": 0,
+      "mulligans": 78,
+      "lands": 1662,
+      "spells": 2816,
+      "commanderCasts": 407,
+      "attackers": 1973,
+      "blockers": 523,
+      "checkpoints": 2168,
+      "keptCards": 1240,
+      "shortHands": 0,
+      "threeTurnSeats": 180,
+      "threeLandDrops": 166,
+      "spellByTurnThree": 168
+    },
+    "beforeFailures": [
+      {
+        "id": 38,
+        "seed": 268068,
+        "error": "Exceeded 600 seconds"
+      }
+    ],
+    "afterFailures": []
+  },
+  "paired": {
+    "before": {
+      "finished": 44,
+      "distinctDecks": 176,
+      "styles": 10,
+      "draws": 0,
+      "turns": 2299,
+      "decisions": 44480,
+      "fallbacks": 0,
+      "mulligans": 55,
+      "lands": 1741,
+      "spells": 3027,
+      "commanderCasts": 437,
+      "attackers": 2155,
+      "blockers": 601,
+      "checkpoints": 2299,
+      "keptCards": 1219,
+      "shortHands": 0,
+      "threeTurnSeats": 176,
+      "threeLandDrops": 165,
+      "spellByTurnThree": 147
+    },
+    "after": {
+      "finished": 44,
+      "distinctDecks": 176,
+      "styles": 10,
+      "draws": 0,
+      "turns": 2121,
+      "decisions": 39960,
+      "fallbacks": 0,
+      "mulligans": 77,
+      "lands": 1618,
+      "spells": 2733,
+      "commanderCasts": 397,
+      "attackers": 1948,
+      "blockers": 509,
+      "checkpoints": 2121,
+      "keptCards": 1212,
+      "shortHands": 0,
+      "threeTurnSeats": 176,
+      "threeLandDrops": 162,
+      "spellByTurnThree": 165
+    },
+    "sameSeatsWithThreeTurns": 176,
+    "firstSpellByTurnThree": {
+      "both": 142,
+      "neither": 6,
+      "earlyLost": 5,
+      "earlyGained": 23
+    },
+    "firstSpellTurn": {
+      "earlier": 54,
+      "later": 15,
+      "same": 107
+    },
+    "threeLandDrops": {
+      "landsLost": 8,
+      "landsGained": 5
+    }
+  },
+  "matchTiming": {
+    "note": "Wall clock in a concurrent, unpaced local run. Individual decisions can take several seconds on large boards.",
+    "workers": 5,
+    "overOneSecond": 72,
+    "maximumDecisionMs": 7137
+  },
+  "tests": {
+    "passed": 1130,
+    "total": 1130,
+    "files": 79,
+    "includesTargeted": true
+  },
+  "pairs": [
+    {
+      "id": 0,
+      "seed": 268030,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Living Energy",
+          "passive"
+        ],
+        [
+          "20 Ways to Win",
+          "balanced"
+        ],
+        [
+          "Eldrazi Incursion",
+          "aggressive"
+        ],
+        [
+          "Riders of Rohan",
+          "teaser"
+        ]
+      ],
+      "before": {
+        "turns": 37,
+        "decisions": 692,
+        "winner": "Eldrazi Incursion",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 44,
+        "decisions": 780,
+        "winner": "Eldrazi Incursion",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          2
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          6
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "seed": 268031,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Lorehold Legacies",
+          "jimmy"
+        ],
+        [
+          "Riveteers Rampage",
+          "rachel"
+        ],
+        [
+          "Eldrazi Unbound",
+          "opportunist"
+        ],
+        [
+          "Abzan Armor",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 64,
+        "decisions": 1094,
+        "winner": "Abzan Armor",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 37,
+        "decisions": 405,
+        "winner": "Abzan Armor",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          2,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "seed": 268032,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Lorehold Spirit",
+          "olivia"
+        ],
+        [
+          "Ruthless Regiment",
+          "josh"
+        ],
+        [
+          "Elven Council",
+          "post"
+        ],
+        [
+          "Adaptive Enchantment",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 37,
+        "decisions": 706,
+        "winner": "Lorehold Spirit",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          2,
+          4
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 36,
+        "decisions": 642,
+        "winner": "Lorehold Spirit",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          2,
+          4
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "seed": 268033,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Maestros Massacre",
+          "aggressive"
+        ],
+        [
+          "Ahoy Mateys",
+          "balanced"
+        ],
+        [
+          "Science!",
+          "passive"
+        ],
+        [
+          "Elven Empire",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 42,
+        "decisions": 515,
+        "winner": "Ahoy Mateys",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          4,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      },
+      "after": {
+        "turns": 48,
+        "decisions": 857,
+        "winner": "Science!",
+        "draw": false,
+        "firstSpell": [
+          3,
+          1,
+          1,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          2,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "seed": 268034,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Enchantress Rubinia",
+          "teaser"
+        ],
+        [
+          "Angels: They're Just Like Us but Cooler and with Wings",
+          "balanced"
+        ],
+        [
+          "Mardu Surge",
+          "opportunist"
+        ],
+        [
+          "Scions & Spellcraft",
+          "jimmy"
+        ]
+      ],
+      "before": {
+        "turns": 69,
+        "decisions": 1459,
+        "winner": "Angels: They're Just Like Us but Cooler and with Wings",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          1,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 57,
+        "decisions": 1086,
+        "winner": "Angels: They're Just Like Us but Cooler and with Wings",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          1,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "seed": 268035,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Endless Punishment",
+          "rachel"
+        ],
+        [
+          "Animated Army",
+          "balanced"
+        ],
+        [
+          "Scrappy Survivors",
+          "olivia"
+        ],
+        [
+          "Masters of Evil",
+          "post"
+        ]
+      ],
+      "before": {
+        "turns": 42,
+        "decisions": 705,
+        "winner": "Animated Army",
+        "draw": false,
+        "firstSpell": [
+          4,
+          2,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 49,
+        "decisions": 2672,
+        "winner": "Animated Army",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          6,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "seed": 268036,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Merciless Rage",
+          "balanced"
+        ],
+        [
+          "Arcane Maelstrom",
+          "balanced"
+        ],
+        [
+          "Enduring Enchantments",
+          "josh"
+        ],
+        [
+          "Seize Control",
+          "aggressive"
+        ]
+      ],
+      "before": {
+        "turns": 56,
+        "decisions": 1252,
+        "winner": "Arcane Maelstrom",
+        "draw": false,
+        "firstSpell": [
+          3,
+          4,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          6,
+          6,
+          7
+        ]
+      },
+      "after": {
+        "turns": 58,
+        "decisions": 875,
+        "winner": "Seize Control",
+        "draw": false,
+        "firstSpell": [
+          2,
+          5,
+          2,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "seed": 268037,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Arcane Wizardry",
+          "balanced"
+        ],
+        [
+          "Silverquill Influence",
+          "opportunist"
+        ],
+        [
+          "Mind Flayarrrs",
+          "teaser"
+        ],
+        [
+          "Enhanced Evolution",
+          "passive"
+        ]
+      ],
+      "before": {
+        "turns": 54,
+        "decisions": 769,
+        "winner": "Arcane Wizardry",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          3,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      },
+      "after": {
+        "turns": 53,
+        "decisions": 861,
+        "winner": "Silverquill Influence",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          6
+        ]
+      }
+    },
+    {
+      "id": 8,
+      "seed": 268038,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Silverquill Statement",
+          "post"
+        ],
+        [
+          "Mind Seize",
+          "rachel"
+        ],
+        [
+          "Arm for Battle",
+          "balanced"
+        ],
+        [
+          "Entropic Uprising",
+          "jimmy"
+        ]
+      ],
+      "before": {
+        "turns": 52,
+        "decisions": 660,
+        "winner": "Entropic Uprising",
+        "draw": false,
+        "firstSpell": [
+          1,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 41,
+        "decisions": 673,
+        "winner": "Entropic Uprising",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          1,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 9,
+      "seed": 268039,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Aura of Courage",
+          "balanced"
+        ],
+        [
+          "Miracle Worker",
+          "josh"
+        ],
+        [
+          "Sliver Swarm",
+          "balanced"
+        ],
+        [
+          "Eternal Bargain",
+          "olivia"
+        ]
+      ],
+      "before": {
+        "turns": 61,
+        "decisions": 1840,
+        "winner": "Miracle Worker",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          3,
+          4
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 61,
+        "decisions": 1171,
+        "winner": "Eternal Bargain",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          3,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 10,
+      "seed": 268040,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Eternal Might",
+          "aggressive"
+        ],
+        [
+          "Mirror Mastery",
+          "passive"
+        ],
+        [
+          "Sneak Attack",
+          "teaser"
+        ],
+        [
+          "Avengers Assemble",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 28,
+        "decisions": 452,
+        "winner": "Sneak Attack",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 34,
+        "decisions": 520,
+        "winner": "Eternal Might",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 11,
+      "seed": 268041,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Mishra's Burnished Banner",
+          "jimmy"
+        ],
+        [
+          "Spirit Squadron",
+          "rachel"
+        ],
+        [
+          "Evasive Maneuvers",
+          "opportunist"
+        ],
+        [
+          "Bedecked Brokers",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 70,
+        "decisions": 1287,
+        "winner": "Spirit Squadron",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          4,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      },
+      "after": {
+        "turns": 65,
+        "decisions": 1224,
+        "winner": "Spirit Squadron",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "id": 12,
+      "seed": 268042,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Blame Game",
+          "balanced"
+        ],
+        [
+          "Squirreled Away",
+          "josh"
+        ],
+        [
+          "Most Wanted",
+          "olivia"
+        ],
+        [
+          "Everyone's Invited!",
+          "post"
+        ]
+      ],
+      "before": {
+        "turns": 45,
+        "decisions": 810,
+        "winner": "Squirreled Away",
+        "draw": false,
+        "firstSpell": [
+          3,
+          1,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 51,
+        "decisions": 1047,
+        "winner": "Blame Game",
+        "draw": false,
+        "firstSpell": [
+          3,
+          1,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 13,
+      "seed": 268043,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Blast from the Past",
+          "balanced"
+        ],
+        [
+          "Stalwart Unity",
+          "passive"
+        ],
+        [
+          "Multiverse Reforged",
+          "aggressive"
+        ],
+        [
+          "Exit from Exile",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 44,
+        "decisions": 845,
+        "winner": "Multiverse Reforged",
+        "draw": false,
+        "firstSpell": [
+          3,
+          4,
+          4,
+          5
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          6,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 38,
+        "decisions": 670,
+        "winner": "Exit from Exile",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          4,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          6,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 14,
+      "seed": 268044,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Blight Curse",
+          "balanced"
+        ],
+        [
+          "Mutant Menace",
+          "opportunist"
+        ],
+        [
+          "Subjective Reality",
+          "jimmy"
+        ],
+        [
+          "Explorers of the Deep",
+          "teaser"
+        ]
+      ],
+      "before": {
+        "turns": 51,
+        "decisions": 1183,
+        "winner": "Explorers of the Deep",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          3,
+          4
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 49,
+        "decisions": 877,
+        "winner": "Blight Curse",
+        "draw": false,
+        "firstSpell": [
+          3,
+          1,
+          1,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          5,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 15,
+      "seed": 268045,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Mystic Intellect",
+          "post"
+        ],
+        [
+          "Blood Rites",
+          "balanced"
+        ],
+        [
+          "Sultai Arisen",
+          "olivia"
+        ],
+        [
+          "Exquisite Invention",
+          "rachel"
+        ]
+      ],
+      "before": {
+        "turns": 78,
+        "decisions": 2147,
+        "winner": "Exquisite Invention",
+        "draw": false,
+        "firstSpell": [
+          1,
+          3,
+          4,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          2,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          5
+        ]
+      },
+      "after": {
+        "turns": 53,
+        "decisions": 781,
+        "winner": "Sultai Arisen",
+        "draw": false,
+        "firstSpell": [
+          1,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          2
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "id": 16,
+      "seed": 268046,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Faceless Menace",
+          "josh"
+        ],
+        [
+          "Breed Lethality",
+          "balanced"
+        ],
+        [
+          "Swell the Host",
+          "aggressive"
+        ],
+        [
+          "Nature of the Beast",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 68,
+        "decisions": 1595,
+        "winner": "Breed Lethality",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 49,
+        "decisions": 784,
+        "winner": "Swell the Host",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          2,
+          4
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      }
+    },
+    {
+      "id": 17,
+      "seed": 268047,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Fae Dominion",
+          "passive"
+        ],
+        [
+          "Nature's Vengeance",
+          "teaser"
+        ],
+        [
+          "Buckle Up",
+          "balanced"
+        ],
+        [
+          "Sworn to Darkness",
+          "opportunist"
+        ]
+      ],
+      "before": {
+        "turns": 56,
+        "decisions": 967,
+        "winner": "Sworn to Darkness",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          3,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 49,
+        "decisions": 834,
+        "winner": "Sworn to Darkness",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 18,
+      "seed": 268048,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Built from Scratch",
+          "balanced"
+        ],
+        [
+          "Family Matters",
+          "jimmy"
+        ],
+        [
+          "Necron Dynasties",
+          "rachel"
+        ],
+        [
+          "Symbiotic Swarm",
+          "post"
+        ]
+      ],
+      "before": {
+        "turns": 50,
+        "decisions": 1135,
+        "winner": "Family Matters",
+        "draw": false,
+        "firstSpell": [
+          1,
+          3,
+          3,
+          10
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 59,
+        "decisions": 1183,
+        "winner": "Family Matters",
+        "draw": false,
+        "firstSpell": [
+          1,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          6
+        ]
+      }
+    },
+    {
+      "id": 19,
+      "seed": 268049,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Obscura Operation",
+          "josh"
+        ],
+        [
+          "Cabaretti Cacophony",
+          "balanced"
+        ],
+        [
+          "Temur Roar",
+          "balanced"
+        ],
+        [
+          "Federation Fleet",
+          "olivia"
+        ]
+      ],
+      "before": {
+        "turns": 30,
+        "decisions": 339,
+        "winner": "Temur Roar",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          1,
+          4
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 43,
+        "decisions": 632,
+        "winner": "Obscura Operation",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 20,
+      "seed": 268050,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Odds and Ends",
+          "passive"
+        ],
+        [
+          "The Fantastic Four",
+          "teaser"
+        ],
+        [
+          "Feline Ferocity",
+          "aggressive"
+        ],
+        [
+          "Call for Backup",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 59,
+        "decisions": 1386,
+        "winner": "The Fantastic Four",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          3
+        ],
+        "landsByThird": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 57,
+        "decisions": 1274,
+        "winner": "Odds and Ends",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          3
+        ],
+        "landsByThird": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 21,
+      "seed": 268051,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Open Hostility",
+          "jimmy"
+        ],
+        [
+          "The Hosts of Mordor",
+          "rachel"
+        ],
+        [
+          "Call the Spirits",
+          "balanced"
+        ],
+        [
+          "First Flight",
+          "opportunist"
+        ]
+      ],
+      "before": {
+        "turns": 55,
+        "decisions": 588,
+        "winner": "The Hosts of Mordor",
+        "draw": false,
+        "firstSpell": [
+          2,
+          4,
+          4,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 43,
+        "decisions": 657,
+        "winner": "The Hosts of Mordor",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 22,
+      "seed": 268052,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "The Ruinous Powers",
+          "josh"
+        ],
+        [
+          "Painbow",
+          "olivia"
+        ],
+        [
+          "Calling All Angels",
+          "balanced"
+        ],
+        [
+          "Food and Fellowship",
+          "post"
+        ]
+      ],
+      "before": {
+        "turns": 71,
+        "decisions": 1679,
+        "winner": "Painbow",
+        "draw": false,
+        "firstSpell": [
+          4,
+          2,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 61,
+        "decisions": 2073,
+        "winner": "Calling All Angels",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          2,
+          4
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 23,
+      "seed": 268053,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Cavalry Charge",
+          "balanced"
+        ],
+        [
+          "Forces of the Imperium",
+          "balanced"
+        ],
+        [
+          "Timeless Wisdom",
+          "passive"
+        ],
+        [
+          "Paradox Power",
+          "aggressive"
+        ]
+      ],
+      "before": {
+        "turns": 50,
+        "decisions": 760,
+        "winner": "Cavalry Charge",
+        "draw": false,
+        "firstSpell": [
+          3,
+          4,
+          4,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 62,
+        "decisions": 1140,
+        "winner": "Cavalry Charge",
+        "draw": false,
+        "firstSpell": [
+          3,
+          4,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 24,
+      "seed": 268054,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Party Time",
+          "opportunist"
+        ],
+        [
+          "Forged in Stone",
+          "teaser"
+        ],
+        [
+          "Chaos Incarnate",
+          "balanced"
+        ],
+        [
+          "Timey-Wimey",
+          "jimmy"
+        ]
+      ],
+      "before": {
+        "turns": 43,
+        "decisions": 606,
+        "winner": "Chaos Incarnate",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 45,
+        "decisions": 493,
+        "winner": "Chaos Incarnate",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 25,
+      "seed": 268055,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Peace Offering",
+          "post"
+        ],
+        [
+          "Tinker Time",
+          "olivia"
+        ],
+        [
+          "Corrupting Influence",
+          "balanced"
+        ],
+        [
+          "From Cute to Brute",
+          "rachel"
+        ]
+      ],
+      "before": {
+        "turns": 46,
+        "decisions": 886,
+        "winner": "Corrupting Influence",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 42,
+        "decisions": 692,
+        "winner": "Corrupting Influence",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          5,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 26,
+      "seed": 268056,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Token Triumph",
+          "aggressive"
+        ],
+        [
+          "Peer Through Time",
+          "balanced"
+        ],
+        [
+          "Goblin Storm",
+          "josh"
+        ],
+        [
+          "Counter Blitz",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 58,
+        "decisions": 1290,
+        "winner": "Counter Blitz",
+        "draw": false,
+        "firstSpell": [
+          4,
+          2,
+          1,
+          2
+        ],
+        "landsByThird": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 41,
+        "decisions": 690,
+        "winner": "Goblin Storm",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          1,
+          2
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 27,
+      "seed": 268057,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Tramplesaurus Rex",
+          "opportunist"
+        ],
+        [
+          "Grand Larceny",
+          "passive"
+        ],
+        [
+          "Counter Intelligence",
+          "balanced"
+        ],
+        [
+          "Phantom Premonition",
+          "teaser"
+        ]
+      ],
+      "before": {
+        "turns": 37,
+        "decisions": 501,
+        "winner": "Tramplesaurus Rex",
+        "draw": false,
+        "firstSpell": [
+          2,
+          1,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          2,
+          3
+        ],
+        "kept": [
+          6,
+          6,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 47,
+        "decisions": 657,
+        "winner": "Tramplesaurus Rex",
+        "draw": false,
+        "firstSpell": [
+          2,
+          1,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          6,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "seed": 268058,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Tricky Terrain",
+          "post"
+        ],
+        [
+          "Grave Danger",
+          "jimmy"
+        ],
+        [
+          "Counterpunch",
+          "balanced"
+        ],
+        [
+          "Planar Portal",
+          "rachel"
+        ]
+      ],
+      "before": {
+        "turns": 66,
+        "decisions": 1374,
+        "winner": "Planar Portal",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          4,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 42,
+        "decisions": 810,
+        "winner": "Tricky Terrain",
+        "draw": false,
+        "firstSpell": [
+          1,
+          2,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 29,
+      "seed": 268059,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Coven Counters",
+          "balanced"
+        ],
+        [
+          "Turtle Power",
+          "balanced"
+        ],
+        [
+          "Planeswalker Party",
+          "josh"
+        ],
+        [
+          "Graveyard Overdrive",
+          "olivia"
+        ]
+      ],
+      "before": {
+        "turns": 62,
+        "decisions": 1283,
+        "winner": "Coven Counters",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          4,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 76,
+        "decisions": 2033,
+        "winner": "Planeswalker Party",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 30,
+      "seed": 268060,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Tyranid Swarm",
+          "teaser"
+        ],
+        [
+          "Plunder the Graves",
+          "passive"
+        ],
+        [
+          "Growing Threat",
+          "aggressive"
+        ],
+        [
+          "Creative Energy",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 35,
+        "decisions": 447,
+        "winner": "Growing Threat",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 46,
+        "decisions": 656,
+        "winner": "Growing Threat",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          2,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 31,
+      "seed": 268061,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Guided by Nature",
+          "opportunist"
+        ],
+        [
+          "Political Puppets",
+          "jimmy"
+        ],
+        [
+          "Dance of the Elements",
+          "balanced"
+        ],
+        [
+          "Undead Unleashed",
+          "rachel"
+        ]
+      ],
+      "before": {
+        "turns": 85,
+        "decisions": 1825,
+        "winner": "Guided by Nature",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          4,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 67,
+        "decisions": 1073,
+        "winner": "Guided by Nature",
+        "draw": false,
+        "firstSpell": [
+          4,
+          4,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 32,
+      "seed": 268062,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Hail, Caesar",
+          "post"
+        ],
+        [
+          "Upgrades Unleashed",
+          "josh"
+        ],
+        [
+          "Power Hungry",
+          "olivia"
+        ],
+        [
+          "Deadly Disguise",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 61,
+        "decisions": 911,
+        "winner": "Hail, Caesar",
+        "draw": false,
+        "firstSpell": [
+          1,
+          7,
+          2,
+          1
+        ],
+        "landsByThird": [
+          2,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 45,
+        "decisions": 704,
+        "winner": "Deadly Disguise",
+        "draw": false,
+        "firstSpell": [
+          1,
+          7,
+          2,
+          2
+        ],
+        "landsByThird": [
+          2,
+          2,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 33,
+      "seed": 268063,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Urza's Iron Alliance",
+          "passive"
+        ],
+        [
+          "Primal Genesis",
+          "aggressive"
+        ],
+        [
+          "Death Toll",
+          "balanced"
+        ],
+        [
+          "Hatsune Miku",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 38,
+        "decisions": 610,
+        "winner": "Death Toll",
+        "draw": false,
+        "firstSpell": [
+          3,
+          5,
+          2,
+          1
+        ],
+        "landsByThird": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 47,
+        "decisions": 874,
+        "winner": "Primal Genesis",
+        "draw": false,
+        "firstSpell": [
+          2,
+          5,
+          2,
+          1
+        ],
+        "landsByThird": [
+          2,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 34,
+      "seed": 268064,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Deathdancer Xira",
+          "balanced"
+        ],
+        [
+          "Heads I Win, Tails You Lose",
+          "teaser"
+        ],
+        [
+          "Vampiric Bloodline",
+          "jimmy"
+        ],
+        [
+          "Prismari Artistry",
+          "opportunist"
+        ]
+      ],
+      "before": {
+        "turns": 60,
+        "decisions": 1633,
+        "winner": "Heads I Win, Tails You Lose",
+        "draw": false,
+        "firstSpell": [
+          3,
+          1,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 47,
+        "decisions": 1200,
+        "winner": "Vampiric Bloodline",
+        "draw": false,
+        "firstSpell": [
+          2,
+          1,
+          1,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 35,
+      "seed": 268065,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Vampiric Bloodlust",
+          "olivia"
+        ],
+        [
+          "Prismari Performance",
+          "post"
+        ],
+        [
+          "Deep Clue Sea",
+          "balanced"
+        ],
+        [
+          "Heavenly Inferno",
+          "rachel"
+        ]
+      ],
+      "before": {
+        "turns": 50,
+        "decisions": 787,
+        "winner": "Deep Clue Sea",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 44,
+        "decisions": 487,
+        "winner": "Deep Clue Sea",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 36,
+      "seed": 268066,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Veloci-Ramp-Tor",
+          "aggressive"
+        ],
+        [
+          "Invent Superiority",
+          "josh"
+        ],
+        [
+          "Quandrix Unlimited",
+          "balanced"
+        ],
+        [
+          "Desert Bloom",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 43,
+        "decisions": 515,
+        "winner": "Quandrix Unlimited",
+        "draw": false,
+        "firstSpell": [
+          4,
+          3,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 40,
+        "decisions": 640,
+        "winner": "Veloci-Ramp-Tor",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 37,
+      "seed": 268067,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Virtue and Valor",
+          "opportunist"
+        ],
+        [
+          "Jeskai Striker",
+          "passive"
+        ],
+        [
+          "Quantum Quandrix",
+          "teaser"
+        ],
+        [
+          "Devour for Power",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 60,
+        "decisions": 1458,
+        "winner": "Jeskai Striker",
+        "draw": false,
+        "firstSpell": [
+          3,
+          4,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 46,
+        "decisions": 601,
+        "winner": "Devour for Power",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 39,
+      "seed": 268069,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Raining Cats and Dogs",
+          "josh"
+        ],
+        [
+          "Wakanda Forever",
+          "balanced"
+        ],
+        [
+          "Keen Engineering",
+          "olivia"
+        ],
+        [
+          "Doom Prevails",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 51,
+        "decisions": 807,
+        "winner": "Doom Prevails",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 42,
+        "decisions": 891,
+        "winner": "Raining Cats and Dogs",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          2,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 40,
+      "seed": 268070,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Reap the Tides",
+          "passive"
+        ],
+        [
+          "Klingon Fury",
+          "aggressive"
+        ],
+        [
+          "We Are the Borg",
+          "teaser"
+        ],
+        [
+          "Draconic Destruction",
+          "balanced"
+        ]
+      ],
+      "before": {
+        "turns": 55,
+        "decisions": 1045,
+        "winner": "We Are the Borg",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 50,
+        "decisions": 918,
+        "winner": "Klingon Fury",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 41,
+      "seed": 268071,
+      "difficulty": "easy",
+      "seats": [
+        [
+          "Witherbloom Pestilence",
+          "rachel"
+        ],
+        [
+          "Draconic Dissent",
+          "balanced"
+        ],
+        [
+          "Land's Wrath",
+          "opportunist"
+        ],
+        [
+          "Rebellion Rising",
+          "jimmy"
+        ]
+      ],
+      "before": {
+        "turns": 46,
+        "decisions": 1074,
+        "winner": "Witherbloom Pestilence",
+        "draw": false,
+        "firstSpell": [
+          3,
+          2,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          2
+        ],
+        "kept": [
+          6,
+          6,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 46,
+        "decisions": 629,
+        "winner": "Witherbloom Pestilence",
+        "draw": false,
+        "firstSpell": [
+          2,
+          2,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          2
+        ],
+        "kept": [
+          6,
+          6,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 42,
+      "seed": 268072,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Witherbloom Witchcraft",
+          "josh"
+        ],
+        [
+          "Landing Party",
+          "post"
+        ],
+        [
+          "Draconic Domination",
+          "balanced"
+        ],
+        [
+          "Reign of Dragons",
+          "olivia"
+        ]
+      ],
+      "before": {
+        "turns": 46,
+        "decisions": 779,
+        "winner": "Draconic Domination",
+        "draw": false,
+        "firstSpell": [
+          4,
+          3,
+          2,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          6,
+          7
+        ]
+      },
+      "after": {
+        "turns": 33,
+        "decisions": 445,
+        "winner": "Reign of Dragons",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          2,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          5,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 43,
+      "seed": 268073,
+      "difficulty": "hard",
+      "seats": [
+        [
+          "Revenant Recon",
+          "aggressive"
+        ],
+        [
+          "Legends' Legacy",
+          "balanced"
+        ],
+        [
+          "Draconic Rage",
+          "balanced"
+        ],
+        [
+          "World Shaper",
+          "passive"
+        ]
+      ],
+      "before": {
+        "turns": 37,
+        "decisions": 638,
+        "winner": "World Shaper",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          4,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 43,
+        "decisions": 1067,
+        "winner": "Draconic Rage",
+        "draw": false,
+        "firstSpell": [
+          2,
+          3,
+          3,
+          1
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      }
+    },
+    {
+      "id": 44,
+      "seed": 268074,
+      "difficulty": "normal",
+      "seats": [
+        [
+          "Limit Break",
+          "teaser"
+        ],
+        [
+          "Wretched Ranks",
+          "jimmy"
+        ],
+        [
+          "Dungeons of Death",
+          "balanced"
+        ],
+        [
+          "Revival Trance",
+          "opportunist"
+        ]
+      ],
+      "before": {
+        "turns": 51,
+        "decisions": 1146,
+        "winner": "Limit Break",
+        "draw": false,
+        "firstSpell": [
+          3,
+          3,
+          5,
+          2
+        ],
+        "landsByThird": [
+          3,
+          3,
+          3,
+          3
+        ],
+        "kept": [
+          7,
+          7,
+          7,
+          7
+        ]
+      },
+      "after": {
+        "turns": 35,
+        "decisions": 682,
+        "winner": "Wretched Ranks",
+        "draw": false,
+        "firstSpell": [
+          4,
+          2,
+          1,
+          3
+        ],
+        "landsByThird": [
+          3,
+          3,
+          1,
+          3
+        ],
+        "kept": [
+          7,
+          6,
+          7,
+          7
+        ]
+      }
+    }
+  ],
+  "unpaired": [
+    {
+      "id": 38,
+      "seed": 268068,
+      "difficulty": "hard",
+      "decks": [
+        "Divine Convocation",
+        "Jump Scare!",
+        "Quick Draw",
+        "Wade into Battle"
+      ],
+      "aiStyles": [
+        "jimmy",
+        "rachel",
+        "post"
+      ],
+      "metrics": {
+        "decisions": 1133,
+        "fallbacks": 0,
+        "mulligans": 1,
+        "lands": 44,
+        "spells": 83,
+        "commanderCasts": 10,
+        "attackers": 25,
+        "blockers": 14,
+        "checkpoints": 47
+      },
+      "winner": "Wade into Battle",
+      "draw": false,
+      "turns": 47,
+      "seats": [
+        {
+          "deck": "Quick Draw",
+          "style": "rachel",
+          "turns": 11,
+          "earlyLands": 3,
+          "firstSpell": 1,
+          "kept": 7,
+          "lands": 4
+        },
+        {
+          "deck": "Divine Convocation",
+          "style": "balanced",
+          "turns": 8,
+          "earlyLands": 3,
+          "firstSpell": 4,
+          "kept": 7,
+          "lands": 3
+        },
+        {
+          "deck": "Wade into Battle",
+          "style": "post",
+          "turns": 14,
+          "earlyLands": 3,
+          "firstSpell": 2,
+          "kept": 7,
+          "lands": 3
+        },
+        {
+          "deck": "Jump Scare!",
+          "style": "jimmy",
+          "turns": 14,
+          "earlyLands": 3,
+          "firstSpell": 2,
+          "kept": 7,
+          "lands": 4
+        }
+      ],
+      "ms": 52813,
+      "decisionP95ms": 56
+    }
+  ]
+}

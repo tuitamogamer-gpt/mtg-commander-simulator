@@ -24,7 +24,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     { id: 'astral', label: 'Astral', detail: 'Midnight indigo · silver starlight', url: './assets/cardbacks/astral.webp' },
     { id: 'ember', label: 'Ember', detail: 'Black basalt · warm copper', url: './assets/cardbacks/ember.webp' },
     ...illustrated.map(item => ({ ...item, url: `./assets/cardbacks/${item.id}.webp` })),
+    { id: 'sunwheel', label: 'Sunwheel', detail: 'Gold rays on black enamel', url: './assets/cardbacks/sunwheel.svg', reward: true },
   ].map(item => Object.freeze(item)));
+  U.cosmeticAvailable = item => !item.reward || !!U.soloRewardUnlocked?.(item.id);
   U.ARENA_BACKGROUNDS = Object.freeze([
     { id: 'observatory', label: 'Starfall Court', group: 'Scenes', detail: 'A brass astrolabe in a sunken observatory' },
     { id: 'table', label: 'Commander table', group: 'Scenes', detail: 'The familiar stone battlefield' },
@@ -44,20 +46,25 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   U.PLAYMATS = Object.freeze([
     { id: 'felt', label: 'Midnight felt', detail: 'A quiet woven surface with a soft blue glow' },
     ...illustrated.map(item => ({ ...item, sleeve: item.id })),
+    { id: 'aurora', label: 'Aurora', detail: 'Northern lights over a mountain lake', shared: true, reward: true },
     { id: 'grove', label: 'Moonlit grove', detail: 'Silver light and ancient woodland' },
     { id: 'astral', label: 'Astral sanctum', detail: 'Distant stars and violet stone' },
     { id: 'ember', label: 'Ember forge', detail: 'Warm embers beneath dark basalt' },
     { id: 'none', label: 'No playmat', detail: 'A plain surface for maximum clarity' },
   ].map(item => Object.freeze(item)));
-  U.playmatPreset = id => U.PLAYMATS.find(item => item.id === id) || U.PLAYMATS[0];
+  U.playmatPreset = id => U.PLAYMATS.find(item => item.id === id && U.cosmeticAvailable(item)) || U.PLAYMATS[0];
   // The shared boards have a dark, empty center. Classic motifs repeat
   // under each seat, where a lower ceiling keeps small text readable.
-  U.playmatLimit = id => U.playmatPreset(id).sleeve ? 100 : 35;
+  U.playmatLimit = id => {
+    const mat = U.playmatPreset(id);
+    return mat.sleeve || mat.shared ? 100 : 35;
+  };
   U.normalizePlaymatStrength = (value, id) => typeof value === 'number' && Number.isFinite(value)
     ? Math.max(0, Math.min(U.playmatLimit(id), Math.round(value / 5) * 5))
-    : U.playmatPreset(id).sleeve ? 90 : 20;
+    : U.playmatLimit(id) === 100 ? 90 : 20;
+  let sessionArt;
   U.playerPreferences = () => {
-    const raw = U.readPreference('mtgPlayerPreferences', {}) || {};
+    const raw = { ...U.readPreference('mtgPlayerPreferences', {}), ...sessionArt };
     const playmat = U.playmatPreset(raw.playmat ?? firstTable).id;
     return {
       deckView: choose(raw.deckView, ['gallery', 'compact'], 'gallery'),
@@ -78,10 +85,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       arenaDim: U.normalizeArenaDim(raw.arenaDim),
       playmat,
       playmatStrength: U.normalizePlaymatStrength(raw.playmatStrength, playmat),
-      cardBack: choose(raw.cardBack ?? firstTable, U.CARD_BACKS.map(item => item.id), 'obsidian'),
+      cardBack: choose(raw.cardBack ?? firstTable, U.CARD_BACKS.filter(U.cosmeticAvailable).map(item => item.id), 'obsidian'),
+      foil: raw.foil === 'prism' && U.soloRewardUnlocked?.('prism') ? 'prism' : 'none',
     };
   };
-  U.savePlayerPreferences = changes => U.writePreference('mtgPlayerPreferences', { ...U.playerPreferences(), ...changes });
+  U.savePlayerPreferences = changes => {
+    const next = { ...U.playerPreferences(), ...changes };
+    const saved = U.writePreference('mtgPlayerPreferences', next);
+    if (saved) sessionArt = undefined;
+    else if ('playmat' in changes || 'foil' in changes) {
+      sessionArt = { playmat: next.playmat, playmatStrength: next.playmatStrength, foil: next.foil };
+    }
+    return saved;
+  };
   let sessionCombatAnimation;
   U.combatAnimationPreference = () => sessionCombatAnimation ?? U.playerPreferences().combatAnimationEnabled;
   U.setCombatAnimationPreference = enabled => {
@@ -90,7 +106,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return U.savePlayerPreferences({ combatAnimationEnabled: sessionCombatAnimation });
   };
   let sessionCardBack;
-  U.selectedCardBack = () => U.CARD_BACKS.find(item => item.id === (sessionCardBack || U.playerPreferences().cardBack)) || U.CARD_BACKS[0];
+  U.selectedCardBack = () => {
+    const id = sessionCardBack || U.playerPreferences().cardBack;
+    return U.CARD_BACKS.find(item => item.id === id && U.cosmeticAvailable(item)) || U.CARD_BACKS[0];
+  };
   U.cardBackURL = () => U.selectedCardBack().url;
   U.applyCardBack = () => {
     if (typeof document === 'undefined') return;
@@ -100,7 +119,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     document.documentElement?.style?.setProperty('--card-back-image', `url("${url}")`);
   };
   U.selectCardBack = id => {
-    sessionCardBack = U.CARD_BACKS.find(item => item.id === id)?.id || 'obsidian';
+    sessionCardBack = U.CARD_BACKS.find(item => item.id === id && U.cosmeticAvailable(item))?.id || 'obsidian';
     const saved = U.savePlayerPreferences({ cardBack: sessionCardBack });
     U.applyCardBack();
     return saved;
@@ -140,6 +159,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return Array.isArray(raw) ? raw.filter(pod => pod && typeof pod.name === 'string' && pod.setup && typeof pod.setup.deck === 'string').slice(0, 6) : [];
   };
   U.podSnapshot = state => ({
+    botBracket: [2,3,4,5].includes(state.botBracket) ? state.botBracket : 0,
     deck: state.deck, commanders: Array.isArray(state.commanders) ? state.commanders.filter(name => typeof name === 'string').slice(0, 2) : [],
     ai: Math.max(1, Math.min(3, Math.trunc(Number(state.ai)) || 3)),
     aiDecks: Array.from({ length: 3 }, (_, i) => Array.isArray(state.aiDecks) && typeof state.aiDecks[i] === 'string' ? state.aiDecks[i].slice(0, 160) : ''),
@@ -154,7 +174,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!label || !state.deck) return false;
     const existing = U.savedPods();
     if (existing.length >= 6 && !existing.some(pod => pod.name === label)) return false;
-    return U.writePreference(podKey(), [{ name: label, setup: U.podSnapshot(state) },
+    const setup = U.podSnapshot(state);
+    const seats = [setup.deck, ...setup.aiDecks.slice(0,setup.ai)];
+    const local = state.workshopRecords?.filter(record => seats.includes(record.name));
+    if (local?.length) setup.workshopRecords = local;
+    return U.writePreference(podKey(), [{ name: label, setup },
       ...existing.filter(pod => pod.name !== label)]);
   };
   U.removePod = name => U.writePreference(podKey(), U.savedPods().filter(pod => pod.name !== name));

@@ -1,0 +1,253 @@
+// Load the real client entirely from disk. Browser, storage, decisions and
+// reloads are real. This fixture never listens on a port or contacts a host.
+import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const root = fileURLToPath(new URL('../../',import.meta.url));
+const origin = 'https://workshop.invalid';
+const browser = await chromium.launch({headless:true});
+try {
+  const page = await browser.newPage({viewport:{width:1366,height:860}});
+  page.setDefaultTimeout(60000);
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  page.on('dialog', dialog => dialog.accept());
+  await page.addInitScript(() => {
+    localStorage.setItem('mtgOnboardingComplete','1');
+    localStorage.setItem('mtgReducedMotion','1');
+  });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    const path = join(root, url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname));
+    if (url.origin === origin && path.startsWith(root) && existsSync(path)) return route.fulfill({path});
+    if (url.origin === origin && url.pathname.startsWith('/api/')) return route.fulfill({json:{user:null,save:null,decks:[],ok:true}});
+    // Some Oracle printings have remote art. The text must be enough to play.
+    return route.abort();
+  });
+  const first = selector => page.locator(selector).first();
+  const click = selector => first(selector).click();
+  const button = name => page.getByRole('button',{name,exact:true}).first().click();
+  const setup = async () => {
+    await page.goto(origin + '/?catalog=visitor');
+    await click('[data-menu-action=solo]');
+  };
+  const resumeDraft = async () => {
+    await click('.sd-close');
+    assert.equal(await page.evaluate(() => !!MTG.soloDraft.storage().load()),true);
+    await setup();
+    await click('[data-workshop=draft]');
+    await first('.solo-draft .sd-note').waitFor();
+    assert.equal(await page.evaluate(() => !!MTG.soloDraft.storage().load()),true);
+    await click('.sd-resume');
+  };
+  await setup();
+  await first('[data-workshop=build]').waitFor();
+  assert.equal(await page.evaluate(() => MTG.oracleCatalogComplete()),false);
+  await click('[data-workshop=rewards]');
+  assert.equal(await page.locator('.sr-progress').count(),3);
+  await button('Done');
+  await click('[data-workshop=build]');
+  await first('.wk-filters input').fill('Krenko, Mob Boss');
+  assert.equal(await page.evaluate(() => MTG.oracleCatalogComplete()),true);
+  assert.equal(await first('.wk-spotlight h3').textContent(),'Krenko, Mob Boss');
+  await click('.wk-add');
+  await first('.wk-build select').selectOption('Tokens');
+  await first('.wk-scope').selectOption('rules');
+  await first('.wk-mana').selectOption('1');
+  await first('.wk-filters input').fill('add');
+  await click('.wk-card:has([aria-label="Add Sol Ring"]) .wk-add');
+  await click('.wk-pin');
+  assert.equal(await first('.wk-pin').getAttribute('aria-pressed'),'true');
+  await click('.wk-build button');
+  assert.match(await first('.wk-locks').innerText(),/Sol Ring/);
+  await click('.wk-sheet .wk-go');
+  await first('.wk-play:enabled').waitFor();
+  await first('.wk-within select').selectOption('pinned');
+  assert.equal(await first('.wk-entry b').textContent(),'Sol Ring');
+  assert.ok(await first('.wk-entry [aria-label="Remove Sol Ring"]').isDisabled());
+  await click('.wk-clear');
+  await click('.wk-roles button[data-filter=Ramp]');
+  assert.equal(await first('.wk-within select').inputValue(),'Ramp');
+  await click('.wk-curve button[data-filter="1"]');
+  assert.ok(await first('.wk-entry[data-name="Sol Ring"]').isVisible());
+  await click('.wk-clear');
+  await click('.wk-new');
+  await click('.wk-open');
+  await click('.wk-resume');
+  await first('.wk-play:enabled').waitFor();
+  assert.equal(await first('.wk-entry[data-name="Sol Ring"] .wk-pin').getAttribute('aria-pressed'),'true');
+  const top = first('.wk-entry b');
+  const original = await top.textContent();
+  await first('.wk-entry').getByText('Swap',{exact:true}).click();
+  await click('.wk-add');
+  assert.notEqual(await top.textContent(),original);
+  await click('.wk-undo');
+  assert.equal(await top.textContent(),original);
+  await click('.wk-redo');
+  assert.notEqual(await top.textContent(),original);
+  await click('.wk-undo');
+  await click('.wk-sample');
+  assert.equal(await page.locator('.wk-hand button').count(),7);
+  assert.match(await first('.wk-odds').textContent(),/%.*2–4 lands/);
+  // Keep the hand readable if a printing cannot be fetched on this device.
+  await first('.wk-hand button').evaluate(b => b.querySelector('img')?.dispatchEvent(new Event('error')));
+  assert.ok(await first('.wk-hand button .wk-text-face b').textContent());
+  await button('Draw one');
+  assert.equal(await page.locator('.wk-hand button').count(),8);
+  assert.match(await first('.wk-sheet [role=status]').textContent(),/land next draw · 91 left/);
+  await button('Close');
+  await click('.wk-save');
+  const name = await first('.wk-leader input').inputValue();
+  await click('.wk-play');
+  await click('.wk-match');
+  assert.ok(await page.locator('.botfields .deckselect').evaluateAll(els => els.length === 3 && els.every(el=>el.value)));
+  await click('.wk-revert');
+  assert.equal(await first('.wk-bracket select').inputValue(),'0');
+  await first('.wk-bracket select').selectOption('2');
+  await click('[data-step=review]');
+  assert.ok((await first('.reviewseats').innerText()).includes(name));
+  await click('.reviewstart');
+  await page.waitForFunction(() => window._ui?.pending?.q?.type === 'mulligan');
+  assert.equal(await page.evaluate(() => _ui.me.deck.name),name);
+  assert.ok(await page.evaluate(() => _game.players.every(p => p === _ui.me || MTG.soloFitsBracket(p.deck,2))));
+  console.log('Built, swapped, sampled and played a saved list against bracket-filtered bots.');
+
+  await page.setViewportSize({width:390,height:844});
+  await setup();
+  await click('[data-workshop=draft]');
+  await button('Deal packs');
+  await button('Pick & pass');
+  assert.equal(await page.locator('.sd-pick-mark').count(),1);
+  const pack = await first('.sd-cards').innerText();
+  await resumeDraft();
+  assert.equal(await first('.sd-cards').innerText(),pack);
+  await button('My picks (1)');
+  assert.equal(await page.locator('.sd-pool button').count(),1);
+  await click('.sd-close');
+  await button('Auto-finish');
+  await button('Save my deck');
+  await button('Build pod');
+  await click('[data-step=review]');
+  const before = await first('.reviewseats').innerText();
+  await first('#pod-save-name').fill('Draft night');
+  await click('.savepodform button');
+  await setup();
+  await click('details.deckdiscovery summary');
+  await click('.savedpodopen');
+  await page.waitForSelector('#setup[data-setup-stage=review]');
+  assert.equal(await first('.reviewseats').innerText(),before);
+  await click('.reviewstart');
+  await page.waitForFunction(() => window._ui?.pending?.q?.type === 'mulligan');
+  await page.waitForFunction(() => MTGAccount.getLocalRecovery('guest')?.save?.setup?.importedDecks?.length === 4);
+  const hand = await page.evaluate(() => _ui.me.hand.map(c=>c.name));
+  await page.evaluate(() => MTG.resumeAccountSave(MTGAccount.getLocalRecovery('guest').save));
+  await page.waitForFunction(() => window._ui?.pending?.q?.type === 'mulligan');
+  assert.deepEqual(await page.evaluate(() => _ui.me.hand.map(c=>c.name)),hand);
+  assert.equal(await page.evaluate(() => _game.players.filter(p => p.deck.custom).length),4);
+  console.log('Drafted and restored all four decks and the opening hand.');
+
+  await setup();
+  await click('.deckentry:not([hidden]) .deckcard');
+  await click('[data-spotlight-section=list]');
+  await click('.wk-edit');
+  assert.match(await first('.wk-leader input').inputValue(), /· Copy/);
+  await first('.wk-play:enabled').waitFor();
+  await click('.wk-entry button[aria-label^="Remove "]');
+  assert.equal(await first('.wk-play').isDisabled(),true);
+  const beforeFill = await page.locator('.wk-entry b').allTextContents();
+  await click('.wk-build button');
+  await click('.wk-fill');
+  await first('.wk-play:enabled').waitFor();
+  const afterFill = await page.locator('.wk-entry b').allTextContents();
+  assert.ok(beforeFill.every(name=>afterFill.includes(name)));
+  await click('.wk-undo');
+  assert.equal(await first('.wk-play').isDisabled(),true);
+  await click('.wk-undo');
+  await first('.wk-play:enabled').waitFor();
+  console.log('Edited a precon copy, blocked an incomplete list and restored the deck.');
+
+  await setup();
+  await click('[data-workshop=draft]');
+  await button('Upgrade a precon');
+  await button('Deal packs');
+  await button('Auto-finish');
+  await first('.sd-column .sd-list button[aria-pressed]').click();
+  await first('.sd-column:last-child .sd-list button').click();
+  await button('Swap');
+  const changed = await first('.sd-column .sd-list').innerText();
+  await resumeDraft();
+  assert.equal(await first('.sd-column .sd-list').innerText(),changed);
+  await button('Undo swap');
+  await button('Build pod');
+  await click('[data-step=review]');
+  await click('.reviewstart');
+  await page.waitForFunction(() => window._ui?.pending?.q?.type === 'mulligan');
+  assert.equal(await page.evaluate(() => _game.players.filter(p => p.deck.custom).length),4);
+  console.log('Upgraded a precon, undid a swap and started the four-player pod.');
+  // Drive the engine's real end-of-game observer from a last-survivor fixture.
+  await page.evaluate(() => {
+    for (const seat of _game.players) if (seat !== _ui.me) seat.lost = true;
+    _game.checkGameEndAfterPlayerLoss();
+    _ui.render();
+  });
+  assert.equal(await page.evaluate(() => MTG.soloRewardProgress().wins),1);
+  assert.match(await first('.matchrecap .sr-unlock').innerText(),/Sunwheel/);
+
+  for (const width of [390,1280]) {
+    await page.setViewportSize({width,height:844});
+    await page.goto(origin + '/?smokeDeck=Draconic%20Destruction&smokeScenario=planeswalkerCombat&smokeAIDeck=Animated%20Army');
+    await click('[data-testid=combat-spread]');
+    const split = await page.evaluate(() => _ui.pending.sel.map(r=>r.target.idx));
+    assert.equal(split.length,5);
+    assert.equal(new Set(split).size,3);
+    await click('[data-testid=combat-undo]');
+    assert.equal(await page.evaluate(() => _ui.pending.sel.length),0);
+    await click('[data-testid=combat-spread-power]');
+    const targets = await page.locator('[data-combat-defender^="player-"]').evaluateAll(items =>
+      items.map(el=>({power:Number(el.dataset.attackPower),count:Number(el.dataset.attackCount),
+        right:el.getBoundingClientRect().right})));
+    assert.equal(targets.length,3);
+    assert.ok(targets.every(t=>t.count && t.right<=width+1));
+    assert.equal(targets.reduce((n,t)=>n+t.count,0),5);
+    assert.equal(targets.reduce((n,t)=>n+t.power,0),9);
+    assert.ok(targets.every(t=>t.power===3));
+    await click('[data-testid=combat-undo]');
+    assert.equal(await page.evaluate(() => _ui.pending.sel.length),0);
+    await click('[data-testid=combat-spread]');
+    await click('[data-testid=confirm-combat-battlefield]');
+    await page.waitForFunction(() => _game.combat.attackers.length === 5);
+  }
+  console.log('Declared five attackers across three players, with undo, on desktop and phone.');
+
+  await setup();
+  await click('[data-workshop=rewards]');
+  assert.equal(await page.locator('.sr-progress').count(),2);
+  assert.equal(await page.locator('[data-reward=sunwheel] .sr-equip').count(),1);
+  await click('[data-reward=aurora] .sr-preview');
+  await click('.sr-compare');
+  assert.equal(await page.locator('.sr-showcase [data-previewing=comparison]').count(),1);
+  assert.equal(await page.locator('.sr-apply').count(),0);
+  await click('.sr-back');
+  await button('Done');
+  await page.evaluate(() => {
+    const setup = MTG.dailyPod('2026-12-26');
+    for (const id of ['second','third']) MTG.recordSoloRewards(setup,true,id);
+  });
+  await click('[data-workshop=rewards]');
+  for (const item of ['sunwheel','aurora','prism']) {
+    await click('[data-reward='+item+'] .sr-preview');
+    await click('.sr-apply');
+    await click('.sr-back');
+  }
+  await button('Done');
+  await setup();
+  await click('[data-workshop=rewards]');
+  assert.equal(await page.locator('[data-equipped=true]').count(),3);
+  await click('[data-reward=aurora] .sr-equip');
+  assert.equal(await page.locator('[data-equipped=true]').count(),2);
+  assert.equal(await page.evaluate(() => MTG.playerPreferences().playmat !== 'aurora'),true);
+  assert.deepEqual(errors,[]);
+  console.log('Equipped and restored all three cosmetic unlocks.');
+} finally { await browser.close(); }

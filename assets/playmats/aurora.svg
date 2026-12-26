@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="810" viewBox="0 0 1600 810" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="night" x2="0" y2="1"><stop stop-color="#060e20"/><stop offset=".52" stop-color="#19314b"/><stop offset=".76" stop-color="#57456b"/><stop offset="1" stop-color="#072936"/></linearGradient>
+    <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#29465b"/><stop offset=".56" stop-color="#0b2033"/><stop offset="1" stop-color="#040e1d"/></linearGradient>
+    <linearGradient id="curtain" x2="0" y2="1"><stop stop-color="#4581db" stop-opacity="0"/><stop offset=".5" stop-color="#477fc2" stop-opacity=".12"/><stop offset=".87" stop-color="#23cdb0" stop-opacity=".5"/><stop offset="1" stop-color="#95f6c1" stop-opacity=".84"/></linearGradient>
+    <linearGradient id="light"><stop stop-color="#47d9bf"/><stop offset=".27" stop-color="#4fb8c9"/><stop offset=".55" stop-color="#453378"/><stop offset=".78" stop-color="#d069c4"/><stop offset="1" stop-color="#92c4ed"/></linearGradient>
+    <pattern id="stars" width="287" height="228" patternUnits="userSpaceOnUse" fill="#d7f4ff">
+      <circle cx="28" cy="18" r="1.1"/><circle cx="99" cy="116" r=".7"/><circle cx="25" cy="186" r="1"/><circle cx="60" cy="65" r="1.4"/><circle cx="176" cy="43" r=".8"/><circle cx="205" cy="165" r="1.4"/><circle cx="260" cy="92" r=".8"/><circle cx="121" cy="203" r=".7"/><path d="M240 30l1-6 1 6 4 1-4 1-1 6-1-6-4-1Z"/>
+    </pattern>
+    <pattern id="threads" width="27" height="300" patternUnits="userSpaceOnUse" patternTransform="skewX(-18)">
+      <path stroke="#abffff" stroke-width="2" d="M3 0v300M8 0v300M10 0v300M18 0v300M25 0v300"/>
+    </pattern>
+    <path id="ribbon" d="M-30 320C220 20 353 270 555 165S900 70 1050 170S1330 355 1640 110L1640-190H-30Z"/>
+    <filter id="blur" x="-25%" y="-25%" width="150%" height="150%"><feGaussianBlur stdDeviation="22"/></filter>
+    <path id="pine" d="M0-150 17-93 8-100 22-66 13-72 28-36 18-42 35 0H-35L-18-42-28-36-13-72-22-66-8-100-17-93Z"/>
+    <g id="forest" fill="#07111e"><use href="#pine"/><use href="#pine" transform="translate(52) scale(.74)"/><use href="#pine" transform="translate(92) scale(1.3)"/><use href="#pine" transform="translate(135) scale(.6)"/><use href="#pine" transform="translate(181) scale(.94)"/></g>
+    <radialGradient id="shade"><stop stop-color="#040c1c" stop-opacity=".86"/><stop offset=".68" stop-color="#060e19" stop-opacity=".6"/><stop offset="1" stop-color="#00050b" stop-opacity=".07"/></radialGradient>
+  </defs>
+  <rect width="1600" height="810" fill="url(#night)"/>
+  <rect width="1600" height="555" fill="url(#stars)" opacity=".78"/>
+  <use href="#ribbon" fill="url(#curtain)" filter="url(#blur)"/>
+  <use href="#ribbon" fill="url(#threads)" opacity=".08"/>
+  <use href="#ribbon" fill="url(#curtain)" opacity=".62"/>
+  <use href="#ribbon" fill="none" stroke="url(#light)" stroke-width="13" filter="url(#blur)" transform="translate(0 15)"/>
+  <use href="#ribbon" fill="none" stroke="url(#light)" stroke-width="3" transform="translate(0 32)" opacity=".48"/>
+  <path d="M1188 101a46 46 0 1 0 64 60 53 53 0 1 1-64-60" fill="#edefda"/>
+  <path d="M0 475 160 306 320 485 470 352 720 500 890 420 998 467 1140 336 1260 405 1430 243 1600 402V630H0Z" fill="#263350"/>
+  <path d="M80 390 160 306 260 418 154 352 143 383 122 375ZM1310 359 1430 243 1533 339 1435 290 1411 337 1397 315Z" fill="#68919f"/>
+  <path d="M0 304 196 458 320 424 610 561 972 477 1204 505 1344 365 1421 408 1600 338V660H0Z" fill="#0c2130"/>
+  <path d="M0 520 313 555 652 565 1088 550 1600 473V668H0Z" fill="#091825"/>
+  <path d="M0 585H1600V810H0Z" fill="url(#lake)"/>
+  <path fill="url(#light)" opacity=".46" d="M0 606 485 612 0 616M183 649 647 652 84 656M1180 607 1600 603 1600 614M874 644 1450 634 1323 648M1127 698 1600 694 1600 702M260 731 590 726 538 736Z"/>
+  <use href="#forest" transform="translate(258 622) scale(.55)"/><use href="#forest" transform="translate(45 642) scale(1.22)"/>
+  <use href="#forest" transform="translate(1450 630) scale(.88)"/><use href="#forest" transform="translate(1350 628) scale(.56)"/>
+  <path d="M0 595 356 619 536 670 170 676 360 713 555 745 900 810H0ZM1600 600 1400 615 1250 651 1520 672 1400 698 1050 810H1600Z" fill="#07111e"/>
+  <rect width="1600" height="810" fill="url(#shade)"/>
+</svg>

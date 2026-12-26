@@ -49,15 +49,20 @@
   }
 
   // Recognize a resumed challenge without changing the cloud checkpoint schema.
-  U.recordDailyResult = (setup, won, turns) => {
-    const match = /^7(\d{4})(\d{2})(\d{2})$/.exec(setup.seed);
+  U.dailyChallengeDate = setup => {
+    const match = /^7(\d{4})(\d{2})(\d{2})$/.exec(setup?.seed);
     if (!match) return;
     const date = match.slice(1).join('-');
     if (getDay(date) === null) return;
     const expected = U.dailyPod(date);
-    if (expected.deck !== setup.deck || setup.difficulty !== expected.difficulty ||
+    if (expected.deck !== setup.deck || setup.difficulty !== expected.difficulty || setup.ai !== expected.ai ||
         setup.diplomacyEnabled || setup.sumPartnerDamage || setup.aiRandomCommanders ||
-        !['aiDecks','aiStyles'].every(k => expected[k].every((v, i) => setup[k]?.[i] === v))) return;
+        !['aiDecks','aiStyles'].every(k => setup[k]?.length === expected[k].length && expected[k].every((v, i) => setup[k][i] === v))) return;
+    return date;
+  };
+  U.recordDailyResult = (setup, won, turns) => {
+    const date = U.dailyChallengeDate(setup);
+    if (!date) return;
     const history = results();
     const previous = history[date];
     if (previous?.won && (!won || previous.turns <= turns)) return;

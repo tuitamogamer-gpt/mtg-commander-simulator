@@ -2,6 +2,8 @@
 
 Bring a text decklist into **My Library**, check it, and use the saved list in Solo or Commander Live. Imported decks use the same rules engine, mana payment, Stack, targeting and combat as the built-in decks. Importing a list does not add missing card implementations to the game.
 
+For Solo, you can also [build a list or edit a copy in the game](../README.md#build-or-draft-a-solo-deck). The editor uses the same deck checks. Use the steps below for a list you already have in another app.
+
 ## From a decklist to your first game
 
 1. Build or edit your list on Moxfield or another deck builder, then export it as plain text. The in-game importer accepts the list text; it does not fetch a deck URL.

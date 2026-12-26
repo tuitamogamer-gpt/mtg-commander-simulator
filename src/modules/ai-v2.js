@@ -1537,6 +1537,184 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return out;
   }
 
+  function openingBottomChoices(player, n) {
+    const amount = Math.max(0, Math.min(player.hand.length, n || 0));
+    return combinations(player.hand, amount, amount, 35);
+  }
+
+  // Forecast mana without creating a game, drawing cards or invoking dynamic
+  // payment callbacks. Each string is one unit of mana with alternative
+  // colors. A dual gives one choice, while Sol Ring gives two separate units.
+  function openingSource(def, player) {
+    const abilities = Array.isArray(def.mana) ? def.mana : [def.mana];
+    const slots = [];
+    let activation = 0;
+    for (const ability of abilities) {
+      if (!ability?.cost?.tap || ability.cond || ability.cost.sac || ability.cost.sacCreature) continue;
+      if (ability.cost.mana && (ability.cost.mana !== '{1}' || slots.length)) continue;
+      if (ability.cost.mana) activation = 1;
+      const outputs = Array.isArray(ability.produce) ? ability.produce : ability.possibleProduce || [];
+      for (const option of outputs) {
+        // Restricted rainbow mana cannot be assumed to pay an arbitrary spell.
+        if (option.ANY && /spend this mana only/i.test(def.oracle)) continue;
+        const units = option.ANY ? ['WUBRG'] : [...'WUBRGC'].flatMap(color =>
+          Array.from({length: Math.min(3, option[color] || 0)}, () => color));
+        units.forEach((unit,i) => { slots[i] = (slots[i] || '') + unit; });
+      }
+    }
+    if (!slots.length && !abilities.some(a => a?.cond)) {
+      const oracle = def.oracle || '';
+      if (/any color in your commander['’]s color identity/i.test(oracle)) {
+        if (player.colorIdentity?.length) slots.push(player.colorIdentity.join(''));
+      } else if (/search your library for a basic land card[^.]*onto the battlefield/i.test(oracle) &&
+        def.types.includes('Land')) {
+        // Use only the bot's own deck list. Never inspect the shuffled library.
+        const colors = new Set();
+        for (const {name} of player.deck?.cards || []) {
+          const basic = U.DEFS[name];
+          if (basic?.super?.includes('Basic')) for (const color of manaColorsForDevelopment({def:basic})) colors.add(color);
+        }
+        if (colors.size) slots.push([...colors].join(''));
+      } else if (/add one mana of any color that a land an opponent/i.test(oracle)) {
+        slots.push('?'); // Uncertain opponent colors can only help with generic costs.
+      } else if (/\{T\}: Add \{C\}/.test(oracle)) slots.push('C');
+      else if (def.producesColors?.length && !/spend this mana only/i.test(oracle)) slots.push(def.producesColors.join(''));
+    }
+    if (def.super?.includes('Snow')) for (let i = 0; i < slots.length; i++) slots[i] += 'S';
+    return {slots, activation};
+  }
+
+  function openingPays(cost, mana, life) {
+    // X=0 is rarely a useful opening play. Price at least one unit of X.
+    const generic = cost.generic + cost.x;
+    if (generic + cost.pips.filter(pip => !pip.includes('PHY')).length > mana.length) return false;
+    function pays(index, used, spare, hp) {
+      if (index === cost.pips.length) return true;
+      const pip = cost.pips[index];
+      if (hp > 2 && pip.includes('PHY') && pays(index + 1, used, spare, hp - 2)) return true;
+      if (spare >= 2 && pip.includes('TWO') && pays(index + 1, used, spare - 2, hp)) return true;
+      if (!spare) return false;
+      for (let i = 0; i < mana.length; i++) {
+        if (used & (1 << i) || !pip.some(color => mana[i].includes(color))) continue;
+        if (pays(index + 1, used | (1 << i), spare - 1, hp)) return true;
+      }
+      return false;
+    }
+    return pays(0, 0, mana.length - generic, life);
+  }
+
+  function openingBudget(mana, source) {
+    if (!source.activation) return [...mana, ...source.slots];
+    if (!mana.length) return mana;
+    // Use colorless or a color the filter replaces before spending the only
+    // source of a third color. Its input is never an extra unit of mana.
+    const input = mana.includes('C') ? mana.indexOf('C') :
+      Math.max(0, mana.findIndex(unit => source.slots.includes(unit)));
+    return [...mana.slice(0,input), ...mana.slice(input + 1), ...source.slots];
+  }
+
+  function openingPlan(player, hand) {
+    const lands = [], spells = [], modal = [];
+    for (const card of hand) {
+      const def = card.def;
+      const faces = def.oracleFaces?.layout === 'modal_dfc'
+        ? def.oracleFaces.faces.map(f => f.def).filter(d => d.types.includes('Land')) : [];
+      if (def.types.includes('Land')) lands.push(faces.length ? faces : [def]);
+      else if (faces.length) modal.push({def,faces});
+      else spells.push(def);
+    }
+    // A modal card can be the second land or a spell, never both.
+    for (const {def,faces} of modal) {
+      if (lands.length < 3) lands.push(faces);
+      else spells.push(def);
+    }
+    let mana = [], untapped = 0;
+    const delayed = [];
+    for (const faces of lands) {
+      const def = faces[0];
+      const source = openingSource(def, player);
+      if (faces.length > 1) source.slots = [faces.flatMap(d => openingSource(d, player).slots).join('')].filter(Boolean);
+      if (!source.slots.length) continue;
+      const bounce = /return (?:a land|an untapped (\w+)) you control to its owner/i.exec(def.oracle);
+      if (bounce || source.activation) { delayed.push({source,bounce}); continue; }
+      mana.push(...source.slots);
+      if (!def.entersTapped) untapped++;
+    }
+    for (const {source,bounce} of delayed) {
+      if (!mana.length || bounce?.[1] && !lands.some(faces => faces.some(d => d.subtypes.includes(bounce[1])))) continue;
+      mana = openingBudget(mana, source);
+    }
+    const sources = mana.length;
+    // Look ahead one accelerator at a time. A rock cannot pay for itself.
+    // A second step catches one-land Sol Ring into a two-mana Signet.
+    const cast = new Set();
+    const choices = spells.filter(def => def.cost).map(def => {
+      // A charge-counter rock with no counters is not free acceleration.
+      // Budget the first multikicker payment before counting its mana.
+      const kicker = def.mana && def.etbCounters?.kind === 'charge' && typeof def.multikicker === 'string'
+        ? def.multikicker : '';
+      return {def, cost: U.parseCost(def.cost + kicker)};
+    });
+    const budgets = [mana];
+    let acceleration = 0;
+    for (let step = 0; step <= 2; step++) {
+      let best = null;
+      for (const choice of choices) {
+        if (cast.has(choice) || !budgets.some(pool => openingPays(choice.cost, pool, player.life))) continue;
+        cast.add(choice);
+        if (step === 2 || !choice.def.mana) continue;
+        const next = openingBudget(mana, openingSource(choice.def, player));
+        if (next.length > (best || mana).length) best = next;
+      }
+      if (!best) break;
+      mana = best;
+      budgets.push(mana);
+      acceleration++;
+    }
+    const early = [...cast].filter(({def}) => U.mv(def.cost, 1) <= 3 + acceleration);
+    const development = early.filter(({def}) => def.mana || /search your library[^.]*land|draw (?:a|two|three) cards?/i.test(def.oracle));
+    const commander = player.command.some(c => c.def.cost && U.mv(c.def.cost,1) <= 3 &&
+      budgets.some(pool => openingPays(U.parseCost(c.def.cost),pool,player.life)));
+    // For five or six cards a third land beats a stranded seven-drop. Two
+    // sources plus an extra live spell still compete with three sources.
+    const target = Math.min(3, Math.ceil(hand.length / 2));
+    const count = lands.length;
+    const depth = (player.colorIdentity || []).reduce((sum, color) =>
+      sum + Math.min(2, mana.filter(unit => unit.includes(color)).length), 0);
+    const score = -Math.abs(count - target) * 5 - Math.max(0, 2 - sources) * 12
+      + (untapped ? 1 : 0) + Math.min(4, mana.length) * 2 + depth * 1.25
+      + early.length * 5 + development.length * 2 + acceleration * 3 + (commander ? 3 : 0)
+      + choices.reduce((sum, {def}) => sum + Math.max(0, 7 - U.mv(def.cost,1)) * .35, 0);
+    const close = choices.some(({cost}) => openingPays(cost, [...mana, '?'], player.life));
+    return {count, sources, potential:mana.length, early:early.length, playable:cast.size, commander, close, score};
+  }
+
+  function openingRedraw(player, q) {
+    // London redraws always deal seven. The price of keeping is the number
+    // of cards still to bottom, excluding the free Commander mulligan.
+    const size = player.hand.length - (q.mulls || 0);
+    if (size <= 4) return false;
+    const plan = openingPlan(player, player.hand);
+    if (size === 5) return !plan.sources;
+    if (!plan.sources) return true;
+    if (plan.sources === 1) return !(plan.potential >= 3 && plan.playable >= 2);
+    if (plan.count > 5) return true;
+    if (plan.early || plan.commander && (plan.close || plan.count >= 3 && plan.count <= 4)) return false;
+    // Once a redraw costs a card, keeping all the required colors and being
+    // one generic mana short is a better risk than digging for perfect tempo.
+    return q.free || !(plan.playable || plan.close);
+  }
+
+  U.botOpeningRedraw = openingRedraw;
+  U.botOpeningBottom = function (player, n) {
+    let best = [], top = -Infinity;
+    for (const picks of openingBottomChoices(player,n)) {
+      const {score} = openingPlan(player, player.hand.filter(c => !picks.includes(c)));
+      if (score > top) { top = score; best = picks; }
+    }
+    return best;
+  };
+
   function combinationsWithRepeats(items, min, max, limit) {
     const out = [], take = [];
     function walk(start) {
@@ -2061,7 +2239,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       return value;
     };
-    for (const step of initial.firstStrikeDone ? ['normal'] : ['first', 'normal']) {
+    // On an ordinary board there is no first damage step. Avoid running
+    // an entire second forecast of every candidate with zero damage.
+    const strikesFirst = card => card.kw('first strike') || card.kw('double strike');
+    const firstStep = !initial.firstStrikeDone && (cards.some(strikesFirst) || swarm.some(strikesFirst));
+    for (const step of firstStep ? ['first', 'normal'] : ['normal']) {
       const hits = [], blockedAttackers = new Map();
       const amount = card => {
         const first = card.kw('first strike'), double = card.kw('double strike');
@@ -2076,7 +2258,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       for (const attacker of modeled.filter(active)) {
         const assigned = blockersByAttacker.get(attacker) || [];
-        const bounds = game.blockerBounds(attacker);
+        const bounds = initial.bounds?.get(attacker) || game.blockerBounds(attacker);
         const legalBlock = initial.declared ? assigned.length > 0
           : assigned.length >= bounds.min && assigned.length <= bounds.max;
         const blockers = legalBlock ? assigned.filter(active).sort((a, b) =>
@@ -2085,7 +2267,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         let remaining = amount(attacker);
         for (let index = 0; index < blockers.length; index++) {
           const blocker = blockers[index];
-          const lethal = attacker.kw('deathtouch') ? 1 : Math.max(1, state.get(blocker).toughness - state.get(blocker).damage);
+          // An indestructible blocker can already have lethal damage marked
+          // after first strike. It absorbs zero more trample damage in that case.
+          const needed = Math.max(0, state.get(blocker).toughness - state.get(blocker).damage);
+          const lethal = attacker.kw('deathtouch') ? Math.min(1, needed) : needed;
           const dealt = index === blockers.length - 1 && !attacker.kw('trample') ? remaining : Math.min(remaining, lethal);
           if (dealt > 0) hits.push({ source: attacker, target: blocker, n: dealt });
           remaining -= dealt;
@@ -2093,7 +2278,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (remaining > 0 && destinationAllowsPlayerDamage(attacker) &&
           ((!legalBlock && !(initial.declared && attacker.wasBlocked)) || attacker.kw('trample'))) hits.push({ source: attacker, target: defender, n: remaining });
       }
-      for (const [blocker, attacking] of blockedAttackers) for (const {attacker, n} of game.assignBlockerDamage(blocker, attacking, amount(blocker), card => state.get(card))) hits.push({source: blocker, target: attacker, n});
+      for (const [blocker, attacking] of blockedAttackers) {
+        const hit = amount(blocker);
+        if (!hit) continue;
+        for (const { attacker, n } of game.assignBlockerDamage(blocker, attacking, hit, card => state.get(card))) {
+          hits.push({ source: blocker, target: attacker, n });
+        }
+      }
       for (const { source, target, n } of hits) {
         if (target !== defender && game.isProtectedFrom(target, source)) continue;
         const targetState = state.get(target);
@@ -2145,12 +2336,77 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return score;
   }
 
+  // Greedy trades can spend the only reach creature on a ground attacker,
+  // and the tactical search deliberately drops bodies on very wide boards.
+  // When that predicts lethal, try a full declaration by matching blockers
+  // to attackers. Each augmenting path can relocate earlier blocks while
+  // preserving their counts. The forecast still decides whether it helps.
+  function coveringBlocks(game, player, attackers, potential, initial) {
+    const shields = potential.slice().sort(byBlockingWeight);
+    const defenders = new Map(attackers.map(card => [card, new Set()]));
+    const duties = new Map(shields.map(card => [card, new Set()]));
+    const poison = initial.poison ?? player.poison ?? 0;
+    const damage = initial.commanderDamage ? initial : player;
+    const threats = attackers.map(card => {
+      const hits = card.kw('double strike') ? 2 : 1;
+      const amount = hits * (game.dmgAmount(card, 'first') || game.dmgAmount(card, 'normal'));
+      const counters = projectedPlayerDamage(card, amount, hits).poison;
+      const urgent = counters > 0 && poison + counters >= 10 || commanderHitLethal(game, damage, card, amount);
+      return { card, amount, urgent, ...game.blockerBounds(card) };
+    }).sort((a, b) => b.urgent - a.urgent || b.amount - a.amount || a.card.iid - b.card.iid);
+    const assign = (card, blocker) => {
+      duties.get(blocker).add(card);
+      defenders.get(card).add(blocker);
+    };
+    const release = (card, blocker) => {
+      duties.get(blocker).delete(card);
+      defenders.get(card).delete(blocker);
+    };
+    // Deterministic work bound for huge token piles. Check spare capacity
+    // first, so interchangeable tokens need no chain of reassignments.
+    let budget = 32768;
+    const match = (card, seen = new Set()) => {
+      const occupied = [];
+      for (const blocker of shields) {
+        if (--budget < 0) return false;
+        const assigned = duties.get(blocker);
+        if (seen.has(blocker) || assigned.has(card) || !game.canBlock(blocker, card)) continue;
+        if (assigned.size < game.blockerCapacity(blocker)) {
+          assign(card, blocker);
+          return true;
+        }
+        occupied.push(blocker);
+      }
+      for (const blocker of occupied) {
+        if (seen.has(blocker)) continue;
+        seen.add(blocker);
+        for (const other of duties.get(blocker)) if (match(other, seen)) {
+          release(other, blocker);
+          assign(card, blocker);
+          return true;
+        }
+      }
+      return false;
+    };
+    for (const { card, min, max, amount } of threats) {
+      if (budget <= 0) break;
+      if (!amount || min > max || min > shields.length) continue;
+      const group = defenders.get(card);
+      while (group.size < min && match(card)) { /* menace requires a full group */ }
+      if (group.size < min) for (const blocker of group) release(card, blocker);
+    }
+    const assignments = [];
+    for (const [attacker, group] of defenders) for (const blocker of group) assignments.push({ blocker, attacker });
+    return assignments;
+  }
+
   // Greedy defense supplements the declaration beam with complete groups,
   // including profitable joint blocks whose individual prefixes lose material.
   function survivalBlocks(game, player, attackers, potential, initial = {},
     scoreOutcome = outcome => defenseScore(game, player, outcome, initial.life ?? player.life)) {
     // Every forecast of this search reads the same unchanged board.
     if (!initial.baseDamage) initial = { ...initial, baseDamage: new Map(), partnerGroups: partnerGroups(game) };
+    if (!initial.bounds) initial = { ...initial, bounds: new Map(attackers.map(card => [card, game.blockerBounds(card)])) };
     let assignments = [];
     let outcome = forecastCombat(game, player, attackers, assignments, initial);
     let score = scoreOutcome(outcome);
@@ -2172,7 +2428,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const eligible = options.get(attacker);
         const legal = available.filter(card => eligible.has(card) && !assignments.some(pair => pair.blocker === card && pair.attacker === attacker));
         const already = assignments.filter(pair => pair.attacker === attacker).length;
-        const bounds = game.blockerBounds(attacker);
+        const bounds = initial.bounds.get(attacker);
         if (already >= bounds.max) continue;
         for (const picks of blockGroups(game, attacker, legal, already)) {
           const next = assignments.concat(picks.map(blocker => ({ blocker, attacker })));
@@ -2184,6 +2440,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!best) break;
       ({ assignments, outcome, score } = best);
       for (const card of best.picks) if (assignments.filter(pair => pair.blocker === card).length >= game.blockerCapacity(card)) available.splice(available.indexOf(card), 1);
+    }
+    if (outcome.lethal) {
+      const cover = coveringBlocks(game, player, attackers, potential, initial);
+      if (cover.length && game.blockDeclarationLegal(attackers, cover)) {
+        const result = forecastCombat(game, player, attackers, cover, initial);
+        const value = scoreOutcome(result);
+        if (value > score) return { assignments: cover, outcome: result, score: value };
+      }
     }
     return { assignments, outcome, score };
   }
@@ -2230,6 +2494,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // last opponent's end step. Cache only within this immutable decision window.
   function tapDefense(game, player) {
     const blockers = game.creatures(player).filter(availableToBlock);
+    const relevant = new Set(blockers.filter(card => !card.cur.tappedCanBlockV43));
+    const committed = new Map();
     const windows = [];
     const active = game.players.indexOf(game.turnPlayer);
     for (let offset = game.turnPlayer === player ? 1 : 0; offset < game.players.length; offset++) {
@@ -2251,8 +2517,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const cache = new Map();
     const baseDamage = new Map();
     const score = (taps = [], lifeLoss = 0) => {
-      const removed = new Set(taps);
-      const key = taps.map(card => card.iid).sort((a, b) => a - b).join(',') + ':' + lifeLoss;
+      // Tapping a land or a body that cannot block leaves the same defense.
+      const removed = new Set(taps.filter(card => relevant.has(card)));
+      const key = [...removed].map(card => card.iid).sort((a, b) => a - b).join(',') + ':' + lifeLoss;
       if (cache.has(key)) return cache.get(key);
       let remaining = blockers.filter(card => !removed.has(card) || card.cur.tappedCanBlockV43);
       let position = { life: player.life - lifeLoss, poison: player.poison || 0,
@@ -2262,11 +2529,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const initial = { ...position, freshTurn: !window.current, baseDamage };
         // Tapping a declared blocker does not undo its block. Forecast that
         // combat unchanged, but do not reuse a tapped/dead body next turn.
+        const plan = window.declared ? null : survivalBlocks(game, player, window.attackers, remaining, initial);
+        if (plan && !removed.size && !lifeLoss) {
+          for (const {blocker, attacker} of plan.assignments) {
+            const weight = Math.max(1, attacker.power) * (attacker.kw('double strike') ? 2 : 1);
+            committed.set(blocker, (committed.get(blocker) || 0) + weight);
+          }
+        }
         const outcome = window.declared ? forecastCombat(game, player, window.attackers,
           window.attackers.flatMap(attacker => (attacker.blockedBy || [])
             .filter(blocker => blocker.zone === 'battlefield').map(blocker => ({ attacker, blocker }))),
           { ...initial, declared: true, firstStrikeDone: game.step === 'firstStrike' })
-          : survivalBlocks(game, player, window.attackers, remaining, initial).outcome;
+          : plan.outcome;
         position = outcome;
         danger = Math.max(danger, combatDanger(outcome));
         remaining = remaining.filter(card => !outcome.dead.has(card) && !outcome.removed.has(card));
@@ -2277,7 +2551,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return value;
     };
     const baseline = score();
-    return { exposure: (taps, lifeLoss = 0) => {
+    return { committed, relevant, exposure: (taps, lifeLoss = 0) => {
       if (lifeLoss >= player.life) return 1000000;
       // Paying one life is not itself an incoming attack. Charge its ordinary
       // resource value once; retain any extra combat/poison/commander danger it
@@ -2371,15 +2645,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // first; this orders equally legal creature sources by defensive usefulness.
   MTG.botManaTapOrder = function (game, player, cards, fixed = []) {
     if (!cards.length) return [];
-    const defense = rankingTapDefense(game, player);
     const unique = [...new Set(cards)].filter(card => !fixed.includes(card));
-    const first = tapPayment(game, player, unique, Math.min(8, unique.length), defense, fixed);
-    // Large token/mana boards must not turn one payment into an unbounded
-    // quadratic combat search. Rank the tail once against the chosen prefix.
-    const tail = unique.filter(card => !first.includes(card)).map(card => ({ card,
-      score: defense.exposure(fixed.concat(first, card)) + permanentGameValue(game, card, player) * 0.06 }));
-    tail.sort((a, b) => a.score - b.score || a.card.iid - b.card.iid);
-    return first.concat(tail.map(row => row.card));
+    if (unique.length < 2) return unique;
+    const defense = rankingTapDefense(game, player);
+    // A mass mana grant can make an entire army available. Reforecasting
+    // all enemy combats for every prefix and every possible next tap took
+    // seconds even when the plan ended up using only lands. Order a large
+    // pool by the existing defensive plan. The payment itself still goes
+    // through the normal solver and its complete exposure is scored below.
+    if (unique.length > 8) {
+      const weight = card => defense.relevant.has(card) ? defense.committed.get(card) || 0 : 0;
+      return unique.map(card => ({card, weight:weight(card), value:permanentGameValue(game, card, player)}))
+        .sort((a,b) => a.weight - b.weight || a.value - b.value || a.card.iid - b.card.iid)
+        .map(row => row.card);
+    }
+    return tapPayment(game, player, unique, unique.length, defense, fixed);
   };
 
   function sourceDiesInDeclaredCombat(game, source) {
@@ -2584,6 +2864,86 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return eliminated.size * 120 - danger - exposure * (player.life <= 12 ? 2.5 : player.life <= 20 ? 1 : 0.25) + tradeBalance;
   }
 
+  // A beam ranks individual attacks. It can spend a 3/3 on a player at two
+  // life and prune the only split that finishes the table. On small boards,
+  // also look for disjoint lethal groups with a clear path to each opponent.
+  // This contributes a candidate, scored and checked like any other attack.
+  function splitFinish(game, player, eligible, targetsFor, forced, ctx) {
+    const opponents = player.opponents(game);
+    if (opponents.length < 2 || opponents.length > eligible.length || eligible.length > 10 ||
+      game.untilEffects.some(effect => effect.kind === 'preventAllCombat')) return null;
+    const groups = partnerGroups(game);
+    const hits = eligible.map((card, index) => {
+      const count = card.kw('double strike') ? 2 : 1;
+      const amount = count * (game.dmgAmount(card, 'first') || game.dmgAmount(card, 'normal'));
+      return { card, bit: 1 << index, amount, ...projectedPlayerDamage(card, amount, count) };
+    }).filter(hit => hit.amount > 0);
+    const lanes = [];
+    for (const target of opponents) {
+      if (game.canLoseGame && !game.canLoseGame(target)) return null;
+      const open = hits.filter(({ card }) => {
+        if (!targetsFor(card).includes(target) || !game.attackTargetIsFree(card, target)) return false;
+        const { min, max } = game.blockerBounds(card);
+        return min > max || ctx.creaturesOf(target).filter(b => game.canBlock(b, card)).length < min;
+      });
+      const lethal = mask => {
+        let life = 0, poison = 0, damage;
+        for (const hit of open) if (mask & hit.bit) {
+          life += hit.life;
+          poison += hit.poison;
+          if (hit.card.commander) {
+            damage ||= { ...target.commanderDamage };
+            addCommanderHit(damage, hit.card, hit.amount);
+          }
+        }
+        return life >= target.life || poison + (target.poison || 0) >= 10 ||
+          damage && commanderPeak(damage, groups) >= 21;
+      };
+      const full = open.reduce((mask, hit) => mask | hit.bit, 0);
+      if (!full || !lethal(full)) return null;
+      // Recurse only through nonlethal prefixes. Ten attackers bound this
+      // to 1,023 subsets per opponent, usually far fewer.
+      const wins = [];
+      const search = (mask, start) => {
+        for (let i = start; i < open.length; i++) {
+          const next = mask | open[i].bit;
+          if (lethal(next)) wins.push(next);
+          else search(next, i + 1);
+        }
+      };
+      search(0, 0);
+      lanes.push({ target, wins });
+    }
+    lanes.sort((a, b) => a.wins.length - b.wins.length);
+    const assigned = [], tried = new Set();
+    const allocate = (index, used) => {
+      if (index === lanes.length) return true;
+      const key = index * 1024 + used;
+      if (tried.has(key)) return false;
+      tried.add(key);
+      for (const mask of lanes[index].wins) if (!(mask & used)) {
+        assigned[index] = mask;
+        if (allocate(index + 1, used | mask)) return true;
+      }
+      return false;
+    };
+    if (!allocate(0, 0)) return null;
+    const assignments = [], committed = new Map();
+    let score = 0;
+    for (const [index, card] of eligible.entries()) {
+      const lane = assigned.findIndex(mask => mask & (1 << index));
+      const target = lane >= 0 ? lanes[lane].target : forced.has(card) && targetsFor(card)[0];
+      if (!target) continue;
+      const prior = assignments.filter(item => item.target === target).length;
+      const already = committed.get(target) || 0;
+      const assessment = attackAssignmentAssessment(game, player, card, target, prior, ctx, already);
+      committed.set(target, already + assessment.expectedDamage);
+      score += assessment.score;
+      assignments.push({ card, target });
+    }
+    return { assignments, committed, score };
+  }
+
   function generateAttackPlans(game, player, q, config) {
     const allEligible = (q.eligible || []).slice().sort((a, b) => a.iid - b.iid);
     const forced = new Set(q.forced || []);
@@ -2620,6 +2980,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     const safetyCache = new Map();
     const reserveCache = new Map();
+    const reserveOptions = new Map();
     const ownCreatures = game.creatures(player);
     const rivalThreats = new Map(player.opponents(game).map(rival => [rival,
       game.creatures(rival).filter(card => !(swept && swept(card)) && !card.cur.cantAttack && game.canAttackAtAll(card) && game.canAttackTarget(card, player))
@@ -2640,7 +3001,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const threats = rivalThreats.get(rival) || [];
         for (const threat of threats) {
           const hit = Math.max(0, game.dmgAmount(threat, 'first') || game.dmgAmount(threat, 'normal')) * (threat.kw('double strike') ? 2 : 1);
-          const legal = available.filter(card => game.canBlock(card, threat)).sort((a, b) => b.toughness - a.toughness || a.iid - b.iid);
+          // Shields are already ordered by toughness. Their eligibility
+          // against this attacker stays fixed across this declaration.
+          if (!reserveOptions.has(threat)) reserveOptions.set(threat,
+            new Set(ownCreatures.filter(card => availableToBlock(card) && game.canBlock(card, threat))));
+          const legal = available.filter(card => reserveOptions.get(threat).has(card));
           const need = game.blockerBounds(threat).min;
           if (legal.length < need) incoming += hit;
           else {
@@ -2690,6 +3055,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     if (!beam.length) beam = [{ assignments: [], score: 0, committed: new Map() }];
     if (!beam.some(plan => plan.assignments.length === 0) && !forced.size) beam.push({ assignments: [], score: 0, committed: new Map() });
+    const split = splitFinish(game, player, eligible, targetsFor, forced, ctx);
+    if (split) beam.push(split);
     // Keep concentrated finish attempts even if their nonlethal prefixes were
     // pruned for exposing defense. A safe partial attack must not hide a win.
     for (const target of player.opponents(game)) {
@@ -2768,7 +3135,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const blockCandidates = blockTargets(game, player, attackers, WIDE_BOARD_BLOCK_TARGETS);
     const { blockers: potential, legal: options } = defensiveOptions(game, allPotential, blockCandidates, WIDE_BOARD_SHIELDS);
     if (allPotential.length > WIDE_BOARD_SHIELDS) potential.sort((a, b) => a.iid - b.iid);
-    const initial = { baseDamage: new Map(), partnerGroups: partnerGroups(game) };
+    const initial = { baseDamage: new Map(), partnerGroups: partnerGroups(game),
+      bounds: new Map(attackers.map(card => [card, game.blockerBounds(card)])) };
     const score = assignments => defenseScore(game, player, forecastCombat(game, player, attackers, assignments, initial));
     // Ključ plana je determinističan tie-break, ali njegovo građenje iz stotinu
     // dodjela unutar komparatora je samo po sebi bilo skuplje od prognoze.
@@ -2872,7 +3240,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     } else if (q.type === 'blockers') {
       actions.push(...generateBlockPlans(game, player, q, config));
     } else if (q.type === 'chooseTargets') {
-      let ranked = (q.candidates || []).slice().sort((a, b) => targetValue(game, player, b, q) - targetValue(game, player, a, q) || targetStableKey(a).localeCompare(targetStableKey(b)));
+      // Forecast a target once per ranking, not on every sort comparison.
+      const values = new Map((q.candidates || []).map(target => [target, targetValue(game, player, target, q)]));
+      let ranked = (q.candidates || []).slice().sort((a, b) => values.get(b) - values.get(a) || targetStableKey(a).localeCompare(targetStableKey(b)));
       const pumpTarget = sacrificePumpTarget(game, player, q);
       if (pumpTarget) ranked = [pumpTarget, ...ranked.filter(target => target !== pumpTarget)];
       if (q.spec && q.spec.distinctCtrl) {
@@ -2891,7 +3261,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!q.spec?.sameGraveyard && !q.spec?.oracleGroupFilterV22) ranked = ranked.slice(0, Math.max(config.targetLimit, q.min || 0));
       if(q.spec?.oracleGroupPickV22){const picks=q.spec.oracleGroupPickV22(game,ranked,q.min||0,q.max??1);if(picks.length>=(q.min||0))actions.push({kind:'chooseTargets',picks});}
       if (q.aiHint && ['proliferate', 'depthshaker'].includes(q.aiHint.goal)) {
-        const strategic = ranked.filter(target => targetValue(game, player, target, q) > 0).slice(0, q.max || ranked.length);
+        const strategic = ranked.filter(target => values.get(target) > 0).slice(0, q.max || ranked.length);
         actions.push({ kind: 'chooseTargets', picks: strategic });
       }
       const groups = q.spec?.sameGraveyard
@@ -2979,7 +3349,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     } else if (q.type === 'mulligan') {
       actions.push({ kind: 'mulligan', value: false }, { kind: 'mulligan', value: true });
     } else if (q.type === 'bottomCards') {
-      for (const picks of combinations(player.hand, q.n || 0, q.n || 0, Math.max(config.beamWidth * 2, 12))) actions.push({ kind: 'bottomCards', picks });
+      // Seven choose three is only 35. A beam prefix misses the last pair
+      // altogether when the expensive cards were dealt at the end.
+      for (const picks of openingBottomChoices(player, q.n)) actions.push({ kind: 'bottomCards', picks });
     } else if (q.type === 'scry') {
       const cards = q.cards || [];
       const keep = cards.filter(card => choiceCardValue(game, player, card, q) >= 2.2);
@@ -3079,17 +3451,38 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return value;
   }
 
-  // Only public, already announced removal can make a body expendable.
-  // Looking at an opponent's hand or the unknown library top is unnecessary.
-  function pendingCounterAnswers(game, player, object) {
-    return object.kind === 'spell' && game.stack.some(response => response.ctrl === player &&
-      response.kind === 'spell' && /^counter target spell\./i.test(response.card?.def.oracle || '') &&
-      (response.targets || []).flat().includes(object) && !MTG.isUncounterable?.(game, object));
+  // Resolve announced hard counters from the top down. A counter can itself
+  // be answered. "Unless its controller pays" is never a guaranteed answer.
+  function hardCounterTarget(object) {
+    if (object?.kind !== 'spell' || !/(?:^|\n)counter target (?:[\w, -]+ )?spell\./i.test(object.card?.def.oracle || '')) return null;
+    const target = object.targets?.[0];
+    return target?.kind === 'spell' && target.card ? target : null;
   }
 
-  function pendingCreatureRemoval(game, card, diesOnly = false) {
-    return game.stack.some(object => !pendingCounterAnswers(game, card.ctrl, object) && stackThreatsTo(game, card, object).some(threat =>
-      (!diesOnly || ['destroy', 'damage', 'shrink'].includes(threat.kind)) && threatRemoves(card, threat)));
+  function pendingCounters(game) {
+    const answered = new Map();
+    for (let i = game.stack.length - 1; i > 0; i--) {
+      const response = game.stack[i];
+      if (answered.has(response)) continue;
+      const target = hardCounterTarget(response);
+      if (target && !answered.has(target) && !MTG.isUncounterable?.(game, target)) answered.set(target, response);
+    }
+    return answered;
+  }
+
+  // Only public, still-live threats can make a body expendable. In particular
+  // a blink can leave the same card on the table with a new zone identity.
+  function pendingCreatureRemoval(game, card, diesOnly = false, ignore = null) {
+    if (!game.stack.length) return false;
+    const answered = pendingCounters(game);
+    return game.stack.some(object => object !== ignore && !answered.has(object) &&
+      stackThreatsTo(game, card, object).some(threat => {
+        if (diesOnly && !['destroy', 'damage', 'shrink'].includes(threat.kind) || !threatRemoves(card, threat)) return false;
+        if (!threat.targeted || !object.targetSpecs?.length) return true;
+        const checked = game.revalidateTargets(object.targets, object.targetSpecs, object.srcCard || object.card,
+          object.ctrl, object.targetIdentities);
+        return checked.targets.flat().includes(card);
+      }));
   }
 
   // A delayed blink (Chief Kyle, Balance of Terror, Temporal Tribulation, The
@@ -3484,7 +3877,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   function reactionStackGain(game, player, projections) {
     let gain = 0;
-    const objects = game.stack.filter(object => !pendingCounterAnswers(game, player, object))
+    const answered = pendingCounters(game);
+    const objects = game.stack.filter(object => !answered.has(object))
       .map(object => ({object, impact: object.kind === 'spell' && object.card && !object.card.def.modes
       ? boardWipeImpact(game, object.ctrl, {card: object.card}) : null}));
     for (const [card, projected] of projections) {
@@ -3603,6 +3997,34 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return best;
   }
 
+  // Cast and target decisions must evaluate the same spell. The highest
+  // mana value on the stack need not be counterable or the urgent threat.
+  function counterThreat(game, player, object, answered = pendingCounters(game)) {
+    const spell = object?.card;
+    if (object?.kind !== 'spell' || !spell || object.ctrl === player ||
+        answered.has(object) || MTG.isUncounterable?.(game, object)) return null;
+    const countering = hardCounterTarget(object);
+    if (countering) {
+      if (answered.get(countering) !== object) return null;
+      // Don't undo a third player's answer to an enemy spell. A counter
+      // protecting that spell from another counter is a different case.
+      const previous = hardCounterTarget(countering);
+      if (countering.ctrl !== player && (!previous || previous.ctrl === player)) return null;
+    }
+    const text = spell.def.oracle || '';
+    const threats = game.bf().filter(card => card.ctrl === player &&
+      stackThreatsTo(game, card, object).some(threat => threatRemoves(card, threat)));
+    const aimedAtUs = (object.targets || []).flat().includes(player) && /damage|loses? .*life|discards?/i.test(text);
+    const damage = aimedAtUs && Number(/deals? (\d+) damage to (?:any target|target (?:player|opponent))/i.exec(text)?.[1]);
+    const lethal = damage > 0 && damage >= player.life && (!game.canLoseGame || game.canLoseGame(player)) &&
+      !game.isProtectedFrom(player, spell);
+    const danger = lethal ? 150 : threats.some(card => card.commander) ? 25 :
+      countering?.ctrl === player ? 16 : threats.length ? 8 + Math.min(8, threats.length * 2) : aimedAtUs ? 5 : 0;
+    const important = danger > 0 || spell.commander || spell.mv >= 4 ||
+      inferCardSemantics(spell.def).roles.some(role => ['engine', 'combo-piece', 'finisher', 'ramp', 'counterspell'].includes(role));
+    return {value: cardDefinitionValue(spell.def) + danger, important};
+  }
+
   MTG.botShouldHoldInteraction = function (game, player, action) {
     const card = action.card;
     if (action.kind !== 'cast' || !card?.is('Instant') || card.def.modes ||
@@ -3611,24 +4033,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const specs = game.spellTargetSpecs(card, action.alt || {}, player) || [];
     if (specs.length !== 1) return false;
     const candidates = game.legalTargets(specs[0], card, player);
-    if (sem.roles.includes('counterspell') && /counter target spell/i.test(card.def.oracle || '')) {
-      const counterable = candidates.filter(object => object.kind === 'spell' && object.ctrl !== player && !MTG.isUncounterable?.(game, object));
-      // Keep the existing uncounterable-spell scoring and its diagnostics.
-      if (!counterable.length) return false;
+    if (specs[0].aiHint?.goal === 'counter' && /counter target (?:[\w, -]+ )?spell\b/i.test(card.def.oracle || '')) {
+      const answered = pendingCounters(game);
       // A rider scaled by the countered spell's mana value (Mana Drain) pays
       // for itself on any real spell, so only trivial spells are waited out.
       const scaledRider = /counter target spell\.[^]*mana value/i.test(card.def.oracle || '');
-      return !counterable.some(object => {
-        const spell = object.card;
-        if (!spell) return true;
-        if (scaledRider && (Number(game.stackSpellManaValue?.(object) ?? spell.mv) || 0) >= 2) return true;
-        const roles = inferCardSemantics(spell.def).roles;
-        const threatens = game.bf().some(permanent => permanent.ctrl === player &&
-          stackThreatsTo(game, permanent, object).some(threat => threatRemoves(permanent, threat)));
-        const aimedAtUs = (object.targets || []).flat().includes(player) &&
-          /damage|loses? .*life|discards?/i.test(spell.def.oracle || '');
-        return threatens || aimedAtUs || spell.commander || spell.mv >= 4 ||
-          roles.some(role => ['engine', 'combo-piece', 'finisher', 'ramp', 'counterspell'].includes(role));
+      return !candidates.some(object => {
+        const threat = counterThreat(game, player, object, answered);
+        return threat && (threat.important || scaledRider && Number(game.stackSpellManaValue?.(object) ?? object.card.mv) >= 2);
       });
     }
     // Limit this rule to single-purpose instant removal/burn. Flash bodies,
@@ -3643,6 +4055,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return !candidates.some(target => {
       if (target instanceof U.Player) return target !== player && amount >= target.life && (!game.canLoseGame || game.canLoseGame(target));
       if (!(target instanceof U.CardInst) || target.ctrl === player) return false;
+      if (pendingCreatureRemoval(game, target)) return false;
       const object = {kind: 'spell', card, srcCard: card, ctrl: player, targets: [target]};
       if (!stackThreatsTo(game, target, object).some(threat => threatRemoves(target, threat))) return false;
       if (target.commander || permanentGameValue(game, target, player) >= 5.5) return true;
@@ -4474,8 +4887,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return { board, combat, total: board + combat };
   }
 
-  function indestructibleStopsDestroy(card) {
-    return card instanceof U.CardInst && card.zone === 'battlefield' && card.kw('indestructible');
+  function survivesDestroy(card, text) {
+    return card instanceof U.CardInst && card.zone === 'battlefield' &&
+      !threatRemoves(card, {kind: 'destroy', noRegen: /can(?:not|'t) be regenerated/i.test(text || '')});
+  }
+
+  // Price a real removal spell against the current board. Keep optional
+  // targets legal, but prefer fresh threats over a second answer to the
+  // same permanent. A combat bonus requires the spell to actually remove it.
+  function removalValue(game, player, target, src, value, so) {
+    if (target.ctrl === player || target.zone !== 'battlefield' || !src?.def) return value;
+    if (pendingCreatureRemoval(game, target, false, so)) return Math.min(0, value);
+    if (game.phase !== 'combat' || target.attacking !== player || !game.combat?.attackers?.includes(target)) return value;
+    const object = {kind: 'spell', card: src, ctrl: player, targets: [target]};
+    if (!stackThreatsTo(game, target, object).some(threat => threatRemoves(target, threat))) return value;
+    if (game.step === 'attackers' && !game.creatures(player).some(blocker => game.canBlock(blocker, target)) &&
+        !game.untilEffects.some(effect => effect.kind === 'preventAllCombat') &&
+        (!game.canLoseGame || game.canLoseGame(player)) && forecastCombat(game, player, [target], []).lethal) return value + 150;
+    return value + Math.max(0, reactionCombatGain(game, player, new Map(), [target]));
   }
 
   // ---- What a target choice does -----------------------------------------
@@ -4748,7 +5177,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const value=MTG.OracleV8NameGroups.targetValue(game,player,target,q,card=>baseTargetValue(game,player,card,{...q,aiHint}));
       return value>0?value+wardTargetAdjustment(game,player,target,{...q,aiHint}):value;
     }
-    const base = reaction ?? baseTargetValue(game, player, target, q);
+    let base = reaction ?? baseTargetValue(game, player, target, q);
+    if (base > 0 && target instanceof U.CardInst && !q.ability &&
+        /^(?:removal|damage|destroy|exile|bounce)$/.test(q.aiHint?.goal || '')) {
+      base = removalValue(game, player, target, q.src, base, q.so);
+    }
     // Nema smisla plaćati ward za metu koju ionako ne želimo pogoditi.
     if (base <= 0) return base;
     const value = base + wardTargetAdjustment(game, player, target, q);
@@ -4991,7 +5424,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           (addsKeyword || hasteMatters ? 2 : 0) + strikeDamage;
       }
       if (hostile && (!hint || /^(?:removal|destroy)/i.test(hint)) &&
-        indestructibleStopsDestroy(target) && choiceDestroys(game, player, q)) {
+        survivesDestroy(target, q.ability?.label || q.src?.def.oracle) && choiceDestroys(game, player, q)) {
         // The target remains rules-legal for human players. For the AI this is
         // a dead effect, so it must lose to any effective target and normally
         // to keeping the destroy spell in hand. The choice may say that it
@@ -5003,7 +5436,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // hint states the amount, the lethal case is settled above; where it
       // states none, the creature that cannot die is not the one to burn.
       if (hostile && (!hint || /^(?:removal|damage)/i.test(hint)) && target.is('Creature') &&
-        indestructibleStopsDestroy(target) && choiceKind(game, player, q) === 'damage') return -10 - value * 0.12;
+        damageProtectionSaves(target) && choiceKind(game, player, q) === 'damage') return -10 - value * 0.12;
       // Tapovanje je za Magma Opus obavezna, neprijateljska interakcija. Bez
       // eksplicitnog svrstavanja u hostile ciljeve evaluator je mogao dati
       // viši zbir vlastitim Veyran/Storm-Kiln metama samo zato što su vrednije.
@@ -5037,6 +5470,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // Countering our own spell throws away both cards; it is never chosen
       // while any other legal object is on the Stack.
       if (!hostile && hint === 'counter') return -1000;
+      if (hint === 'counter' && target.kind === 'spell') return counterThreat(game, player, target)?.value ?? -100;
       return (spell ? cardDefinitionValue(spell.def) : 2) * (hostile ? 1 : -0.5);
     }
     return 0;
@@ -6175,7 +6609,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     const best = candidates.map(target => {
       let score = permanentGameValue(game, target, player) * (target.ctrl === player ? -1 : 1);
-      if (destroys && indestructibleStopsDestroy(target)) score = Number.NEGATIVE_INFINITY;
+      if (destroys && survivesDestroy(target, enters?.desc || card.def.oracle)) score = Number.NEGATIVE_INFINITY;
       if (compiledDamage && target.is('Creature') && damageProtectionSaves(target)) {
         // A damage spell cannot claim a lethal-removal bonus against a shield,
         // regeneration shield or indestructible creature. Keep a tiny chip
@@ -6192,6 +6626,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           : target.is('Planeswalker') ? Number(target.counters && target.counters.loyalty || 0) > amount : false;
         if (survives) score = Math.min(score * 0.08, 1);
       }
+      if (!enters && score > 0) score = removalValue(game, player, target, card, score);
       // Casting and choosing the target must budget the same Blight payment
       // as the later Ward prompt, including lethal damage on our recipient.
       if (wardOf(target)?.blight) score += wardTargetAdjustment(game, player, target, {
@@ -6213,7 +6648,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (specs.length !== 1 || spec.upTo || spec.min === 0) return false;
     const legal = game.legalTargets(spec, card, player);
     const hostile = legal.filter(target => target instanceof U.CardInst && target.ctrl !== player);
-    if (!hostile.length || hostile.some(target => !indestructibleStopsDestroy(target))) return false;
+    if (!hostile.length || hostile.some(target => !survivesDestroy(target, card.def.oracle))) return false;
     return choiceDestroys(game, player, { src: card, spec, aiHint: spec.aiHint, prompt: spec.prompt, candidates: legal,
       so: { kind: 'spell' }, targetStep: 1, targetSteps: 1 });
   }
@@ -6553,6 +6988,79 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       needed[color] > (supplied[color] || 0) ? 2.5 : 0));
   }
 
+  // Estimate only printed tap abilities. No speculative zone changes, ETB
+  // choices or consumption of mana while comparing the legal land drops.
+  function landDropSources(land, player) {
+    const abilities = Array.isArray(land.def.mana) ? land.def.mana : [land.def.mana];
+    const sources = [];
+    for (const m of abilities) {
+      if (!m?.cost?.tap || m.cond || m.restrict || Object.keys(m.cost).some(k => k !== 'tap')) continue;
+      let produce = m.produce;
+      if (!Array.isArray(produce) && /any color in your commander['’]s color identity/i.test(land.def.oracle)) {
+        produce = (player.colorIdentity || []).map(color => ({[color]: 1}));
+      }
+      if (Array.isArray(produce) && produce.length) sources.push({card: land, m, produce, extraCost: m.cost});
+    }
+    return sources;
+  }
+
+  function landDropPlan(game, player, q) {
+    const scores = new Map();
+    if (new Set(q.lands.map(c => c.def)).size < 2) return scores;
+    const inPlay = game.lands(player);
+    const options = [];
+    for (const land of q.lands) {
+      const bounce = /return (?:an?|one) (untapped )?(non-Lair )?(land|Plains|Island|Swamp|Mountain|Forest) you control/i.exec(land.def.oracle);
+      if (bounce && !inPlay.some(c => (!bounce[1] || !c.tapped) && (!bounce[2] || !c.hasSub('Lair')) &&
+          (bounce[3] === 'land' || c.hasSub(bounce[3])))) {
+        // This land would bounce itself or be sacrificed. Check even
+        // when every other choice also enters tapped.
+        scores.set(land, -4);
+        continue;
+      }
+      options.push({land, sources: landDropSources(land, player), tapped: !!land.def.entersTapped, bounce});
+    }
+    const ready = options.filter(({land, tapped, sources}) => !tapped && sources.length &&
+      (!land.is('Creature') || land.kw('haste')));
+    if (!ready.length) return scores;
+    const playable = new Set((q.casts || []).filter(entry => !entry.alt?.altCostStr).map(entry => entry.card));
+    let best = 0;
+    // Only differentiate drops that unlock a new payment. The real solver
+    // handles floating mana, repeated pips, restrictions and commander tax.
+    for (const card of [...player.command, ...player.hand.slice(0, 12)]) {
+      if (playable.has(card) || card.is('Land') || !card.def.cost) continue;
+      const castOpts = {from: card.zone};
+      const cost = game.spellCost(player, card, castOpts);
+      if (cost.x) continue;
+      const instant = card.is('Instant') || card.kw('flash');
+      const hold = instant && inferCardSemantics(card.def).roles.some(role => HELD_ANSWER_ROLES.includes(role));
+      if (!hold && (!game.canCastTiming(player, card, castOpts) ||
+          (card.def.castCond && !card.def.castCond(game, player, card, castOpts)))) continue;
+      if (!hold && !game.canChooseTargets(game.spellTargetSpecs(card, castOpts, player), card, player,
+          {x: 0, so: {x: 0, castOpts}})) continue;
+      const context = {card, castOpts};
+      const sources = game.manaSources(player, context, {includeRestricted: true});
+      const canPay = extra => game.canPayMana(player, cost, context, {
+        manaSourcesV66: sources.concat(extra).map(source => ({...source})),
+        reservedLife: cost.lifeCost || 0,
+      });
+      if (canPay([])) continue;
+      const value = hold ? 3.6 : 4 + Math.min(1.5, (cost.generic + cost.pips.length) * 0.3);
+      for (const opt of ready) {
+        if ((scores.get(opt.land) || 0) >= value || !canPay(opt.sources)) continue;
+        scores.set(opt.land, value);
+        best = Math.max(best, value);
+      }
+    }
+    // A quiet turn is the cheapest time to pay for a tapped dual. Keep
+    // the untapped land for the following turn. A bounce land would undo
+    // that development and can even return itself on an empty battlefield.
+    if (!best) for (const opt of options) {
+      if (opt.tapped && !opt.bounce && opt.sources.length) scores.set(opt.land, 1.4);
+    }
+    return scores;
+  }
+
   // The castable spells in hand that `budget` mana deploys this main phase,
   // picked greedily by value per mana. Instant-speed answers stay held, and X
   // spells are left out because their value depends on the X paid.
@@ -6634,6 +7142,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       breakdown.base = 6.5;
       breakdown.resources = Math.max(0, 7 - game.lands(player).length) * 0.35;
       breakdown.resources += landColorDevelopmentValue(game, player, action.card);
+      if (q?.lands?.length > 1) {
+        privateData.landDropPlan ||= landDropPlan(game, player, q);
+        breakdown.resources += privateData.landDropPlan.get(action.card) || 0;
+      }
       if (action.card.def.entersTapped) breakdown.timing -= phase === 'main1' ? 0.4 : 0.1;
     } else if (action.kind === 'cast') {
       const card = action.card;
@@ -6852,23 +7364,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!affected.length || netEffect <= 0) breakdown.timing -= 12;
       }
       if (sem.roles.includes('counterspell')) {
-        const top = game.stack[game.stack.length - 1];
-        // A counter answers someone else's spell. With nothing of theirs on the
-        // Stack there is nothing to answer, so the card is never spent; when
-        // only our own spell sits on top the answer simply waits.
+        // The top object may be a trigger, an uncounterable spell or a
+        // response to a different spell. Rank actual legal answers instead.
         const opposing = game.stack.filter(object => object.kind === 'spell' && object.ctrl !== player);
         if (!opposing.length) breakdown.timing -= 1000;
-        else if (top && top.ctrl === player) breakdown.timing -= 25;
-        else if (top.kind === 'spell' && MTG.isUncounterable && MTG.isUncounterable(game, top)) {
-          // The spell remains a legal target, but a counter-only response has
-          // no tactical effect. Incidental riders such as Dismiss's draw do
-          // not justify spending the card and mana while the threat resolves.
-          breakdown.timing -= 100;
-        } else {
-          const spell = top.card || top.srcCard;
-          const spellValue = spell ? cardDefinitionValue(spell.def) : 3;
-          breakdown.threat += spellValue * 1.6 + playerThreatForGame(game, player, top.ctrl) * 0.12;
-          if (top.targets && top.targets.flat().some(target => target && (target === player || target.ctrl === player))) breakdown.safety += 12;
+        else {
+          const spec = game.spellTargetSpecs(card, action.alt || {}, player)?.find(spec => spec.aiHint?.goal === 'counter');
+          const legal = spec ? game.legalTargets(spec, card, player) : opposing;
+          const answered = pendingCounters(game);
+          const best = legal.map(object => ({object, threat: counterThreat(game, player, object, answered)}))
+            .filter(row => row.threat).sort((a, b) => b.threat.value - a.threat.value)[0];
+          if (!best) breakdown.timing -= 100;
+          else breakdown.threat += best.threat.value * 1.6 + playerThreatForGame(game, player, best.object.ctrl) * 0.12;
         }
       }
       if (sem.roles.includes('single-target-removal')) {
@@ -7348,7 +7855,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         src: card, spec: firstTarget, aiHint: firstTarget.aiHint, prompt: firstTarget.prompt, ability, candidates: firstLegal,
         targetStep: 1, targetSteps: abilityTargets.length });
       const removable = target => target instanceof U.CardInst && target.ctrl !== player &&
-        !(destroyAbility && indestructibleStopsDestroy(target));
+        !(destroyAbility && survivesDestroy(target, ability?.label || card.def.oracle));
       if (abilityTargets.some(spec => spec.aiHint && spec.aiHint.goal === 'removal')) {
         const candidates = (firstLegal || game.legalTargets(firstTarget, card, player)).filter(removable);
         const best = Math.max(0, ...candidates.map(target => permanentGameValue(game, target, player)));
@@ -7406,7 +7913,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     } else if (action.kind === 'chooseTargets') {
       breakdown.choice = action.picks.reduce((sum, target) => sum + targetValue(game, player, target, q || {}), 0);
       if(q?.aiHint?.goal==='exchange-control-v9'&&action.picks.length===2){const [first,second]=action.picks;breakdown.choice=first.ctrl===second.ctrl?0:action.picks.reduce((sum,c)=>sum+(c.ctrl===player?-1:1)*permanentGameValue(game,c,player),0)+1;}
-    } else if (action.kind === 'chooseCards' || action.kind === 'bottomCards') {
+    } else if (action.kind === 'bottomCards') {
+      breakdown.choice = openingPlan(player, player.hand.filter(card => !action.picks.includes(card))).score;
+    } else if (action.kind === 'chooseCards') {
       if(q?.aiHint?.kind==='amplify-v9')breakdown.choice=action.picks.length*10;
       else if(q?.aiHint?.kind==='devour-v9'){
         const count=action.picks.length,n=q.aiHint.n==='devoured'?count:Number(q.aiHint.n),survives=Number(q.aiHint.source.def.toughness)+count*n>0;
@@ -8159,11 +8668,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         ? q.values.some(value => Number(value) >= xFloor) : Number(q?.max) >= xFloor;
       if (xFloor && Number(action.value) < xFloor && largerLegal) breakdown.choice -= 50;
     } else if (action.kind === 'mulligan') {
-      const lands = player.hand.filter(card => card.is('Land')).length;
-      const cheap = player.hand.filter(card => !card.is('Land') && card.mv <= 3).length;
-      const keepable = lands >= 2 && lands <= 5 && cheap >= 1;
-      breakdown.choice = action.value ? (keepable ? -10 : 8) : (keepable ? 8 : -8);
-      if (player.hand.length <= 5 && action.value) breakdown.choice -= 8;
+      breakdown.choice = action.value === openingRedraw(player, q || {}) ? 8 : -8;
     } else if (action.kind === 'scry') {
       const selectionValue = action.value.top.reduce((sum, card) => sum + cardDefinitionValue(card.def), 0);
       const replacementValue = action.value.bottom.reduce((sum, card) =>

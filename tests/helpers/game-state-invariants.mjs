@@ -38,7 +38,16 @@ export function assertGameStateInvariants(game, label = 'game') {
     for (const [color, amount] of Object.entries(player.pool || {})) numeric(amount, `${label}/${player.name}: ${color} mana`, true);
     for (const zone of privateZones) for (const card of player[zone] || []) visit(card, zone, player);
   }
-  for (const card of game.battlefield) visit(card, 'battlefield');
+  for (const card of game.battlefield) {
+    visit(card, 'battlefield');
+    // A mutate or meld pile contains the host itself and every physical
+    // card underneath it. Its commander can be any of those components.
+    if (card.mutateState) {
+      const parts = card.mutateState.components;
+      assert.equal(parts.filter(part => part.card === card).length, 1, `${label}: merged host must occur once`);
+      for (const part of parts) if (part.card !== card) visit(part.card, 'merged');
+    }
+  }
   // Activated/triggered abilities may reference their permanent or a card in
   // another zone. Spell copies also reference the original CardInst, but are
   // independent Stack objects, not additional physical cards.

@@ -104,7 +104,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!root) return;
     const preset = U.playmatPreset(this.playmat);
     root.dataset.playmat = preset.id;
-    root.classList.toggle('illustrated-mat', !!preset.sleeve);
+    root.classList.toggle('illustrated-mat', !!(preset.sleeve || preset.shared));
     root.style.setProperty('--playmat-cover', String(1 - U.normalizePlaymatStrength(this.playmatStrength, preset.id) / 100));
   };
   U.UI.prototype.selectPlaymat = function (id, strength) {
@@ -155,7 +155,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       update();
       status.textContent = saved ? 'Applied immediately · saved on this device' : 'Applied for this session · device storage is unavailable';
     };
-    for (const preset of [...U.PLAYMATS].sort((a, b) => Number(!!b.sleeve) - Number(!!a.sleeve))) {
+    for (const preset of U.PLAYMATS.filter(U.cosmeticAvailable).sort((a, b) => Number(!!b.sleeve) - Number(!!a.sleeve))) {
       const choice = node('button', 'arenabackgroundchoice playmatchoice');
       choice.type = 'button'; choice.dataset.playmat = preset.id;
       choice.setAttribute('aria-label', preset.id === 'none' ? 'No playmat' : `${preset.label} playmat`); choice.title = preset.detail;

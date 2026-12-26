@@ -100,6 +100,96 @@ function chooseDefender(ui, pd, target) {
   ui.render();
 }
 
+const soloDraft = (ui, game) => !ui.liveSession && !game.onlinePresentation &&
+  !ui.diagnosticReplay && !ui.accountReplay && !game.gameOver &&
+  game.players.every(player => player === ui.me || player.isAI);
+
+const attackPower = card => Math.max(0, Number(card.power) || 0);
+const combinedPower = entries => entries.reduce((sum, entry) => sum + attackPower(entry.card), 0);
+
+// Place restricted attackers first. Among equally flexible attackers start
+// with the strongest, then fill the lighter lanes. This balances printed
+// totals as modified on the current board, before blocks or attack triggers.
+function spreadPower(choices, counts, fixed) {
+  const totals = new Map([...counts.keys()].map(p => [p, combinedPower(fixed.filter(row => row.target === p))]));
+  const ordered = [...choices.keys()].sort((a, b) =>
+    choices.get(a).length - choices.get(b).length || attackPower(b) - attackPower(a));
+  const assigned = new Map();
+  for (const card of ordered) {
+    const target = choices.get(card).reduce((a, b) =>
+      totals.get(b) < totals.get(a) || totals.get(b) === totals.get(a) && counts.get(b) < counts.get(a) ? b : a);
+    assigned.set(card, target);
+    totals.set(target, totals.get(target) + attackPower(card));
+    counts.set(target, counts.get(target) + 1);
+  }
+  // Preserve the player's declaration order even when sorting for planning.
+  return [...choices.keys()].map(card => ({ card, target: assigned.get(card) }));
+}
+
+// Only add assignments. A creature with no player target (e.g. it can only
+// attack a planeswalker) stays available for a manual choice.
+export function spreadAttackers(ui, pd, by = 'count') {
+  const { eligible, opponents, attackTargets } = pd.q;
+  const players = opponents.filter(p => !p.lost && p !== ui.me && (!attackTargets || attackTargets.includes(p)));
+  const counts = new Map(players.map(p => [p, pd.sel.filter(entry => entry.target === p).length]));
+  const available = new Set(eligible);
+  for (const { card } of pd.sel) available.delete(card);
+  const pool = pd.attackPending?.length ? pd.attackPending : eligible;
+  const choices = new Map(), assigned = new Map();
+  for (const card of pool) {
+    if (!available.delete(card) || card.zone !== 'battlefield') continue;
+    const legal = ui.arenaLegalAttackTargets(card, pd);
+    const options = players.filter(p => legal.includes(p));
+    if (!options.length) continue;
+    choices.set(card, options);
+  }
+  if (by === 'power') return spreadPower(choices, counts, pd.sel);
+  for (const [card, options] of choices) {
+    // Find the least busy reachable seat. Earlier automatic picks can move
+    // along a chain to make room for a restricted attacker. Manual picks
+    // never enter this search. Ties favour direct moves, then seat order.
+    const paths = new Map(options.map(target => [target, { card }]));
+    let best = options[0];
+    for (const from of paths.keys()) {
+      if (counts.get(from) < counts.get(best)) best = from;
+      if (paths.size === players.length) continue;
+      for (const [other, target] of assigned) {
+        if (target !== from) continue;
+        for (const to of choices.get(other)) if (!paths.has(to)) paths.set(to, { card: other, from });
+      }
+    }
+    counts.set(best, counts.get(best) + 1);
+    for (let target = best; target; target = paths.get(target).from) assigned.set(paths.get(target).card, target);
+  }
+  return [...assigned].map(([card, target]) => ({ card, target }));
+}
+
+function spreadButton(ui, game, pd, canSpread, by) {
+  const question = pd.q;
+  const spread = button(`Spread by ${by}`, () => {
+    if (ui.game !== game || ui.pending !== pd || pd.q !== question || !pd.boardPeek || !soloDraft(ui, game)) return;
+    const additions = spreadAttackers(ui, pd, by);
+    if (!additions.length) return;
+    pd.sel.push(...additions);
+    const added = new Set(additions.map(entry => entry.card));
+    pd.attackPending = (pd.attackPending || []).filter(card => !added.has(card));
+    pd.attackTarget = null;
+    ui.render();
+  }, 'ct-quiet-action ct-combat-spread');
+  spread.disabled = !canSpread;
+  spread.dataset.testid = by === 'power' ? 'combat-spread-power' : 'combat-spread';
+  spread.title = `Spread by ${by} · Balance ${pd.attackPending?.length ? 'selected' : 'unassigned'} attackers among legal opponents. Existing assignments stay in place.`;
+  spread.setAttribute('aria-label', spread.title);
+  return spread;
+}
+
+function attackPreview(game, entries) {
+  const vigilance = entries.filter(({ card }) => card.kw('vigilance')).length;
+  const taxed = entries.filter(({ card, target }) => !game.attackTargetIsFree(card, target)).length;
+  return [`${entries.length - vigilance} would tap`, vigilance && `${vigilance} with vigilance`,
+    taxed && `${taxed} taxed`].filter(Boolean).join(' · ');
+}
+
 function chooseAttacker(ui, pd, attacker) {
   if (ui.pending !== pd) return;
   const waiting = pd.blockPending || [];
@@ -235,37 +325,64 @@ export function renderBattlefieldCombat(ui, game, root) {
 
   if (pd.q.type === 'attackers') {
     const waiting = pd.attackPending || [];
-    const totalPower = pd.sel.reduce((sum, entry) => sum + Math.max(0, Number(entry.card.power) || 0), 0);
+    const solo = soloDraft(ui, game);
+    const legal = new Map();
+    const legalFor = card => {
+      if (!legal.has(card)) legal.set(card, ui.arenaLegalAttackTargets(card, pd));
+      return legal.get(card);
+    };
+    const totalPower = combinedPower(pd.sel);
     if (pd.sel.length) statState = 'attacking';
     title = pd.sel.length ? `${pd.sel.length} attacker${pd.sel.length === 1 ? '' : 's'} · ${totalPower} power` : 'Choose attackers';
+    const preview = solo && pd.sel.length ? attackPreview(game, pd.sel) : '';
     hint = waiting.length ? `${waiting.length} selected · choose a defender`
-      : pd.attackTarget ? `Attacking ${pd.attackTarget.name} · choose creatures`
-        : pd.sel.length ? 'Ready · add more or confirm below' : 'Tap creatures, then a defender';
+      : preview || (pd.attackTarget ? `Attacking ${pd.attackTarget.name} · choose creatures`
+        : pd.sel.length ? 'Ready · add more or confirm below' : 'Tap creatures, then a defender');
     const offered = pd.q.attackTargets || [...(pd.q.opponents || []),
       ...game.bf().filter(card => card.is('Planeswalker') && card.ctrl !== ui.me)];
-    targets = offered.filter(target => pd.q.eligible.some(card => ui.arenaLegalAttackTargets(card, pd).includes(target)));
+    targets = offered.filter(target => pd.q.eligible.some(card => legalFor(card).includes(target)));
     const defenders = node('div', 'ct-defender-choices');
+    if (solo && mobile) {
+      defenders.classList.add('ct-solo-defenders');
+      defenders.dataset.columns = String(Math.min(3, targets.length));
+    }
     defenders.setAttribute('aria-label', 'Choose defender');
     for (const target of targets) {
       const assigned = pd.sel.filter(entry => entry.target === target);
       const count = assigned.length;
-      const power = assigned.reduce((sum, entry) => sum + Math.max(0, Number(entry.card.power) || 0), 0);
+      const power = combinedPower(assigned);
       const walker = target.iid != null;
       const battle = walker && target.is('Battle');
       const stat = walker ? battle ? `${target.counters.defense || 0} defense` : `${target.counters.loyalty || 0} loyalty` : `${target.life} life`;
       const owner = walker ? battle ? `protected by ${target.protector?.name || 'unassigned'}` : target.ctrl.name : '';
       const type = battle ? 'Battle' : walker ? 'Planeswalker' : '';
-      const canAssign = !waiting.length || waiting.some(card => ui.arenaLegalAttackTargets(card, pd).includes(target));
+      const matching = waiting.filter(card => legalFor(card).includes(target)).length;
+      const canAssign = !waiting.length || matching > 0;
+      const untapped = solo && !walker ? game.creatures(target).filter(card => !card.tapped).length : null;
+      const defense = untapped !== null ? `${untapped} untapped` : '';
+      const availability = solo && waiting.length ? `${matching}/${waiting.length} eligible` : '';
+      const context = availability || defense;
       const pick = button('', () => chooseDefender(ui, pd, target), `ct-defender-choice${walker ? ' ct-defender-walker' : ''}${count ? ' has-attackers' : ''}`);
+      if (context) pick.classList.add('ct-defender-preview');
       const identity = node('span', 'ct-defender-identity');
-      identity.append(node('b', '', target.name), node('small', '', walker ? `◆ ${stat}${battle ? '' : ` · ${owner}`}` : stat));
+      const summary = walker ? `◆ ${stat}${battle ? '' : ` · ${owner}`}` : stat;
+      const compact = solo && mobile && !walker;
+      identity.append(node('b', '', target.name), node('small', '', context && !compact ? `${summary} · ${context}` : summary));
+      if (compact) identity.append(node('small', 'ct-defender-untapped', defense));
       if (battle) identity.append(node('small', '', owner));
-      const allocation = node('span', 'ct-defender-allocation', count ? `${count} ⚔ · ${power} power` : canAssign ? 'Choose defender' : 'Cannot attack');
+      const allocation = node('span', 'ct-defender-allocation', count ? `${count} ⚔ · ${power} power`
+        : !canAssign ? 'Cannot attack' : compact ? availability || 'Choose' : 'Choose defender');
       pick.append(identity, allocation);
+      if (compact && count && availability) pick.append(node('small', 'ct-partial-choice', availability));
+      if (solo && !walker) {
+        pick.dataset.attackCount = String(count);
+        pick.dataset.attackPower = String(power);
+      }
       pick.dataset.combatDefender = entityKey(target);
       pick.disabled = !canAssign;
-      pick.title = `${target.name} · ${type ? `${type} · ` : ''}${stat}${walker ? ` · ${owner}` : ''}`;
-      pick.setAttribute('aria-label', `Attack ${target.name}, ${type ? `${type.toLowerCase()}, ` : ''}${stat}${battle ? `, ${owner}` : ''}. ${count} attacker${count === 1 ? '' : 's'} assigned, ${power} power.${canAssign ? '' : ' Selected creatures cannot attack this defender.'}`);
+      const extra = [defense && `${defense} creature${untapped === 1 ? '' : 's'}`, availability && `${availability} from selection`].filter(Boolean).join(' · ');
+      pick.title = `${target.name} · ${type ? `${type} · ` : ''}${stat}${walker ? ` · ${owner}` : ''}${extra ? ` · ${extra}` : ''}`;
+      pick.setAttribute('aria-label', `Attack ${target.name}, ${type ? `${type.toLowerCase()}, ` : ''}${stat}${battle ? `, ${owner}` : ''}. ${count} attacker${count === 1 ? '' : 's'} assigned, ${power} power.${extra ? ` ${extra}.` : ''}${canAssign ? '' : ' Selected creatures cannot attack this defender.'}`);
       pick.setAttribute('aria-pressed', String(pd.attackTarget === target));
       ui.registerArenaDropTarget(pick, { kind: 'entity', value: target });
       defenders.append(pick);
@@ -287,12 +404,24 @@ export function renderBattlefieldCombat(ui, game, root) {
     all.disabled = !pd.q.eligible.length;
     all.dataset.testid = 'combat-all-attack';
     actions.append(all);
-    const missingForced = (pd.q.forced || []).filter(card => ui.arenaLegalAttackTargets(card, pd).length && !pd.sel.some(entry => entry.card === card));
+    if (solo && pd.q.opponents?.length > 1) {
+      const pool = waiting.length ? waiting : pd.q.eligible;
+      const canSpread = pool.some(card => card.zone === 'battlefield' && !pd.sel.some(entry => entry.card === card) &&
+        targets.some(target => pd.q.opponents.includes(target) && legalFor(card).includes(target)));
+      const pair = node('div', 'ct-spread-pair');
+      pair.setAttribute('role', 'group');
+      pair.setAttribute('aria-label', waiting.length ? 'Spread selected attackers' : 'Spread unassigned attackers');
+      pair.append(spreadButton(ui, game, pd, canSpread, 'count'), spreadButton(ui, game, pd, canSpread, 'power'));
+      (mobile ? heading : actions).append(pair);
+      actions.classList.add('ct-with-spread');
+    }
+    const missingForced = (pd.q.forced || []).filter(card => legalFor(card).length && !pd.sel.some(entry => entry.card === card));
     if (missingForced.length) hint = `${hint} · ${missingForced.length} must attack`;
     confirm = button(pd.sel.length ? `Attack (${pd.sel.length})` : 'No attacks', () => {
       if (ui.pending === pd) ui.resolvePending(pd.sel.map(entry => ({ card: entry.card, target: entry.target })));
     }, 'primary');
     confirm.disabled = !!missingForced.length || !!waiting.length;
+    if (preview) confirm.title = `${preview}. Power is before blocks and responses.`;
     for (const card of pd.q.eligible) for (const element of root.querySelectorAll(`${mobile ? '.ct-mobile-combat-card' : '.mini'}[data-iid="${card.iid}"]`)) {
       const assigned = pd.sel.find(entry => entry.card === card);
       const selected = !!assigned || waiting.includes(card);

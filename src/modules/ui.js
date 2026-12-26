@@ -159,6 +159,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.combatAnimationEnabled = MTG.combatAnimationPreference?.() ?? (preferences.combatAnimationEnabled !== false);
       this.arenaBackground = preferences.arenaBackground || 'table';
       this.playmat = preferences.playmat || 'felt';
+      this.foil = preferences.foil || 'none';
       this.playmatStrength = preferences.playmatStrength ?? 20;
       this.arenaDim = preferences.arenaDim ?? 30;
       document.body?.classList?.toggle('high-contrast', !!preferences.contrast);
@@ -1349,6 +1350,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       root.classList.toggle('last-resort-active', this.lastResortActive);
       root.classList.toggle('arena-drag-enabled', this.arenaDragEnabled);
       root.dataset.handSize = this.handSize;
+      root.classList.toggle('prism-hand', this.foil === 'prism' && !this.liveSession && !g.onlinePresentation);
       this.applyArenaBackground?.(root);
       root.classList.toggle('sidebar-open', this.utilityDrawerOpen);
       root.dataset.mobileView = this.mobileView;
@@ -4522,6 +4524,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           : '';
         d.innerHTML = `
           ${cardArtHTML(c)}
+          ${this.foil === 'prism' && !c.faceDown && !this.liveSession && !g.onlinePresentation ? '<span class="solo-prism" aria-hidden="true"></span>' : ''}
           <div class="hcost">${costHTML(c.def.cost || '')}</div>
           ${suspendTag}
           <div class="mname">${esc(c.name.split(' // ')[0])}</div>`;
@@ -7633,6 +7636,9 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         <div class="gameover">${won ? 'You held the table.' : `${g.winner ? esc(g.winner.name) + ' wins.' : 'Game over.'}`}</div>
         <p>${g.turnNo} turns · ${g.players.length} players · ${alive.length} survivor${alive.length === 1 ? '' : 's'}</p>`));
       m.appendChild(head);
+      if (this.soloRewards && !this.liveSession && !this.diagnosticReplay && !g.onlinePresentation) {
+        m.appendChild(U.renderSoloRewardSummary(this));
+      }
       const standings = el('div', 'recapstandings');
       standings.setAttribute('role', 'list');
       standings.setAttribute('aria-label', 'Final standings');

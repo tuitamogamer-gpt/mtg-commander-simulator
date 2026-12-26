@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="840" viewBox="0 0 600 840">
+  <defs>
+    <radialGradient id="enamel"><stop stop-color="#2e5362"/><stop offset=".65" stop-color="#112934"/><stop offset="1" stop-color="#08121c"/></radialGradient>
+    <linearGradient id="brass" x2=".82" y2="1"><stop stop-color="#ae702c"/><stop offset=".23" stop-color="#ffdf8c"/><stop offset=".49" stop-color="#9d602c"/><stop offset=".8" stop-color="#ffedb3"/><stop offset="1" stop-color="#c68b42"/></linearGradient>
+    <path id="star" d="M0-30 5-6 19 0 5 6 0 30-5 6-19 0-5-6Z" fill="url(#brass)"/>
+    <g id="ray" fill="url(#brass)">
+      <path d="M-13-125 0-226 13-125 0-157Z"/>
+      <path d="M0-145 0-249 17-128" transform="rotate(7.5)" fill="none" stroke="#efc274" stroke-width="1.5"/>
+    </g>
+    <g id="quadrant">
+      <use href="#ray"/><use href="#ray" transform="rotate(15)"/><use href="#ray" transform="rotate(30)"/>
+      <use href="#ray" transform="rotate(45)"/><use href="#ray" transform="rotate(60)"/><use href="#ray" transform="rotate(75)"/>
+    </g>
+    <g id="crown" stroke="url(#brass)" fill="none">
+      <path stroke-width="4" d="M46 380V99Q99 99 99 46H501Q501 99 554 99V380M58 340Q170 200 300 64Q430 200 542 340M50 172Q143 153 300 161Q457 153 550 172"/>
+      <path stroke-width="2" d="M38 260 200 48M562 260 400 48M48 308 220 120 300 54 380 120 552 308M75 100 228 204 300 84 372 204 525 100"/>
+      <use href="#star" x="300" y="120"/><use href="#star" x="74" y="131"/><use href="#star" x="526" y="131"/>
+    </g>
+  </defs>
+  <rect width="600" height="840" rx="36" fill="#070e14"/>
+  <rect x="16" y="16" width="568" height="808" rx="26" fill="url(#enamel)" stroke="url(#brass)" stroke-width="6"/>
+  <rect x="28" y="28" width="544" height="784" rx="20" fill="none" stroke="#e9c179" stroke-width="2"/>
+  <use href="#crown"/><use href="#crown" transform="rotate(180 300 420)"/>
+  <g transform="translate(300 420)">
+    <circle r="256" stroke="url(#brass)" stroke-width="4" fill="url(#enamel)"/>
+    <circle r="241" fill="none" stroke="#ffd48d" stroke-dasharray="3 12.77" stroke-width="8"/>
+    <use href="#quadrant"/><use href="#quadrant" transform="rotate(90)"/><use href="#quadrant" transform="rotate(180)"/><use href="#quadrant" transform="rotate(270)"/>
+    <circle r="127" fill="#0d1c27" stroke="url(#brass)" stroke-width="10"/>
+    <circle r="110" fill="url(#enamel)" stroke="#edc98d" stroke-width="2"/>
+    <path d="M0-90 17-30 60-60 30-17 90 0 30 17 60 60 17 30 0 90-17 30-60 60-30 17-90 0-30-17-60-60-17-30Z" fill="url(#brass)"/>
+    <circle r="20" fill="#113945" stroke="#ffe2a6" stroke-width="4"/>
+  </g>
+</svg>

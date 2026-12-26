@@ -50,7 +50,7 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
   assert.match(main, /mode: 'menu'/);
 });
 
-test('main menu decklist import is a persistent fail-closed library gateway with an external Moxfield builder link', () => {
+test('My Library checks imports and offers both local building and the external Moxfield link', () => {
   assert.match(index, /<b>My Library<\/b><small>Import &amp; saved decks<\/small>/);
   assert.match(main, /<h2 id="deckimport-title">Import your decklist here<\/h2>/);
   assert.match(main, /class="mainmenu-deckimport-text"/);
@@ -69,7 +69,8 @@ test('main menu decklist import is a persistent fail-closed library gateway with
   assert.match(main, /U\.validateImportedDeckRecord\(record\)/);
   assert.match(main, /U\.loadGuestImportedDeckLibrary\(\)/);
   assert.match(main, /https:\/\/moxfield\.com\//);
-  assert.match(main, /Commander Simulator is the play table, not the deck builder/);
+  assert.match(main, /open Deck builder to start on this device/);
+  assert.match(main, /querySelector\('\.decklibrarynav'\)\.after\(workshopActions\(close\)\)/);
   assert.match(main, /Cards not yet certified for this engine are listed before the game starts/);
   assert.match(publicEntry, /loadGame\('import'\)/);
   assert.match(publicEntry, /globalThis\.MTG\?\.showDeckImport\?\.\(\)/);

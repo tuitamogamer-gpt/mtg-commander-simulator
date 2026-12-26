@@ -2,7 +2,7 @@
 
 **Play Magic: The Gathering Commander in your browser, with local AI opponents or friends at a private table.**
 
-Choose a ready-to-play precon or import your own supported deck. Build a pod, pick opponent personalities, and play through casting, priority, the stack, combat, and triggered abilities at your own pace. Solo AI runs on your device and needs no model API key or AI subscription.
+Choose a ready-to-play precon, [build or draft a Solo deck](#build-or-draft-a-solo-deck), or import a list. Build a pod, pick opponent personalities, and play through casting, priority, the stack, combat, and triggered abilities at your own pace. Solo AI runs on your device and needs no model API key or AI subscription.
 
 **[Play now](https://mtgpod.xyz/)** · [Import a deck](docs/deck-import.md) · [Card catalog](docs/card-catalog.md) · [Report a bug](https://github.com/tuitamogamer-gpt/mtg-commander-simulator/issues)
 
@@ -426,9 +426,28 @@ When an effect returns a commander to its owner's hand, its owner chooses **Hand
 
 Commander tax adds **{2} for each previous cast from the command zone**, and applies only when casting from that zone. Casting from hand does not pay or increase that tax, and does not reset the count for future command-zone casts. For example, a commander with a printed cost of three mana and three previous command-zone casts costs three mana from hand or nine from the command zone, before other cost adjustments.
 
+## Build or draft a Solo deck
+
+Open **Play solo → Deck builder** or **My Library → Deck builder**. To change a precon, select it and open **Decklist → Edit copy**. The original stays available.
+
+1. Preview a commander or choose a supported pair. Search by name, type, color, mana value or role. Select **Rules** to search for a phrase in a card's rules text.
+2. Pin the cards you want to keep. Choose a strategy and bracket, then select **Build 100**. The builder keeps your commanders and pinned cards. On a partial list you can also keep every card and fill just the empty slots. Inspect a recommendation for the reason it was picked. **Swap** compares mana value and roles. **Undo** and **Redo** work within the current editing session.
+3. Tap a mana curve bar or a role to filter the main deck. The totals include your commanders. The usual Commander import checks apply. A valid deck unlocks **Sample hand**, **Save locally** and **Build pod**. The sample shows the odds of two to four lands in a fresh seven and recalculates your chance of drawing a land after each draw.
+4. Under **Pod → Opponent decks**, choose a bracket limit or use **Match my deck**. Matching keeps compatible selections, prioritizes the same minimum bracket, then compares mana curves and land counts. You can undo the selection before starting. Difficulty and AI style are separate settings.
+
+The editor keeps up to six recent working lists per local profile, including unfinished decks. Reopen them through **Open deck**. Use **Save locally** to keep a finished copy separately. Guests find saved decks in **My Library**. Signed-in players find their device-only lists in **Deck builder → Open deck**.
+
+**Commander Draft** is a local four-player variant with three bots. Choose a supported precon commander and pass packs of spells from the bundled precons. The packs fit all four seats' colors. **Draft from packs** deals six rounds of 12 picks per player. The assistant suggests cuts and adds basic lands to make 100 cards including commanders. **Upgrade a precon** deals one round of eight picks for optional swaps. Review the reserve, swap cards, then save your own deck or build the pod. Saving that pod on **Review** keeps the four lists together.
+
+**Resume draft** restores your current pack, selection, picks and review edits after you leave or reload. Each profile has one active draft on this device and up to 32 swap undos. Building the pod clears the draft. Save the pod on the Review screen to return to that lineup.
+
+During Solo combat, **Spread by count** balances the number of attackers and **Spread by power** tries to balance their current power before blocks. With no selection, either option uses the remaining unassigned attackers. Existing assignments stay in place. Choose planeswalkers and battles manually. Check the counts and power by target, undo the spread or confirm the attack.
+
+Open **Rewards** to preview and compare designs, even before unlocking them. Equip a Sunwheel sleeve after one Solo win, an Aurora playmat after completing a Daily pod, or a Prism foil effect in hand after three Solo wins. Removing an equipped reward restores your previous design. Progress starts with newly completed games and stays in this browser.
+
 ## Import your deck
 
-Build or edit your list in a deck builder such as Moxfield, then copy its **plain-text export**. On the home screen, open **My Library**, paste the list under **Import your decklist here**, and press **Check decklist**. Once validation passes, choose **Save to My Library** and select the saved deck to continue through Deck → Pod → Review.
+To bring in a list from another deck builder such as Moxfield, copy its **plain-text export**. On the home screen, open **My Library**, paste the list under **Import your decklist here**, and press **Check decklist**. Once validation passes, choose **Save to My Library** and select the saved deck to continue through Deck → Pod → Review.
 
 The list must contain 100 cards including the commander or legal commander pair, and satisfy the engine's commander, color-identity, singleton, and card-support checks. Unknown, ineligible, or unsupported cards are reported before play; importing text does not implement new cards. The player UI accepts decklist text, not a Moxfield URL.
 
@@ -437,6 +456,18 @@ See [the complete import guide](docs/deck-import.md) for accepted formats, paire
 ## AI archetypes and custom skills
 
 The **Commander AI Engine V2** uses deterministic local heuristics and bounded search. It combines a deck's strategic profile with an opponent style, difficulty, legal actions, and the visible multiplayer threat picture. It receives a restricted player view; it does not consult an external model service.
+
+### How bots plan a turn
+
+At the opening, bots check whether their lands can pay for early spells, including repeated color requirements and the first activation of a mana rock. They account for the free Commander mulligan and compare the cards they can put on the bottom after a paid redraw. During the game they compare legal land drops against the actual costs of plays and answers in hand. They can use a quiet turn for a tapped land or leave two blue sources ready for a counterspell.
+
+Bots look for a winning split across multiple opponents and try to preserve a legal set of blocks against lethal attacks. They can hold removal when another spell already covers the threat, look below an uncounterable spell on the stack and respond to an attack that would end the game. The search is bounded, especially on large token boards. A bot can still miss a line.
+
+The [local decision report](reports/ai/decisions-2026-12-26.html) compares both versions by deck, style and first spell. Open the HTML file locally and select a deck name to see its opening cards. The [paired results](reports/ai/decisions-2026-12-26.json) include the seeds and aggregate measurements.
+
+For local regression checks, run `node scripts/ai-opening-audit.mjs 20 > hands.json` for 20 opening deals per built-in deck. Run `node scripts/ai-decision-league.mjs --workers=3` for a seeded rotation of four-bot games. Results are saved in `output/ai-decision-league`. Use `--resume` to retry failures or finish an interrupted rotation on the same code. Use a different `--out` directory for a different build. The match runner uses unpaced play. The focused decision tests also exercise search explicitly.
+
+To replay only the two large-board cases with turn-by-turn diagnostics, run `node scripts/ai-decision-league.mjs --only=31,38 --workers=2 --trace --out=output/ai-wide`. Each game has a default ten-minute limit, adjustable with `--timeout` in seconds.
 
 ### Build a pod with distinct opponents
 
@@ -722,6 +753,15 @@ npm run test:baseline
 ```
 
 On Windows PowerShell, substitute `npm.cmd` for `npm` in this section.
+
+To check the Solo editor, draft, combat and rewards together, run the following from the project root. The browser test uses Playwright with Chromium and reads project files directly from disk. Set `PLAYWRIGHT_MODULE` to a module URL if Playwright is installed outside the project.
+
+```bash
+node --test tests/deck-workshop.test.mjs tests/solo-workshop.test.mjs tests/solo-draft.test.mjs tests/combat-spread.test.mjs tests/solo-rewards.test.mjs
+node tests/browser/solo-workshop.mjs
+```
+
+Run `node scripts/check-solo-workshop.mjs` for the longer catalog check. It plays one seeded draft for every available starting list in both formats, checks all four seat records and rebuilds each full draft with selected cards pinned.
 
 | Command | Purpose |
 | --- | --- |

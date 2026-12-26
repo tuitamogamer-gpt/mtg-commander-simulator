@@ -11,9 +11,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const COLORS = ['W', 'U', 'B', 'R', 'G'];
   const TINT = { W: '#f0dfae', U: '#3d8fe6', B: '#8f5fc0', R: '#e5513a', G: '#38b25d', C: '#b5b0a6' };
   // The metal of each design, for the hairlines around the medallion.
-  const METAL = { obsidian: '#c9a45c', astral: '#c9d2de', ember: '#c98a58', briar: '#efc679', cinder: '#ffae57', tide: '#cee4fa' };
+  const METAL = { obsidian: '#c9a45c', astral: '#c9d2de', ember: '#c98a58', briar: '#efc679', cinder: '#ffae57', tide: '#cee4fa', sunwheel: '#ffe09b' };
   // Map the classic portrait into each illustrated frame's inner bezel.
-  const BEZEL = { briar: 122, cinder: 89, tide: 101 };
+  const BEZEL = { briar: 122, cinder: 89, tide: 101, sunwheel: 116 };
   const WIDTH = 600, HEIGHT = 840, CX = 300, CY = 405, RADIUS = 146;
   const KEEP = 16;
   const identities = new WeakMap();
@@ -40,7 +40,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // Two copies of one deck at a table: a later seat takes the next design,
   // so the two sleeves still differ.
   function frameFor(player, identity) {
-    const backs = U.CARD_BACKS || [], chosen = U.selectedCardBack?.() || backs[0];
+    const backs = U.CARD_BACKS?.filter(U.cosmeticAvailable) || [], chosen = U.selectedCardBack?.() || backs[0];
     const seats = player.game?.players || [], seat = seats.indexOf(player);
     const signature = identity.names.join(' + ');
     const earlier = seat > 0 ? seats.slice(0, seat).filter(other => identityOf(other)?.names.join(' + ') === signature).length : 0;

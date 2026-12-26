@@ -207,6 +207,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const copy = node('span', 'settingsactioncopy'); copy.append(node('span', '', 'Card backs'), node('small', '', U.selectedCardBack().label));
       backs.append(thumb, copy, icon('next')); backs.onclick = () => { if (isCurrent()) { ui.quickMenuOpen = 'cardbacks'; ui.render(); } }; art.appendChild(backs);
       action(art, 'Arena background', 'playmat'); action(art, 'Playmats', 'cards'); action(art, 'Music & sound', 'mana');
+      if (U.openSoloRewards && !ui.liveSession && !game.onlinePresentation && !ui.diagnosticReplay) {
+        const progress = U.soloRewardProgress();
+        const rewards = node('button', 'quickmenuitem settingsaction');
+        rewards.type = 'button';
+        rewards.dataset.testid = 'solo-rewards';
+        const detail = node('span', 'settingsactioncopy');
+        detail.append(node('span', '', 'Solo rewards'), node('small', '', `${progress.unlocked.length} of 3 unlocked`));
+        rewards.append(icon('crown'), detail, icon('next'));
+        rewards.onclick = () => { if (isCurrent()) U.openSoloRewards(ui); };
+        art.appendChild(rewards);
+      }
       const combat = section('Combat');
       toggle(combat, 'combat-animation', 'Combat animation', 'Show attacks and damage as they happen. Replay stays available.', ui.combatAnimationEnabled !== false, value => {
         ui.combatAnimationEnabled = value; return U.setCombatAnimationPreference(value);
@@ -331,7 +342,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         button.setAttribute('aria-pressed', String(selected)); button.querySelector('.cardbackselected').textContent = selected ? 'Selected' : 'Select';
       });
     };
-    for (const back of U.CARD_BACKS) {
+    for (const back of U.CARD_BACKS.filter(U.cosmeticAvailable)) {
       const button = node('button', 'cardbackchoice'); button.type = 'button'; button.dataset.cardBack = back.id; button.setAttribute('aria-label', `${back.label} card back`);
       const art = node('img', 'cardbackpreview'); art.src = back.url; art.alt = ''; art.width = 600; art.height = 840; art.decoding = 'async';
       const copy = node('span', 'cardbackchoicecopy'); copy.append(node('b', '', back.label));

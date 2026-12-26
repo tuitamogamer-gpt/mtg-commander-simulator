@@ -769,6 +769,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return match ? Number(match[1]) : 1;
   }
 
+  MTG.deckCopyLimit = allowedCopies;
+
   function normalizedMechanic(keyword) {
     const value = String(keyword || '').trim().toLowerCase();
     return value.startsWith('ward ') ? 'ward' : value;

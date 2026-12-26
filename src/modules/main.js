@@ -224,6 +224,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   function renderMainMenu() {
+    U.releaseWorkshopDecks?.();
     refreshSetupFavorites = null;
     const root = $('#setup');
     const bootPage = root.querySelector('.mainmenu-boot');
@@ -385,9 +386,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             </div>
           </form>
           <aside>
-            <span>BUILD ELSEWHERE</span>
+            <span>TEXT IMPORT</span>
             <h3>Need a decklist?</h3>
-            <p>Export a text list from Moxfield, Archidekt or Arena. Commander Simulator is the play table, not the deck builder.</p>
+            <p>Export a text list from Moxfield, Archidekt or Arena, or open Deck builder to start on this device.</p>
             <a href="https://moxfield.com/" target="_blank" rel="noopener noreferrer">Build your deck on Moxfield <b aria-hidden="true"><svg class="ui-arrow-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 18 18 6M6 6h12v12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"></path></svg></b></a>
             <ul>
               <li>Put one or two commanders under a Commander heading, or mark them with <code>*CMDR*</code>.</li>
@@ -520,6 +521,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         overlay.remove();
         document.body.classList.remove('mainmenu-dialog-open');
       };
+      dialog.querySelector('.decklibrarynav').after(workshopActions(close));
       const setDirty = () => {
         validatedText = '';
         validatedName = '';
@@ -787,6 +789,25 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   MTG.showSetup = renderSetup;
 
+  function openWorkshop(trigger, options, leave) {
+    return U.openWorkshop({ ...options, trigger, onPod(records) {
+      leave?.();
+      renderSetup({ mode: 'solo', workshopRecords: records });
+    } });
+  }
+  function workshopActions(leave) {
+    const bar = el('div', 'wk-actions');
+    for (const [label, action] of [['Deck builder', 'build'], ['Commander Draft', 'draft'], ['Rewards', 'rewards']]) {
+      const item = el('button', '', label);
+      item.type = 'button';
+      item.dataset.workshop = action;
+      item.setAttribute('aria-haspopup', 'dialog');
+      item.onclick = () => action === 'rewards' ? U.openSoloRewards() : openWorkshop(item, {draft: action === 'draft'}, leave);
+      bar.append(item);
+    }
+    return bar;
+  }
+
   MTG.startQuickMatch = code => {
     const pod = U.decodeQuickMatch(code);
     if (!pod || [pod.deck, ...pod.aiDecks].some(name => !U.DECKS[name] || U.DECKS[name].custom)) {
@@ -816,6 +837,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     document.body.classList.remove('deck-spotlight-open');
     const nDecks = Object.keys(MTG.DECKS).filter(d => !MTG.DECKS[d].custom).length;
     const initialMode = options.mode === 'online' ? 'online' : 'solo';
+    const workshopRecords = options.workshopRecords || [];
+    U.releaseWorkshopDecks(workshopRecords);
+    const localRecord = name => workshopRecords.find(record => record.name === name);
     // Setup V3: zadatak je podijeljen u tri jasna koraka, bez gubitka naprednih opcija.
     const head = el('div', 'menuhead');
     head.innerHTML = `
@@ -854,7 +878,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     const state = {
       deck: null, ai: initialMode === 'online' ? 0 : 3, livePlayers: 2, mode: initialMode, difficulty: 'normal', seed: '',
-      aiDecks: ['', '', ''],
+      aiDecks: workshopRecords.length === 4 ? workshopRecords.slice(1).map(r => r.name) : ['', '', ''],
+      workshopRecords, botBracket: 0,
       aiStyles: ['random', 'random', 'random'],
       commanders: [], aiRandomCommanders: false, sumPartnerDamage: false,
       diplomacyEnabled: false,
@@ -927,11 +952,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         pace: '100 cards', complexity: 'Engine checked',
         plan: 'Choose the number of opponents, their decks and AI styles, then review the table before starting.',
         mulligan: 'Review your opening hand when the game begins. You can keep it or take a mulligan.',
-        tip: 'Your saved deck stays in My Library. Pod choices only apply to this game and do not change the saved list.',
+        tip: 'Pod choices only apply to this game. They do not change your original deck.',
         keys: deck.cards.filter(row => !deck.commanders?.includes(row.name) && row.name !== deck.commander && !(MTG.DEFS[row.name]?.types || []).includes('Land')).slice(0, 3).map(row => row.name),
       } : null);
       const route = deck?.custom ? [
-        { label: 'SAVED DECK', title: 'Your list is ready', text: U.getImportedDeckLibrary().source === 'account' ? 'Saved to your account. Find it in My Library after signing in, including on another device.' : 'Saved in this browser. Sign in before importing if you want to keep a deck on your account.' },
+        localRecord(name) ? { label: 'SOLO', title: 'Your list is ready', text: 'This copy is available for this table. Use Edit copy to save a separate deck.' } :
+          { label: 'SAVED DECK', title: 'Your list is ready', text: U.getImportedDeckLibrary().source === 'account' ? 'Saved to your account. Find it in My Library after signing in, including on another device.' : 'Saved in this browser. Sign in before importing if you want to keep a deck on your account.' },
         { label: 'BUILD THE POD', title: 'Choose your opponents', text: 'Pick 1–3 local AI opponents, their decks, styles and difficulty.' },
         { label: 'REVIEW', title: 'Start when you are ready', text: 'Confirm your choices on the Review screen. Opening this deck does not start a match.' },
       ] : guide && MTG.DECK_GUIDE_ROUTES[guide.route];
@@ -1145,6 +1171,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         } else if (returnFocus && returnFocus.isConnected) returnFocus.focus({ preventScroll: true });
       };
       dialog.querySelector('.deckspotlightclose').onclick = () => close('deck');
+      if (state.mode === 'solo') {
+        const edit = el('button', 'wk-edit', 'Edit copy');
+        edit.type = 'button';
+        edit.onclick = () => openWorkshop(edit, { deck, commanders }, () => close('deck'));
+        const tools = el('div','wk-copy');
+        const report = U.soloBracketReport(deck);
+        const label = 'Minimum bracket ' + report.minimum;
+        tools.append(edit);
+        if (report.minimum > 2) {
+          const details = el('details', '', '<summary>' + label + '</summary>');
+          for (const message of U.bracketProblems(report, report.minimum - 1)) {
+            details.append(el('small', '', esc(message)));
+          }
+          tools.append(details);
+        } else tools.append(el('small', '', label));
+        dialog.querySelector('.deck-collection').prepend(tools);
+      }
       dialog.querySelector('.deckcompare-open').onclick = event => {
         openComparison(event.currentTarget, name, () => close('deck'));
       };
@@ -1166,8 +1209,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     const deckCatalog = Object.entries(MTG.DECKS).flatMap(([name, deck]) => {
       const libraryEntry = deck.custom && U.getImportedDeckLibrary().entries.find(entry => entry.name === name && entry.ready);
-      if (deck.custom && !libraryEntry) return [];
-      const commanders = libraryEntry ? libraryEntry.commanders.slice() : MTG.defaultCommanders(deck, MTG.DEFS);
+      if (deck.custom && !libraryEntry && !localRecord(name)) return [];
+      const commanders = (libraryEntry || localRecord(name))?.commanders.slice() || MTG.defaultCommanders(deck, MTG.DEFS);
       return [{ ...U.deckExplorerRecord(name, deck, MTG.DECK_META[name], commanders), deck, libraryEntry,
         complexity: U.DECK_GUIDES[name]?.complexity || 'Custom deck' }];
     });
@@ -1181,6 +1224,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <button type="button" class="surprisedeck">${U.icon('cards')} Surprise me</button>
       </div>`);
     left.appendChild(explorerHead);
+    if (initialMode === 'solo') left.append(workshopActions());
     const discovery = el('details', 'deckdiscovery', '<summary>Discover<span>Playstyles, recent decks &amp; saved pods</span></summary>');
     explorerHead.prepend(discovery);
     const savedPodShelf = el('section', 'savedpodshelf');
@@ -1315,6 +1359,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       entry.setAttribute('role', 'listitem');
       entry.dataset.deck = name;
       if (libraryEntry) entry.dataset.importedDeckId = libraryEntry.id;
+      if (localRecord(name)) entry.dataset.workshopDeck = 'true';
       entry.dataset.name = record.searchText;
       entry.dataset.colors = record.colors.join('');
       entry.dataset.strategy = record.strategy;
@@ -1326,7 +1371,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       card.setAttribute('aria-label', `${name}, led by ${commanders.join(' and ')}${newest ? ', newest release' : ''}. Select deck and open guide`);
       card.innerHTML = `
         <div class="deckcardheading">
-          <span class="deckedition"><span class="deckeditionlabel">${libraryEntry ? 'My Library' : 'Precon'}${year ? ` · ${esc(year)}` : ''}</span>${newest ? ` <span class="decknew">${record.preview ? 'New · preview' : 'New'}</span>` : ''}</span>
+          <span class="deckedition"><span class="deckeditionlabel">${libraryEntry ? 'My Library' : localRecord(name) ? 'Solo' : 'Precon'}${year ? ` · ${esc(year)}` : ''}</span>${newest ? ` <span class="decknew">${record.preview ? 'New · preview' : 'New'}</span>` : ''}</span>
           <span class="deckselectedmark"><b>✓</b> Selected</span>
           <div class="deckname">${esc(name)}</div>
         </div>
@@ -1365,7 +1410,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         state.deck = name;
         state.importedDeckId = libraryEntry ? libraryEntry.id : null;
         state.importedLibraryOwner = libraryEntry ? currentImportedLibraryOwner() : null;
-        state.commanders = libraryEntry ? libraryEntry.commanders.slice() : MTG.defaultCommanders(deck, MTG.DEFS);
+        state.commanders = commanders.slice();
+        if (localRecord(name) && state.mode === 'online') setMatchMode('solo');
         // Shortcuts can select a deck on another page, including a saved pod.
         if (entry.hidden && !goToPod) {
           if (!browseResult.matches.includes(record)) clearFilters();
@@ -1373,8 +1419,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           filterDecks({ resetPage: false });
         }
         const liveChoice = matchType.querySelector('[data-mode="online"]');
-        liveChoice.disabled = false;
-        liveChoice.title = libraryEntry
+        liveChoice.disabled = !!localRecord(name);
+        liveChoice.title = localRecord(name) ? 'Workshop decks are local to this Solo table.' : libraryEntry
           ? 'Your imported list travels with your seat so the host can build it.' : '';
         deckList.querySelectorAll('.deckcard').forEach(c => {
           c.classList.remove('selected');
@@ -1803,17 +1849,69 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       random: 'Each bot receives a random personality, revealed in game.',
     };
     const pickOpponentDeck = U.createDeckPicker();
+    const bracketFilter = el('div', 'wk-bracket',
+      '<label for="wk-bot-bracket">Opponent decks</label><select id="wk-bot-bracket" aria-label="Opponent bracket"><option value="0">Any bracket</option></select>' +
+      '<button type="button" class="wk-match">Match my deck</button><button type="button" class="wk-revert" hidden>Undo</button>' +
+      '<small role="status"></small>');
+    const brackets = bracketFilter.querySelector('select');
+    const matchDeck = bracketFilter.querySelector('.wk-match');
+    const revertDecks = bracketFilter.querySelector('.wk-revert');
+    const selectedSeats = () => ({ botBracket:state.botBracket, aiDecks:state.aiDecks.slice() });
+    const matchStamp = () => JSON.stringify([state.deck, state.ai, selectedSeats()]);
+    let priorSeats = null;
+    const showChange = (previous, message) => {
+      brackets.value = String(state.botBracket);
+      priorSeats = {previous, message, stamp:matchStamp()};
+      renderBotStyles();
+    };
+    revertDecks.onclick = () => {
+      if (priorSeats?.stamp !== matchStamp()) return;
+      Object.assign(state,priorSeats.previous);
+      brackets.value = String(state.botBracket);
+      priorSeats = null;
+      renderBotStyles();
+      matchDeck.focus({preventScroll:true});
+    };
+    matchDeck.title = 'Fill random seats with precons close to your minimum bracket and mana curve. Keep compatible decks.';
+    matchDeck.onclick = () => {
+      if (!state.deck || state.mode !== 'solo') return;
+      const previous = selectedSeats();
+      const next = U.matchSoloOpponents(state);
+      const count = next.aiDecks.slice(0,state.ai).filter((name,i) => name !== previous.aiDecks[i]).length;
+      Object.assign(state,next);
+      showChange(previous,count ? 'Matched ' + count + (count === 1 ? ' seat' : ' seats') + ' by bracket and mana curve.' :
+        'Your selected decks already fit this bracket.');
+    };
+    for (const n of [2,3,4,5]) brackets.add(new Option('Fits ' + U.bracketLabel(n), n));
+    brackets.onchange = () => {
+      const previous = selectedSeats();
+      state.botBracket = Number(brackets.value);
+      if (state.botBracket) state.aiDecks = state.aiDecks.map(name => name && U.DECKS[name] &&
+        U.soloFitsBracket(U.DECKS[name],state.botBracket) ? name : '');
+      const removed = previous.aiDecks.filter((name,i) => name && !state.aiDecks[i]).length;
+      showChange(previous,removed ? removed + (removed === 1 ? ' deck exceeds' : ' decks exceed') +
+        ' this bracket. Those seats will draw matching decks.' : '');
+    };
+    const fits = name => !state.botBracket || U.soloFitsBracket(U.DECKS[name],state.botBracket);
     const renderBotStyles = (focusSeat = null, dealt = false) => {
       botStyles.innerHTML = '';
+      bracketFilter.hidden = state.mode === 'online';
+      if (priorSeats?.stamp !== matchStamp()) priorSeats = null;
+      matchDeck.disabled = !state.deck;
+      revertDecks.hidden = !priorSeats || JSON.stringify(priorSeats.previous) === JSON.stringify(selectedSeats());
       updatePodSummary();
       const botNames = ['AI Dragon', 'AI Wolf', 'AI Raven'];
-      const deckNames = Object.keys(MTG.DECKS).filter(name => !MTG.DECKS[name].custom).sort((a, b) => a.localeCompare(b));
+      const deckNames = Object.keys(MTG.DECKS).filter(name => !MTG.DECKS[name].custom && fits(name)).sort((a, b) => a.localeCompare(b));
+      bracketFilter.querySelector('small').textContent = state.deck && U.DECKS[state.deck]
+        ? 'Your minimum bracket is ' + U.soloBracketReport(U.DECKS[state.deck]).minimum + '. ' +
+          (priorSeats?.message || (state.botBracket ? deckNames.filter(name => name !== state.deck).length +
+            ' opposing precons fit this limit.' : 'Match fills random seats by bracket and mana curve.')) : '';
       // Decks the player imported are offered to bots too, but only while the
       // list is ready in My Library — a broken or removed list must never be
       // dealt to a seat. Online bot decks are configured in the lobby.
       const importedDeckNames = state.mode === 'online' ? [] : (MTG.getImportedDeckLibrary?.() || { entries: [] })
         .entries.filter(entry => entry.ready && MTG.DECKS[entry.name]?.custom)
-        .map(entry => entry.name).sort((a, b) => a.localeCompare(b));
+        .map(entry => entry.name).filter(fits).sort((a, b) => a.localeCompare(b));
       for (let i = 0; i < state.ai; i++) {
         const config = el('div', 'botconfig');
         config.dataset.seat = String(i + 2);
@@ -1847,7 +1945,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           }
           badge.title = style?.description || STYLE_DESC[k] || '';
         };
-        const identity = el('div', 'botidentity', `<span class="botname">${esc(botNames[i])}</span><small>AI opponent</small>`);
+        const details = deck ? 'Min. B' + U.soloBracketReport(deck).minimum + ' · ' + U.deckManaCurve(deck).average.toFixed(1) + ' avg. mana' : 'AI opponent';
+        const identity = el('div', 'botidentity', `<span class="botname">${esc(botNames[i])}</span><small>${esc(details)}</small>`);
         const seatNumber = el('span', 'botseatnumber', `0${i + 2}`);
         seatNumber.setAttribute('aria-label', `Seat ${i + 2}`);
         const fields = el('div', 'botfields');
@@ -1865,7 +1964,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         deal.onclick = () => {
           // Keep seat assignments (including those hidden by Duel) and
           // exclude imported lists, just like in-game random selection.
-          const pool = deckCatalog.filter(item => !item.deck.custom && !unavailable.has(item.name));
+          const pool = deckCatalog.filter(item => !item.deck.custom && !unavailable.has(item.name) && fits(item.name));
           const next = pickOpponentDeck(pool, state.aiDecks[i]);
           if (!next) return;
           state.aiDecks[i] = next.name;
@@ -1874,13 +1973,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         };
         preview.appendChild(deal);
         const addDeckOption = (deckName, group) => {
-          const option = el('option', '', deckName);
-          option.value = deckName;
+          const option = new Option(deckName, deckName);
           option.disabled = unavailable.has(deckName);
           option.selected = state.aiDecks[i] === deckName;
           (group || deckSelect).appendChild(option);
         };
         for (const deckName of deckNames) addDeckOption(deckName);
+        if (workshopRecords.length && state.mode === 'solo') {
+          const group = el('optgroup');
+          group.label = 'This Solo table';
+          for (const record of workshopRecords) if (!importedDeckNames.includes(record.name) && fits(record.name)) addDeckOption(record.name, group);
+          deckSelect.append(group);
+        }
         if (importedDeckNames.length) {
           const group = el('optgroup');
           group.label = 'From My Library';
@@ -2182,7 +2286,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     podSeatIntro.append(cmdBox, matchType);
     commanderLabel.remove();
     podStage.prepend(podSeatIntro);
-    podOpponents.append(opponentsLabel, livePlayerRow, aiRow, botStatus, botStyles, livePodInfo);
+    podOpponents.append(opponentsLabel, livePlayerRow, aiRow, bracketFilter, botStatus, botStyles, livePodInfo);
     podTableOptions.append(difficultyLabel, diffRow, diffNote);
     podConfiguration.append(podOpponents, podTableOptions);
     podSeatIntro.after(podConfiguration);
@@ -2213,6 +2317,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     right.appendChild(reviewStage);
 
     const renderReviewStage = () => {
+      if (state.mode === 'solo' && state.botBracket) {
+        state.aiDecks.splice(0, state.ai, ...U.soloBracketSeats(state));
+        renderBotStyles();
+      }
       const botNames = ['AI Dragon', 'AI Wolf', 'AI Raven'];
       const seats = state.mode === 'online'
         ? Array.from({ length: state.livePlayers }, (_, index) => [
@@ -2472,10 +2580,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         importFile.value = '';
       }
     };
-    const applySavedPod = pod => {
+    const applySavedPod = async pod => {
+      if (pod.setup.workshopRecords?.length) {
+        const owner = currentImportedLibraryOwner();
+        try {
+          await U.ensureFullCatalog();
+          if (!savedPodShelf.isConnected || currentImportedLibraryOwner() !== owner) return;
+          const { snapshot, records } = U.reopenWorkshopPod(pod.setup);
+          renderSetup({ mode:'solo', workshopRecords:records, restoredPod:{ setup:snapshot } });
+        } catch (e) {
+          savedPodShelf.querySelector('.savedpodstatus').textContent = e.message;
+        }
+        return;
+      }
       const entry = [...deckList.querySelectorAll('.deckentry')].find(item => item.dataset.deck === pod.setup.deck);
       if (!entry) { savedPodShelf.querySelector('.savedpodstatus').textContent = 'This deck is unavailable. Open My Library to check its support.'; return; }
       const snapshot = U.podSnapshot(pod.setup);
+      state.botBracket = snapshot.botBracket;
+      brackets.value = String(state.botBracket);
       state.applyingReplay = true;
       entry.querySelector('.deckcard').click();
       state.applyingReplay = false;
@@ -2544,6 +2666,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     setSetupStage('deck');
     filterDecks();
+    if (options.restoredPod) void applySavedPod(options.restoredPod);
+    else if (workshopRecords.length) deckCatalog.find(record => record.name === workshopRecords[0].name).selectForPod();
     if (options.importedDeckId) {
       const saved = U.getImportedDeckLibraryEntry(options.importedDeckId);
       const selectedEntry = [...deckList.querySelectorAll('.deckentry')].find(entry => entry.dataset.deck === saved?.name);
@@ -2922,7 +3046,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       createdAt: matchCreatedAt,
       // Continue may enter the table before My Library finishes loading.
       // Preserve the validated lists carried by that saved match.
-      importedDecks: resumeSave?.setup.importedDecks || [],
+      importedDecks: resumeSave?.setup.importedDecks ||
+        (state.workshopRecords || []).filter(r => [state.deck, ...aiDecks].includes(r.name)),
     };
     // A checkpoint now carries the list of every imported deck at the table, so
     // Continue can rebuild the match. A resumed table also retains its carried
@@ -3040,6 +3165,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     completeAccountMatch = () => {
       if (!state.diagnosticReplay && saveSetup && (g.gameOver || ui.me?.lost)) {
         MTG.recordDailyResult?.(saveSetup, g.winner === ui.me, g.turnNo);
+        ui.soloRewards ||= MTG.recordSoloRewards?.(saveSetup, g.winner === ui.me, matchId);
       }
       if (accountCheckpointEnabled && !gameAccountOwnerId) {
         globalThis.MTGAccount?.clearLocalRecovery?.('guest', { matchId });
@@ -3188,6 +3314,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         deck: state.deck,
         importedDeckId: state.importedDeckId,
         importedLibraryOwner: state.importedLibraryOwner,
+        workshopRecords: saveSetup.importedDecks,
         ai: state.ai,
         mode: 'solo',
         difficulty: state.difficulty,
@@ -5981,7 +6108,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (owner === importedLibraryOwner) return;
     const previousOwner = activeGameLibraryOwner || importedLibraryOwner;
     hideImportedLibraryWhileOwnerChanges();
-    if (!window._game && $('#setup')?.querySelector('[data-imported-deck-id]')) renderSetup({ mode: 'solo' });
+    if (!window._game && $('#setup')?.querySelector('[data-imported-deck-id], [data-workshop-deck]')) renderSetup({ mode: 'solo' });
     if (window._game) {
       // Any seat may now hold an imported deck, so a rematch is unsafe as soon
       // as one of them belongs to a library that just changed hands.

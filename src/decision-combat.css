@@ -13,6 +13,113 @@
 #game.command-table .ct-combat-undo:not(:disabled):hover {
   background: rgba(var(--ds-accent-rgb), .14);
 }
+#game.command-table .ct-combat-spread:not(:disabled) {
+  color: var(--ds-text);
+  border-color: var(--ds-line);
+  background: var(--ds-panel-raised);
+}
+#game.command-table .ct-spread-pair { display: grid; gap: 4px; }
+body.game-active #game.command-table .ct-spread-pair .ct-combat-spread {
+  min-height: 36px;
+  padding: 6px 9px;
+  white-space: nowrap;
+  font: 650 12px/1.2 var(--ds-font-body);
+  letter-spacing: 0;
+  text-transform: none;
+}
+@media (min-width: 901px) {
+  #game.command-table .ct-defender-choice.ct-defender-preview { flex-basis: 142px; }
+  #game.command-table .ct-defender-preview .ct-defender-identity small {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+  }
+}
+@media (min-width: 901px) and (max-width: 1270px) {
+  body.game-active #game.command-table .ct-combat-prompt .btnrow.ct-with-spread {
+    display: grid;
+    grid-template-columns: auto auto auto auto;
+    gap: 4px;
+  }
+  #game.command-table .ct-with-spread .ct-spread-pair { grid-column: 3 / 5; grid-template-columns: 1fr 1fr; }
+  #game.command-table .ct-with-spread .ct-combat-undo { grid-column: 2; }
+  #game.command-table .ct-with-spread .primary { grid-column: 4; }
+  body.game-active #game.command-table .ct-combat-prompt .ct-with-spread > .pbtn { padding-inline: 8px; }
+}
+@media (min-width: 901px) and (max-width: 1030px) {
+  body.game-active #game.command-table .ct-combat-prompt .btnrow.ct-with-spread {
+    grid-template-columns: auto auto auto;
+  }
+  #game.command-table .ct-with-spread .ct-spread-pair { grid-template-columns: auto; grid-column: 3; }
+  #game.command-table .ct-with-spread .ct-combat-undo { grid-column: 1; }
+  #game.command-table .ct-with-spread .primary { grid-column: 3; }
+  #game.command-table .ct-combat-prompt:has(.ct-with-spread) .ct-combat-copy { flex-wrap: wrap; gap: 2px 6px; }
+}
+@media (max-width: 900px) {
+  #game.command-table .ct-mobile-combat .ct-spread-pair {
+    grid-template-columns: 1fr 1fr;
+    margin-top: 6px;
+  }
+  body.game-active #game.command-table .ct-mobile-combat .ct-spread-pair .ct-combat-spread {
+    min-height: 44px;
+    border-radius: 9px;
+  }
+  #game.command-table .ct-solo-defenders .ct-partial-choice {
+    font-size: 11px;
+    color: var(--ds-copy);
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  /* Keep all three opponent seats in view. Extra destinations such as
+     planeswalkers stay in the same horizontally scrollable row. */
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders {
+    gap: 4px;
+    padding-inline: 6px;
+    scroll-padding-inline: 6px;
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders .ct-defender-choice {
+    flex: 0 0 calc((100% - 8px) / 3);
+    max-width: none;
+    gap: 3px;
+    padding: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders[data-columns="2"] .ct-defender-choice {
+    flex-basis: calc((100% - 4px) / 2);
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders[data-columns="1"] .ct-defender-choice {
+    flex-basis: 100%;
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders small {
+    font-size: 11px;
+    line-height: 1.15;
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders .ct-defender-allocation {
+    margin-top: auto;
+    font-size: 11px;
+    color: var(--ds-copy);
+  }
+  #game.command-table.ct-phone .ct-mobile-combat .ct-solo-defenders .has-attackers .ct-defender-allocation {
+    color: var(--ds-accent-bright);
+    font-weight: 750;
+  }
+}
+@media (max-width: 440px) {
+  body.game-active #game.command-table .ct-combat-prompt .btnrow.ct-with-spread {
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 3px;
+  }
+  body.game-active #game.command-table .ct-combat-prompt .btnrow.ct-with-spread > .pbtn {
+    flex: 1 0 auto;
+    min-width: 44px;
+    padding-inline: 4px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  body.game-active #game.command-table .ct-combat-prompt .btnrow.ct-with-spread > .primary {
+    min-width: 78px;
+  }
+}
 #game.command-table .ct-battle-copy .ct-battle-coverage {
   display: inline-block;
   margin-left: 6px;

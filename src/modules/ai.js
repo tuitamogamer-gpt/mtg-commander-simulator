@@ -739,9 +739,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     mulligan(g, q) {
+      if (U.botOpeningRedraw) return U.botOpeningRedraw(q.player, q);
       const lands = q.player.hand.filter(c => c.is('Land')).length;
-      const mullsSoFar = q.mulls + (q.free ? 0 : 1);
-      if (q.player.hand.length <= 5) return false;
+      if (q.player.hand.length - (q.mulls || 0) <= 5) return false;
       if (lands >= 2 && lands <= 5) return false;
       const cheap = q.player.hand.filter(c => !c.is('Land') && U.mv(c.def.cost || '') <= 2).length;
       if (lands === 1 && cheap >= 3 && q.player.hand.length <= 7 && !q.free) return false;
@@ -750,6 +750,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     bottomCards(g, q) {
       const p = q.player;
+      if (U.botOpeningBottom) return U.botOpeningBottom(p, q.n);
       const sorted = p.hand.slice().sort((a, b) => this.cardValue(g, a) - this.cardValue(g, b));
       // keep ~3 lands
       const lands = p.hand.filter(c => c.is('Land'));

@@ -49,7 +49,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   // Chance of two through four lands in a fresh seven, before mulligans.
   // The command zone is outside the library, including partner commanders.
-  function openingOdds(library, lands) {
+  MTG.openingLandOdds = function (library, lands) {
     if (library < 7) return null;
     const choose = (n, k) => {
       if (k > n) return 0;
@@ -58,7 +58,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return value;
     };
     return [2, 3, 4].reduce((sum, k) => sum + choose(lands, k) * choose(library - lands, 7 - k), 0) / choose(library, 7);
-  }
+  };
 
   MTG.compareDecks = (first, second) => {
     const rows = new Map();
@@ -77,7 +77,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (cardTypes.includes('Land')) libraryLands += n;
         }
       }
-      return {curve: MTG.deckManaCurve(deck), types, library, opening: openingOdds(library, libraryLands)};
+      return {curve: MTG.deckManaCurve(deck), types, library, opening: MTG.openingLandOdds(library, libraryLands)};
     });
     // Compare names, keeping each list's physical quantity. A Forest with
     // ten copies on one side and three on the other is one shared name.
