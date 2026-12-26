@@ -996,6 +996,32 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return Object.hasOwn(STANDARD_PLANS, key) ? STANDARD_PLANS[key] : STANDARD_PLANS.midrange;
   }
 
+  // Bitter Triumph offers the payment and the card as separate decisions.
+  // Both should see the same upside of putting a large creature in the yard.
+  MTG.standardReanimationDiscard = function (game, player, q) {
+    if (game.format !== 'standard') return null;
+    const hint = q.aiHint || {};
+    if (hint.kind !== 'bitterTriumphCost' &&
+        (!['addlDiscard', 'cleanupDiscard'].includes(hint.kind) || q.min !== 1 || q.max !== 1)) return null;
+    // Match unrestricted spells such as Zombify and Rite of the Moth. A
+    // return to hand or a mana-value-limited spell cannot pay off this plan.
+    const spell = player.hand.find(c => c !== hint.card && (c.is('Instant') || c.is('Sorcery')) &&
+      /^Return target creature card from your graveyard to the battlefield\b/i.test(c.def.oracle));
+    if (!spell) return null;
+    const target = (q.from || player.hand).filter(c => c !== hint.card && c.zone === 'hand' &&
+      c.owner === player && c.is('Creature') && c.mv >= 6 && c.mv > spell.mv &&
+      !hint.keepTargets?.includes(c) && (!hint.canPayRemaining || hint.canPayRemaining([c])))
+      .sort((a,b) => b.mv - a.mv || a.iid - b.iid)[0];
+    if (!target || player.graveyard.some(c => c.is('Creature') && c.mv >= target.mv)) return null;
+    for (const source of game.bf()) {
+      if (source.cur.abilitiesDisabled) continue;
+      if (source.ctrl !== player && source.def.opponentGraveyardVoid) return null;
+      if (source.def.oracleZoneReplacements?.some(rule => U.OracleV8ZoneReplacements.matches(
+        game, rule, source, source.ctrl, target, game.snapshot(target, false), 'hand', source.zoneVersion))) return null;
+    }
+    return target;
+  };
+
   // The generic ability scorer charges for sacrificing a permanent. A Map
   // exists for that payment. Rank it before the reveal using only the board,
   // our hand and library size, then use the same plan to choose its target.
@@ -3365,6 +3391,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     } else if (q.type === 'chooseCards') {
       if (q.max === 0) return [{kind: 'chooseCards', picks: []}];
+      const reanimate = MTG.standardReanimationDiscard(game, player, q);
+      if (reanimate) return [{kind: 'chooseCards', picks: [reanimate]}];
       if (tapChoiceKinds.has(q.aiHint?.kind) && Number.isInteger(q.min)) {
         const defense = tapDefense(game, player);
         const picks = tapPayment(game, player, q.from || [], q.min, defense);
@@ -8319,7 +8347,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       } else if (hintKind === 'bitterTriumphCost') {
         const cheapest = player.hand.filter(card => card !== q.aiHint.card)
           .map(card => cardDefinitionValue(card.def)).sort((a, b) => a - b)[0];
-        if (action.value === 'discard') breakdown.choice = Number.isFinite(cheapest) ? -cheapest : -100;
+        if (action.value === 'discard') breakdown.choice = MTG.standardReanimationDiscard(game, player, q)
+          ? 8 : Number.isFinite(cheapest) ? -cheapest : -100;
         else {
           const lifeCost = Number(q.aiHint.life || 3);
           breakdown.choice = -lifeCost * (player.life <= 8 ? 3 : player.life <= 15 ? 1.25 : 0.55);

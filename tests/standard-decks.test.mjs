@@ -33,12 +33,46 @@ test('every Standard preset is a distinct legal 60 + 15, round-trips through pla
     assert.ok(v.ok, deck.name + ' — ' + v.errors.join(' '));
     assert.equal(v.mainCount, 60);
     assert.equal(v.sideCount, 15);
+    assert.ok(deck.opening?.trim(), deck.name + ' opening hand guide');
     assert.equal(v.deck.colors.join(''), deck.colors.join(''), deck.name);
     assert.ok(size(deck, 'cards', deck.cover));
     assert.equal(M.DECKS[deck.name], undefined);
     const second = imported(D.exportText(deck));
     assert.ok(second.ok, second.errors.join(' '));
     assert.equal(D.exportText(second.deck), D.exportText(deck));
+  }
+});
+
+test('two-color precons can cast their key one-drops on turn one from at least 12 lands', async () => {
+  // Play each distinct land by itself. A Verge needs its other land type
+  // for the second color and the AI must choose to pay for a shock land.
+  for (const [key, spell] of [
+    ['gruul-landfall', 'Llanowar Elves'], ['gruul-dragons', 'Llanowar Elves'],
+    ['simic-frogs', 'Valley Mightcaller'], ['golgari-value', 'Llanowar Elves'],
+    ['boros-tokens', 'Novice Inspector'], ['orzhov-bats', 'Ruin-Lurker Bat'],
+    ['azorius-auras', 'Optimistic Scavenger'], ['dimir-flash', 'Spyglass Siren'],
+    ['izzet-prowess', 'Elusive Otter'], ['rakdos-sacrifice', 'Fear of Lost Teeth'],
+  ]) {
+    const deck = D.presets.find(d => d.id === 'standard-' + key);
+    assert.ok(size(deck, 'cards', spell));
+    let sources = 0;
+    for (const {name,n} of deck.cards.filter(c => M.DEFS[c.name].types.includes('Land'))) {
+      const game = new M.Game({format:'standard', seed:17, paced:false});
+      const bot = game.addPlayer('Bot', deck, null, true);
+      const other = game.addPlayer('Rival', deck, null, true);
+      for (const p of [bot,other]) p.controller = new M.AIController(p, {difficulty:'normal'});
+      game.turnNo = 1;
+      game.turnPlayer = bot;
+      game.phase = 'main1';
+      game.step = 'main';
+      const [land, oneDrop] = [name,spell].map(card => new M.CardInst(M.DEFS[card],bot));
+      land.zone = oneDrop.zone = 'hand';
+      bot.hand.push(land, oneDrop);
+      game.recalc();
+      assert.ok(await game.playLand(bot,land), name);
+      if (game.canPayMana(bot, M.parseCost(oneDrop.def.cost))) sources += n;
+    }
+    assert.ok(sources >= 12, deck.name + ' has only ' + sources + ' first-turn sources for ' + spell);
   }
 });
 

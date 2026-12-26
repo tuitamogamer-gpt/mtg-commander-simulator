@@ -70,13 +70,24 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
 .std-settings>div { display: flex; gap: 14px; align-items: center; }
 .std-settings .std-primary { min-width: 190px; }
 .std-options { gap: 4px; }
-.std-list-head { margin: 26px 0 16px; }
+.std-list-head { margin: 24px 0 16px; flex-wrap: wrap; }
+.std-list-head .std-tools { flex-wrap: wrap; }
+#std-count { display: block; margin-top: 4px; }
 .std-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
 .std-tile { display: flex; flex-direction: column; background: var(--ds-panel); border: 1px solid var(--ds-line-soft); border-radius: 13px; overflow: hidden; }
 .std-tile:hover { border-color: var(--ds-accent-soft); }
-.std-shell .std-choice { flex: 1; display: flex; flex-direction: column; padding: 17px 17px 8px; }
+.std-shell .std-choice { --inset: 17px; flex: 1; display: flex; flex-direction: column; padding: 0 var(--inset) 8px; }
 .std-choice>span { width: 100%; color: var(--ds-muted); font: 520 13px/1.48 var(--ds-font-body); }
-.std-choice strong { font-size: 21px; margin: 12px 0 7px; }
+.std-choice .std-banner {
+  position: relative; isolation: isolate; overflow: hidden; align-items: end;
+  width: calc(100% + 2 * var(--inset)); margin-inline: calc(-1 * var(--inset));
+  padding: 0 var(--inset) 5px; height: 86px; background: var(--art) center / cover;
+}
+.std-banner>img { position: absolute; z-index: -2; width: 120%; max-width: none; top: 50%; left: -10%; transform: translateY(-31%); }
+.std-banner::after { content: ''; position: absolute; z-index: -1; inset: 0; background: linear-gradient(transparent 18%, rgba(var(--ds-panel-rgb),.55) 54%, var(--ds-panel) 98%); }
+.std-banner small { color: var(--ds-copy); }
+.std-tile.selected .std-banner { box-shadow: inset 0 1px 0 1px var(--ds-accent); border-radius: 12px 12px 0 0; }
+.std-choice strong { font-size: 21px; margin: 6px 0 7px; }
 .std-choice span>b { margin-left: auto; color: var(--ds-accent); }
 .std-tile>div { margin: 0 7px 7px; }
 .std-shell footer { margin-top: 24px; color: var(--ds-muted); }
@@ -90,7 +101,22 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
 .std-validation.valid { color: var(--ds-good); }
 .std-shell label { display: grid; gap: 6px; color: var(--ds-muted); font-size: 13px; font-weight: 700; }
 .std-shell textarea { width: 100%; margin: 12px 0; resize: vertical; font-family: var(--ds-font-mono); }
-.std-shell .std-line { text-align: left; display: block; width: 100%; border-radius: 0; background: none; border: 0; border-bottom: 1px solid var(--ds-line-soft); padding: 5px; }
+.std-decklist { width: min(860px,94vw); }
+.std-plan { display: flex; gap: 26px; align-items: center; margin: 12px 0 18px; border-block: 1px solid var(--ds-line-soft); }
+.std-plan b { color: var(--ds-accent-bright); }
+.std-plan p b { display: block; margin-bottom: 3px; }
+.std-analysis { min-width: 235px; padding-block: 12px; margin-left: auto; }
+.std-curve { display: flex; height: 74px; gap: 5px; align-items: end; }
+.std-curve span { display: grid; flex: 1; gap: 3px; text-align: center; font: 600 12px/1.15 var(--ds-font-mono); }
+.std-curve i { border-radius: 3px 3px 0 0; background: var(--ds-accent); }
+.std-piles { gap: 28px; }
+.std-shell .std-line {
+  text-align: left; display: grid; grid-template-columns: 2ch minmax(0,1fr) auto; gap: 6px; align-items: center;
+  width: 100%; min-height: 35px; overflow-wrap: anywhere; border-radius: 0; background: none;
+  border: 0; border-bottom: 1px solid var(--ds-line-soft); padding: 5px;
+}
+.std-shell .std-line:hover { color: var(--ds-accent-bright); background: var(--ds-panel); }
+.std-cost { display: flex; flex-wrap: wrap; max-width: 98px; justify-content: end; }
 .std-text { white-space: pre-wrap; }
 .std-details { display: flow-root; background: var(--ds-table); padding: 1px 14px 14px; border-radius: 12px; }
 .std-print { float: left; width: min(48%, 245px); margin: 0 16px 10px 0; border-radius: 10px; }
@@ -161,18 +187,29 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
   .std-seat>div { position: absolute; right: 8px; top: 5px; margin: 0; gap: 2px; }
   .std-shell .std-seat>div button { padding: 5px; font-size: 12px; }
   .std-vs { display: none; }
-  .std-shell .std-choice { padding: 12px; }
+  .std-shell .std-choice { --inset: 12px; }
+  .std-choice .std-banner { height: 66px; }
+  .std-list-head .std-tools { display: grid; grid-template-columns: 1fr 1fr; width: 100%; }
+  .std-list-head :is(input,select) { width: 100%; min-width: 0; padding-inline: 8px; }
   .std-choice strong { font-size: 17px; }
   .std-choice>span { font-size: 12px; flex-wrap: wrap; gap: 4px; }
   .std-tile>div { flex-wrap: wrap; gap: 0; }
   .std-shell .std-tile>div button { padding-inline: 5px; font-size: 12px; }
   .std-modal { padding: 16px; }
+  .std-plan { display: block; }
+  .std-analysis { min-width: 0; padding-top: 0; }
+  .std-piles { gap: 0; }
+  .std-decklist .std-tools button { padding-inline: 7px; flex: auto; }
   .std-piles,.std-edit,.std-edit.between,.std-edit:not(.between) { grid-template-columns: 1fr; }
   .std-edit .std-rows { max-height: 255px; }
   .std-score { display: none; }
   .std-shell input,.std-shell select,.std-shell textarea { font-size: 16px; }
 }
 @media (max-width: 480px) {
+  .std-choice .std-banner { height: 60px; }
+  .std-banner .std-mana img { width: 15px; height: 15px; }
+  .std-banner small { font-size: 11px; }
+  .std-cost { max-width: 76px; }
   .std-shell .std-title h1 { font-size: 31px; }
   .std-title .std-tools { flex: 1 0 100%; }
   .std-title .std-tools button { flex: 1; }
@@ -185,6 +222,9 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
   #setup[data-app-view="home"] .mainmenu .std-entry { gap: 8px; padding: 11px; }
   .std-entry b { font-size: 16px; }
   .std-entry span { font-size: 12px; }
+}
+@media (max-width: 360px) {
+  .std-grid { grid-template-columns: 1fr; }
 }
 
 .std-seat { position: relative; isolation: isolate; }

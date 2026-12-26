@@ -1430,6 +1430,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           return pickc ? [pickc] : (from.length ? [from[0]] : []);
         }
         case 'cleanupDiscard': case 'addlDiscard': case 'ninjutsuReturn': {
+          const reanimate = MTG.standardReanimationDiscard(g, this.p, q);
+          if (reanimate) return [reanimate];
           return byValAsc.slice(0, Math.max(min, 0));
         }
         case 'optionalLoot': {
@@ -1723,6 +1725,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }
         case 'gixDraw': return this.p.life > 4 && this.p.library.length && keys.includes('yes') ? 'yes' : (keys.includes('no') ? 'no' : keys[0]);
         case 'bitterTriumphCost': {
+          if (keys.includes('discard') && MTG.standardReanimationDiscard(g, this.p, q)) return 'discard';
           const hasDiscard = this.p.hand.some(card => card !== (q.aiHint && q.aiHint.card));
           if (hasDiscard && (this.p.life <= 14 || !keys.includes('life')) && keys.includes('discard')) return 'discard';
           return keys.includes('life') ? 'life' : keys[0];

@@ -20,6 +20,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const categories = ['aggro','tempo','midrange','control','combo','ramp'];
   const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
   const styles = categories.map(c => [c,cap(c)]);
+  const colors = [['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['C','Colorless']];
   const local = (key, id) => 'mtgStandard.v1.' + key + ':' + id;
   const rows = (key,id) => {
     const data = U.readPreference(local(key,id), []);
@@ -38,6 +39,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const games = () => rows('matches',state.owner);
   const descriptor = deck => [cap(deck.standardArchetype), count(deck.cards) + ' cards', count(deck.sideboard) + ' sideboard'].join(' · ');
   const skin = deck => ({R:'cinder',G:'briar',U:'tide',W:'aurora',B:'tide'})[deck.colors?.[0]] || 'aurora';
+  // Use only the player's scans and bundled prints in the deck picker.
+  function localPrint(name) {
+    const path = U.CARD_IMAGE_PATHS[name.split(' // ')[0]];
+    return path && path !== U.CARD_IMAGE_PLACEHOLDER;
+  }
+  function previews(deck) {
+    const available = deck.cards.filter(({name}) => localPrint(name) || U.standardCardImage(name)?.startsWith('blob:'));
+    const featured = available.find(c => c.name === deck.illustration);
+    const prints = available.filter(c => c !== featured && !U.DEFS[c.name]?.types.includes('Land'));
+    if (featured) prints.unshift(featured);
+    return (prints.length ? prints : available).slice(0,3).map(c => U.cardImageURL(c.name));
+  }
 
   function retireTable() {
     const ui = window._ui;
@@ -85,17 +98,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // A browser with storage disabled can still play all the built-in decks.
       await U.StandardImages.load(owner()).catch(() => {});
       const D = U.StandardDecks;
-      const presets = D.presets.map(deck => D.validate(deck)).filter(v => v.ok).map(v => v.deck);
-      const illustrated = d => d.cards.concat(d.sideboard).every(({name}) => {
-        const path = U.CARD_IMAGE_PATHS[name.split(' // ')[0]];
-        return path && path !== U.CARD_IMAGE_PLACEHOLDER;
-      });
+      const presets = D.presets.filter(deck => D.validate(deck).ok);
+      const illustrated = d => d.cards.concat(d.sideboard).every(({name}) => localPrint(name));
       presets.sort((a,b) => Number(illustrated(b)) - Number(illustrated(a)));
       const lists = rows('decks',owner()).filter(d => d?.id && Array.isArray(d.cards) && Array.isArray(d.sideboard));
       const preferences = U.readPreference(local('setup',owner()), {}) || {};
       const usable = lists.filter(deck => D.validate(deck).ok).concat(presets);
       const selection = [0,1].map(i => usable.find(d => d.id === preferences.selection?.[i])?.id || usable[i]?.id || usable[0]?.id);
-      state = { owner: owner(), presets, lists, selection, filter: '', style: '', seat: 0,
+      state = { owner: owner(), presets, lists, selection, filter: '', style: '', color: '', source: '', seat: 0,
         bestOf: preferences.bestOf === 3 ? 3 : 1,
         difficulty: difficulty.some(([d]) => d === preferences.difficulty) ? preferences.difficulty : 'normal' };
       lobby();
@@ -161,12 +171,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const title = id === 0 ? 'Your deck' : 'AI opponent';
     if (!deck) return `<div class="std-seat empty">${title} · Choose a legal deck</div>`;
     const art = skin(deck);
-    const pictures = deck.cards.filter(({name}) => {
-      const path = U.CARD_IMAGE_PATHS[name];
-      return path && path !== U.CARD_IMAGE_PLACEHOLDER && !U.DEFS[name]?.types.includes('Land');
-    }).slice(0,3).reverse();
+    const pictures = previews(deck).reverse();
     return `<div class="std-seat art-${art} ${state.seat===id?'selected':''} ${pictures.length ? 'has-cards' : ''}">
-      <span class="std-fan" aria-hidden="true">${pictures.map(c=>`<img src="${esc(U.cardImageURL(c.name))}" alt="">`).join('')}</span>
+      <span class="std-fan" aria-hidden="true">${pictures.map(url=>`<img src="${esc(url)}" alt="">`).join('')}</span>
       <button class="std-seat-choice" data-std="seat:${id}" aria-pressed="${state.seat===id}">
         <span>${title} ${mana(deck.colors)}</span>
         <strong>${esc(deck.name)}</strong><small>${esc(descriptor(deck))}</small>
@@ -183,37 +190,53 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <section class="std-settings"><div><small>Match</small>${preference('bestOf',modes)}</div>
         <div><small>AI difficulty</small>${preference('difficulty',difficulty)}</div>
         ${btn('start','Start match &nbsp; →','std-primary')}</section>
-      <div class="std-list-head"><h2 id="std-pick"></h2>
+      <div class="std-list-head"><div><h2 id="std-pick"></h2><small id="std-count" role="status"></small></div>
         <div class="std-tools"><input id="std-search" type="search" aria-label="Search decks or cards" placeholder="Deck or card" value="${esc(state.filter)}">
-        <select id="std-style" aria-label="Filter by strategy">${opts([['','All strategies'],['saved','My decks'],...styles],state.style)}</select></div>
+        <select id="std-source" aria-label="Deck source">${opts([['','All decks'],['preset','Precons'],['saved','My decks']],state.source)}</select>
+        <select id="std-deck-color" aria-label="Deck color">${opts(colors,state.color)}</select>
+        <select id="std-style" aria-label="Filter by strategy">${opts([['','All strategies'],...styles],state.style)}</select></div>
       </div><section class="std-grid" aria-labelledby="std-pick"></section>
       <footer>${btn('legality','Standard card pool')} · ${catalog().legal.length.toLocaleString('en-US')} cards · ${esc(catalog().updatedAt.slice(0,10))} · Decks and results stay on this device.</footer>`);
-    get('#std-search').oninput = event => { state.filter = event.target.value; renderChoices(); };
-    get('#std-style').onchange = event => { state.style = event.target.value; renderChoices(); };
+    get('#std-search').oninput = event => { state.filter = event.target.value; renderGrid(); };
+    get('#std-deck-color').onchange = event => { state.color = event.target.value; renderGrid(); };
+    get('#std-source').onchange = event => { state.source = event.target.value; renderGrid(); };
+    get('#std-style').onchange = event => { state.style = event.target.value; renderGrid(); };
     renderChoices();
   }
   function renderChoices() {
-    const lists = decks();
     get('#std-duel').innerHTML = seatView(0) + '<b class="std-vs">VS</b>' + seatView(1);
     get('#std-pick').textContent = state.seat ? 'Choose the AI deck' : 'Choose your deck';
-    const query = state.filter.trim().toLowerCase();
-    const items = lists.map((d,i) => {
+    renderGrid();
+  }
+  function renderGrid() {
+    const normalize = s => s.toLowerCase().replace(/[’']/g,'');
+    const query = normalize(state.filter.trim());
+    let saved = 0, builtIn = 0;
+    const items = decks().map((d,i) => {
       const custom = i < state.lists.length;
-      if (state.style === 'saved' ? !custom : state.style && state.style !== d.standardArchetype) return '';
-      if (query && ![d.name,...d.cards.map(c => c.name)].some(s => s.toLowerCase().includes(query))) return '';
+      if (state.source && state.source !== (custom ? 'saved' : 'preset')) return '';
+      if (state.style && state.style !== d.standardArchetype) return '';
+      if (state.color && !(d.colors?.length ? d.colors : ['C']).includes(state.color)) return '';
+      if (query && !normalize(d.name).includes(query) &&
+          !d.cards.concat(d.sideboard).some(c => normalize(c.name).includes(query))) return '';
+      if (custom) saved++; else builtIn++;
       const chosen = state.selection[state.seat] === d.id;
       const legal = !custom || U.StandardDecks.validate(d).ok;
-      const status = !legal ? 'Needs review' : custom ? 'Saved' : cap(d.standardArchetype);
+      const status = !legal ? 'Needs review' : (custom ? 'Saved · ' : '') + cap(d.standardArchetype);
+      const [cover] = previews(d);
       const tag = state.selection[0] === d.id ? state.selection[1] === d.id ? 'Both' : 'You' : state.selection[1] === d.id ? 'AI' : '';
       return `<article class="std-tile ${chosen?'selected':''}">
         <button data-std="${legal?'pick':'edit'}:${i}" aria-pressed="${chosen}" class="std-choice">
-          <span>${mana(d.colors)}<small>${esc(status)}</small>${tag?`<b>${tag}</b>`:''}</span>
+          <span class="std-banner art-${skin(d)}">${cover?`<img loading="lazy" src="${esc(cover)}" alt="">`:''}
+            ${mana(d.colors)}<small>${esc(status)}</small>${tag?`<b>${tag}</b>`:''}</span>
           <strong>${esc(d.name)}</strong>
           <span>${esc(d.description || descriptor(d))}</span>
         </button>
         <div>${btn('list:'+i,'Decklist') + btn('edit:'+i,custom?'Edit':'Customize') + (custom?btn('delete:'+i,'Delete'):'')}</div></article>`;
     }).join('');
-    get('.std-grid').innerHTML = items || '<p>No matching decks. Try another search or import your own list.</p>';
+    get('#std-count').textContent = [builtIn && builtIn + (builtIn === 1 ? ' precon' : ' precons'),
+      saved && saved + ' saved'].filter(Boolean).join(' · ') || 'No matches';
+    get('.std-grid').innerHTML = items || `<p>Try another deck or card. ${btn('reset-filters','Clear filters')}</p>`;
   }
   function pickDeck(deck) {
     if (!deck) return;
@@ -222,14 +245,41 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     renderChoices();
     get('#std-duel').scrollIntoView({block:'nearest'});
   }
-  function showList(d) {
+  function showList(d, seat = state.seat) {
     state.inspected = d;
     const errors = U.StandardDecks.validate(d).errors;
-    const list = section => `<h3>${section === 'cards'?'Main deck':'Sideboard'} · ${count(d[section])}</h3>${d[section].map(c =>
-      btn('card:'+c.name, `<b>${c.n}</b> ${esc(c.name)}`,'std-line')).join('')}`;
-    modal(d.name,`<p>${esc(d.description || descriptor(d))}</p>${errors.length?`<p class="std-errors">${esc(errors.join(' '))}</p>`:''}
-      <div class="std-tools">${btn('copy','Copy list') + btn('customize','Open in builder')}</div>
-      <div class="std-piles">${['cards','sideboard'].map(key=>'<div>'+list(key)+'</div>').join('')}</div>`);
+    const {bins, lands, average} = U.deckManaCurve(d);
+    const peak = Math.max(1,...bins);
+    const curve = bins.map((n,i) => {
+      const label = i === 7 ? '7+' : i;
+      return `<span aria-label="Mana value ${label}, ${n} spells"><b>${n || ''}</b>
+        <i style="height:${Math.round(n * 36 / peak)}px"></i>${label}</span>`;
+    }).join('');
+    const creatures = [], spells = [], landRows = [];
+    for (const c of d.cards) {
+      const types = U.DEFS[c.name]?.types || [];
+      if (types.includes('Land')) landRows.push(c);
+      else if (types.includes('Creature')) creatures.push(c);
+      else spells.push(c);
+    }
+    const cost = c => U.DEFS[c.name]?.cost || '';
+    const pile = (title, cards) => {
+      if (!cards.length) return '';
+      const ordered = [...cards].sort((a,b) => U.mv(cost(a)) - U.mv(cost(b)) || a.name.localeCompare(b.name));
+      return `<h3>${title} · ${count(cards)}</h3>` + ordered.map(c =>
+        btn('card:'+c.name, `<b>${c.n}</b><span>${esc(c.name)}</span><span class="std-cost">${U.manaCostHTML(cost(c))}</span>`,'std-line')).join('');
+    };
+    const actions = errors.length ? '' : btn('use-list:'+seat,seat ? 'Use for AI' : 'Use this deck','std-primary');
+    const dialog = modal(d.name,`<div class="std-tools">${mana(d.colors)} ${esc(descriptor(d))}</div>
+      ${errors.length?`<p class="std-errors">${esc(errors.join(' '))}</p>`:''}
+      <div class="std-plan"><div>${d.description?`<p>${esc(d.description)}</p>`:''}
+        ${d.opening?`<p><b>Opening hand</b> ${esc(d.opening)}</p>`:''}</div>
+        <div class="std-analysis"><b>Mana curve</b><div class="std-curve">${curve}</div>
+          <small>${lands} lands · ${average.toFixed(2)} average mana value</small></div></div>
+      <div class="std-tools">${actions + btn('copy','Copy list') + btn('customize','Open in builder')}</div>
+      <div class="std-piles"><div>${pile('Creatures',creatures) + pile('Other spells',spells)}</div>
+        <div>${pile('Lands',landRows) + pile('Sideboard',d.sideboard)}</div></div>`);
+    dialog.classList.add('std-decklist');
   }
   function showImport() {
     modal('Import Standard deck', `<p>Paste a plain text list from Arena or Moxfield. Use a Sideboard heading for up to 15 extra cards.</p>
@@ -322,6 +372,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       d.id = identity();
       if (source?.id) d.name = (d.name + ' (custom)').slice(0,80);
       delete d.description;
+      delete d.opening;
+      delete d.illustration;
     }
     const m = state.match;
     state.editor = { d, boarding, dirty: false, page: 0 };
@@ -336,7 +388,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <div class="std-edit ${boarding?'between':''}">
       ${boarding?'':`<section><h2>Card pool</h2>
         <div class="std-searchbar"><input type="search" id="std-query" aria-label="Find a card" placeholder="Name or rules text">
-          <select id="std-color" aria-label="Filter by color">${opts([['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['C','Colorless']])}</select>
+          <select id="std-color" aria-label="Filter by color">${opts(colors)}</select>
           <select id="std-type" aria-label="Filter by type">${opts([['','All types'],...['Land','Creature','Artifact','Enchantment','Instant','Sorcery','Planeswalker','Battle'].map(t=>[t,t])])}</select></div>
         <div class="std-results"></div></section>`}
         <section class="std-main"></section><section class="std-side"></section></div>`);
@@ -424,7 +476,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     state.lists = lists;
     state.selection[0] = v.deck.id;
     state.seat = 1;
-    state.filter = state.style = '';
+    state.filter = state.style = state.color = state.source = '';
     lobby();
   }
 
@@ -574,6 +626,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       case 'export': state.inspected = e.d; return copyList();
       case 'copy': return copyList();
       case 'seat': state.seat = id; return renderChoices();
+      case 'reset-filters':
+        state.filter = state.style = state.color = state.source = '';
+        return lobby();
+      case 'use-list':
+        get('dialog[open]').close();
+        state.seat = id;
+        return pickDeck(state.inspected);
       case 'pick': return pickDeck(decks()[id]);
       case 'random': {
         const pool = state.presets.filter(d => d.id !== state.selection[id]);
@@ -581,7 +640,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         return pickDeck(pool[Math.floor(Math.random()*pool.length)]);
       }
       case 'list': return showList(decks()[id]);
-      case 'inspect': return showList(pick(id));
+      case 'inspect': return showList(pick(id),id);
       case 'card': return cardDetails(arg);
       case 'bestOf':
       case 'difficulty': {

@@ -110,6 +110,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!cost) return '';
     return cost.replace(/\{([^}]+)\}/g, (m, t) => manaGlyph(t));
   }
+  U.manaCostHTML = costHTML;
 
   function costAtX(cost, x = 0) {
     return { ...cost, x: 0, xReduction: 0,
