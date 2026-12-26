@@ -3,6 +3,18 @@
  const actions=new Set(['role-token-v8']);
  const cache=new Map();
  const junk={name:'Junk',types:['Artifact'],subtypes:['Junk'],colors:[],keywords:[],oracle:'{T}, Sacrifice this token: Exile the top card of your library. You may play that card this turn. Activate only as a sorcery.',operations:[{kind:'generic-ability',cost:{tap:true,sacSelf:true},effects:[{action:'exile-top',who:'you',n:1,permission:{spellsOnly:false,nextOwnTurn:false,anyColor:false}}],targets:[],optional:false,onceEachTurn:false,sorceryOnly:true,contract:'generic-activated-effect'}]};
+ // Older producers refer to a token by its registry key. Newer batches
+ // include the full recipe. Compile both to the same activatable definition.
+ const map={
+  name:'Map',types:['Artifact'],subtypes:['Map'],colors:[],keywords:[],
+  oracle:'{1}, {T}, Sacrifice this artifact: Target creature you control explores. Activate only as a sorcery.',
+  operations:[{
+   kind:'generic-ability',cost:{mana:'{1}',tap:true,sacSelf:true},
+   targets:[{what:'creature',zone:'battlefield',controller:'you',min:1}],
+   effects:[{action:'explore',target:0}],optional:false,sorceryOnly:true,onceEachTurn:false,
+   contract:'generic-activated-effect',
+  }],
+ };
  function sameRecipe(a,b){
   if(a===b)return true;
   if(!a||!b||typeof a!=='object'||typeof b!=='object'||Array.isArray(a)!==Array.isArray(b))return false;
@@ -10,7 +22,9 @@
   return keys.length===Reflect.ownKeys(b).length&&keys.every(key=>Object.hasOwn(b,key)&&sameRecipe(a[key],b[key]));
  }
  function inlineDefinition(token){
-  if(!M.TOKENS.junk||token.name!=='Junk')return null;
+  const expected=token.name==='Map'?map:token.name==='Junk'?junk:null;
+  const registered=expected&&M.TOKENS[expected.name.toLowerCase()];
+  if(!registered)return null;
   // Resolution adds absent P/T fields to inline specs. Match every remaining
   // field, including the executable recipe, before sharing catalog callbacks.
   const recipe=Object.create(null);
@@ -18,7 +32,7 @@
    if((key==='power'||key==='toughness')&&token[key]===undefined)continue;
    recipe[key]=token[key];
   }
-  return sameRecipe(recipe,junk)?M.TOKENS.junk:null;
+  return sameRecipe(recipe,expected)?registered:null;
  }
  function definition(name,h){
   if(cache.has(name))return cache.get(name);
@@ -70,6 +84,8 @@
  function initialize(h){
   for(const name of Object.keys(definitions))M.TOKENS['role-'+name.toLowerCase().replace(/ /g,'-')]=definition(name,h);
   M.TOKENS.junk=M.tokenDefinitionForCreation(h.inline(junk));
+  M.TOKENS.map=M.tokenDefinitionForCreation(h.inline(map));
+  M.TOKENS.map.abilities[0].label='Explore with a creature you control';
  }
  M.OracleV8PredefinedTokens={actions,run,definition,inlineDefinition,stateBasedActions,orderSimultaneousRoles,initialize};
 })(globalThis.MTG||={});

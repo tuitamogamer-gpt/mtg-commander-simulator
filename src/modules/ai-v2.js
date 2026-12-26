@@ -996,6 +996,39 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return Object.hasOwn(STANDARD_PLANS, key) ? STANDARD_PLANS[key] : STANDARD_PLANS.midrange;
   }
 
+  // The generic ability scorer charges for sacrificing a permanent. A Map
+  // exists for that payment. Rank it before the reveal using only the board,
+  // our hand and library size, then use the same plan to choose its target.
+  MTG.standardTokenPlan = function (game, player, source, ability, candidates) {
+    if (game.format !== 'standard' || !source?.isToken || !ability?.cost?.sacSelf) return null;
+    const effects = ability.oracleOperation?.effects || [];
+    const effect = effects.length === 1 ? effects[0] : null;
+    if (!player.library.length && (source.hasSub('Clue') || source.hasSub('Blood')) &&
+        (ability === U.TOKENS.clue.abilities[0] || ability === U.TOKENS.blood.abilities[0] || effect?.action === 'draw'))
+      return {score: -100};
+    const map = source.hasSub('Map') && effect?.action === 'explore' && effect.target === 0;
+    // Mutagen can come from the token registry or from an inline recipe.
+    const mutagen = source.hasSub('Mutagen') && (ability === U.TOKENS.mutagen.abilities[0] ||
+      effect?.action === 'counter' && effect.counter === '+1/+1' && effect.target === 0);
+    if (!map && !mutagen) return null;
+    const legal = candidates || game.legalTargets(ability.targets[0], source, player);
+    const allies = legal.filter(c => c !== source && c.ctrl === player && c.is('Creature'));
+    if (!allies.length) return {score: -100};
+    const ranked = allies.map(card => {
+      const counters = game.canPutCountersV18(card, '+1/+1');
+      const ready = counters && game.phase === 'main1' && attackReadyNow(game, player, card);
+      const clear = ready && player.opponents(game).some(p => game.canAttackTarget(card, p) &&
+        !game.creatures(p).some(blocker => game.canBlock(blocker, card)));
+      const value = counters ? 1 + (ready ? 5 : 0) + (clear ? 2 : 0) + (card.kw('double strike') ? 2 : 0) +
+        (card.kw('lifelink') ? 1 : 0) + (card.kw('trample') || card.kw('flying') ? 1 : 0) : 0;
+      return {card, ready, value};
+    });
+    const best = ranked.sort((a,b) => b.value - a.value || a.card.iid - b.card.iid)[0];
+    if (!map) return {target: best.card, score: best.value ? 5 : -100};
+    const needsLand = player.landsPlayed < game.landPlayLimit(player) && !player.hand.some(c => c.is('Land'));
+    return {target: best.card, score: 3 + (needsLand ? 1 : 0) + (best.ready ? 1 : 0)};
+  };
+
   function buildDeckProfile(deckId, deck, plan = null) {
     const cached = plan ? STANDARD_PROFILES.get(deck) : PROFILE_CACHE.get(deckId);
     if (cached) return cached;
@@ -3242,6 +3275,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (kitt) return [kitt];
     const controlDefense = MTG.domineeringWillAIAction(game, player, q);
     if (controlDefense) return [controlDefense];
+    const token = q.type === 'chooseTargets' && MTG.standardTokenPlan(game, player, q.src, q.ability, q.candidates);
+    if (token?.target) return [{kind: 'chooseTargets', picks: [token.target]}];
     if (q.type === 'chooseOption' && q.aiHint?.kind === 'reactionMode') {
       const plan = MTG.botReactionModePlan(game, player, q.aiHint.card, q.options);
       const option = q.options.find(option => Number(option.key) === plan.mode);
@@ -7749,7 +7784,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const entry = action.entry;
       const card = entry.card;
       const ability = entry.ability || (entry.handAbility&&card.def.handAbility?.oracleForecast?card.def.handAbility:null);
-      breakdown.base = ability && ability.aiScore ? clamp(ability.aiScore(game, card, player), -30, 30) : 2.4;
+      breakdown.base = MTG.standardTokenPlan(game, player, card, ability)?.score ??
+        (ability && ability.aiScore ? clamp(ability.aiScore(game, card, player), -30, 30) : 2.4);
       // A sacrifice that returns at the next end step (The Guardian of
       // Forever), activated once the end step has begun, keeps the creature
       // out for the next turn. It is activated there only to save one.
@@ -8232,6 +8268,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const card = q.aiHint.card;
         const value = card ? cardDefinitionValue(card.def) : 0;
         breakdown.choice = action.value === 'top' ? value : Math.max(0, 3 - value);
+        if (game.format === 'standard' && player.library.length === 1 && action.value === 'gy') breakdown.safety -= 100;
       } else if (hintKind === 'heraldReveal') {
         breakdown.choice = action.value === 'yes'
           ? cardDefinitionValue(q.aiHint.card && q.aiHint.card.def) + 3

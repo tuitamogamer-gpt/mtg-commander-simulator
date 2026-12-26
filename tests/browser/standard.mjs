@@ -168,6 +168,62 @@ try {
   assert.ok(await page.evaluate(()=>window._game.players.every(p=>p.life===40 && p.commanders.length)));
   assert.match(await page.locator('.opening-choice').textContent(),/free/);
   await shot('commander');
+  // A deterministic Standard main phase with a newly made Map, one legal
+  // explorer and initially no mana. Exercise the actual battlefield controls.
+  await page.goto('http://127.0.0.1:'+server.address().port+'/?format=standard');
+  await page.locator('#std-duel').waitFor({timeout:90000});
+  const mapId=await page.evaluate(async()=>{
+    const g=window._game=new MTG.Game({format:'standard',seed:71,paced:false});
+    const ui=window._ui=new MTG.UI();
+    const a=g.addPlayer('You',{name:'Dimir Flash',format:'standard'},null,false);
+    g.addPlayer('Opponent',{name:'Angels of Dawn',format:'standard'},{decide:async()=>({kind:'pass'})},true);
+    g.turnPlayer=a;g.turnNo=3;g.phase='main1';g.step='main';
+    ui.game=g;ui.me=a;
+    const controls=ui.controllerFor(a);
+    const siren=new MTG.CardInst(MTG.DEFS['Spyglass Siren'],a);
+    siren.zone='hand';a.hand.push(siren);
+    const land=new MTG.CardInst(MTG.DEFS.Island,a);
+    land.zone='library';a.library.push(land);
+    a.controller={decide:async(game,q)=>{
+      if(q.type==='priority')return {kind:'pass'};
+      if(q.type==='chooseTargets' && q.candidates.length===1)return [q.candidates[0]];
+      return controls.decide(game,q);
+    }};
+    g.priorityRound=async()=>{};
+    g.revealToHuman=async()=>{};
+    await g.putPermanentOntoBattlefield(siren,a);
+    await g.flushTriggers();await g.resolveTop();
+    const map=g.bf().find(c=>c.hasSub('Map'));
+    document.querySelector('#setup').style.display='none';
+    document.querySelector('#game').style.display='flex';
+    document.body.classList.add('game-active');
+    const main=()=>a.controller.decide(g,{type:'main',player:a,lands:[],casts:[],acts:g.activatableList(a)});
+    void main().then(async act=>{
+      if(act.kind!=='activate'||act.entry.card!==map)throw Error('Expected a Map activation');
+      await g.activateAbility(a,act.entry);
+      await g.resolveTop();
+      await main();
+    });
+    return map.iid;
+  });
+  const mapCard=page.locator('.mini[data-iid="'+mapId+'"]').first();
+  await mapCard.click();
+  await page.locator('.sheetacts .abilitybtn:disabled').filter({hasText:'not enough mana'}).waitFor();
+  await page.getByRole('button',{name:'Close card details'}).click();
+  await page.evaluate(()=>{
+    _ui.me.pool.C=1;
+    _ui.pending.q.acts=_game.activatableList(_ui.me);
+    _ui.render();
+  });
+  await mapCard.click();
+  const explore=page.locator('.sheetacts .abilitybtn:enabled').filter({hasText:'Explore'});
+  await explore.waitFor();
+  await shot('map-activation');
+  await explore.click();
+  await page.waitForFunction(()=>_ui.me.hand.some(c=>c.name==='Island') && _ui.pending?.q.type==='main');
+  assert.equal(await page.evaluate(()=>_game.bf().some(c=>c.hasSub('Map'))),false);
+  assert.equal(await page.evaluate(()=>_ui.me.pool.C),0);
+  await shot('map-resolved');
   assert.deepEqual(errors,[]);
   console.log('Standard browser smoke passed');
 } catch (error) {

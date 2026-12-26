@@ -593,6 +593,26 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return entry.label || (entry.ability && entry.ability.label) || 'Activate';
     }
 
+    // The engine's action list remains authoritative. Explain common reasons
+    // for an unavailable token action without enabling it here.
+    tokenActivationHint(card, ability) {
+      const g=this.game, p=this.me, cost=ability.cost || {};
+      if (g.format!=='standard' || !card.isToken || card.isCopyOf) return '';
+      if (card.cur.abilitiesDisabled || card.cur.activationDisabled) return 'abilities disabled';
+      if (ability.sorcery && (g.turnPlayer!==p || !['main1','main2'].includes(g.phase))) return 'use during your main phase';
+      if (ability.sorcery && g.stack.length) return 'wait for the stack to clear';
+      if (cost.tap && card.tapped) return 'already tapped';
+      if (cost.tap && card.is('Creature') && card.sick && !card.kw('haste')) return 'summoning sickness';
+      if (cost.sacSelf && !g.canSacrificeCost(card)) return 'cannot be sacrificed';
+      if (ability.targets?.length===1 && !ability.targets[0].upTo && ability.targets[0].min!==0 &&
+          !g.legalTargets(ability.targets[0],card,p).length)
+        return card.hasSub('Map') ? 'needs a creature you control that can be targeted' : 'no legal target';
+      if (typeof cost.mana==='string' &&
+          !g.canPayMana(p,g.abilityManaCost(p,card,cost.mana,{ability}),{card,isAbility:true,ability}))
+        return 'not enough mana';
+      return '';
+    }
+
     // ---------- controller protocol ----------
     get pending() { return this.pendings && this.pendings.length ? this.pendings[this.pendings.length - 1] : null; }
     set pending(v) {
@@ -6857,7 +6877,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (card.zone === 'battlefield' && card.ctrl === this.me && card.def.abilities) {
           for (const ab of card.def.abilities) {
             if (usedAbilities.has(ab) || !ab.label || g.onlinePresentation && (q.acts || []).some(entry => entry.card === card && entry.ability?.label === ab.label)) continue;
-            const b = el('button', 'pbtn wide disabled abilitybtn', `⚙️ ${esc(ab.label)}<span class="actsep">: </span><small class="actstate">unavailable now</small>`);
+            const reason = this.tokenActivationHint(card, ab) || 'unavailable now';
+            const b = el('button', 'pbtn wide disabled abilitybtn', `⚙️ ${esc(ab.label)}<span class="actsep">: </span><small class="actstate">${esc(reason)}</small>`);
             b.disabled = true;
             acts.appendChild(b);
           }

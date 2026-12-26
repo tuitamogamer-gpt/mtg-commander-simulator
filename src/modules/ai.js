@@ -894,6 +894,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       const a = e.ability;
       if (!a) return 0;
+      const token = MTG.standardTokenPlan(g, this.p, c, a);
+      if (token) return token.score;
       const reaction = MTG.botReactionPlan(g, this.p, {kind: 'activate', entry: e});
       if (reaction) return reaction.score;
       const pumpPlan = MTG.sacrificePumpPlan(g, this.p, e);
@@ -1113,6 +1115,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (kitt) return kitt.picks;
       const controlDefense = MTG.domineeringWillAIAction(g, this.p, q);
       if (controlDefense) return controlDefense.picks;
+      const token = MTG.standardTokenPlan(g, this.p, q.src, q.ability, q.candidates);
+      if (token?.target) return [token.target];
       if (q.aiHint?.kind === 'equipTarget') {
         const clampPlan = MTG.skullclampEquipPlan(g, this.p, q.aiHint.card, q.candidates);
         if (clampPlan?.card) return [clampPlan.card];
@@ -1889,6 +1893,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         case 'frugivore': return this.p.graveyard.length > 6 ? 'yes' : 'no';
         case 'explore': {
           const card = q.aiHint.card;
+          if (g.format === 'standard' && this.p.library.length === 1) return 'top';
           return this.cardValue(g, card) > 3.5 ? 'top' : 'gy';
         }
         case 'ponder': {

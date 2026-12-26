@@ -14,6 +14,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }, extra || {});
   TK.mutagen = tok('Mutagen', ['Artifact'], ['Mutagen'], undefined, undefined, [], [], {
     power: undefined, toughness: undefined,
+    oracle: '{1}, {T}, Sacrifice this token: Put a +1/+1 counter on target creature. Activate only as a sorcery.',
     abilities: [{
       label: '+1/+1 counter on a creature', cost: { tap: true, sacSelf: true, mana: '{1}' }, sorcery: true,
       targets: [T.creature({ prompt: '+1/+1', aiHint: { goal: 'buff' } })],

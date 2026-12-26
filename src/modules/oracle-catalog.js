@@ -240,7 +240,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if(effect.sourceTarget===index&&effect.target!==index)return {goal:'buff'};
     if(['copy-token','copy-token-v8'].includes(effect.action))return {goal:'copy'};
     if(effect.action==='become-copy-v8')return {goal:effect.otherTarget===index?'copy':'buff'};
-    if (['grant-operation','choose-keyword','backup','earthbend-v10'].includes(effect.action)) return {goal:'buff'};
+    if (['grant-operation','choose-keyword','backup','earthbend-v10','explore'].includes(effect.action)) return {goal:'buff'};
     if (['animate','base-pt'].includes(effect.action)) return {goal:'oracleBasePT',oracleBasePTEffect:effect};
     if (effect.action === 'goad'||effect.action==='suspect') return {goal:effect.action};
     if(effect.action==='same-name-search-v8')return {goal:effect.prior==='counter'?'counter':effect.owner==='target-player'?'damage':effect.destination==='exile'?'removal':'recur',...(effect.owner==='target-player'?{amount:0}:effect.destination==='exile'?{removalKind:'exile'}:{})};
@@ -959,6 +959,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // subtypes. Preserve those manifests while correcting their runtime type.
     const extra=(token.subtypes||[]).filter(type=>['artifact','enchantment'].includes(type));
     if(extra.length)token={...token,name:token.name.replace(/ (?:artifact|enchantment)(?= |$)/g,''),types:[...new Set([...(token.types||['Creature']),...extra.map(type=>type[0].toUpperCase()+type.slice(1))])],subtypes:token.subtypes.filter(type=>!extra.includes(type))};
+    // Batch 191 folded the color and keyword clauses into this token's name.
+    // Keep its compiled ETB trigger so damage comes from the Dragon itself.
+    if (token.name === "Reliquary Dragon that's all colors with flying, lifelink") {
+      token={...token,name:'Reliquary Dragon',colors:['W','U','B','R','G'],keywords:['flying','lifelink'],
+        oracle:'Flying, lifelink\n'+token.oracle};
+    }
+    // The Soul Tether half of Woodwork Prodigy omitted the artifact subtype.
+    if (token.name==='Heartwood' && !token.subtypes?.length && token.types?.includes('Artifact')
+        && token.oracle==='{T}: Add {R} or {G}.') token={...token,subtypes:['Heartwood']};
     const raw={
       name: token.name, cost: null, super: (token.super || []).slice(),
       types: (token.types || ['Creature']).slice(), subtypes: (token.subtypes || []).slice(),
@@ -966,6 +975,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       kws: (token.keywords || []).slice(), colorsOverride: (token.colors || []).slice(), isTokenDef: true,
     };
     if(token.operations?.length)Object.assign(raw,compileOracleScript({id:'oracle-token'},{raw,oracleId:'oracle-token',semanticClass:'creature-template',implementation:token.operations,implementedKeywords:token.keywords,oracleContracts:token.operations.map(op=>op.contract)}));
+    // Inline tokens bypass buildDefs, where normal card activations get names.
+    // Use the printed nonmana ability only if it is unambiguous.
+    const ability=raw.abilities?.length===1 && raw.abilities[0];
+    if (ability?.oracleCompiled && ability.label==='Oracle ability') {
+      const lines=raw.oracle.split('\n').filter(line=>line.includes(': ')&&!line.includes(': Add '));
+      if (lines.length===1) ability.label=lines[0].split(': ').slice(1).join(': ').replace(/\. Activate only as a sorcery\.$|\.$/,'');
+    }
     return raw;
   }
 

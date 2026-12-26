@@ -176,7 +176,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       return emit.call(this,event,d);
     };
-    const move=G.move,tokens=G.makeTokens,destroy=G.destroy;
+    const move=G.move,destroy=G.destroy;
     G.move=async function(c,zone,opts={}){
       if(this.format!=='standard')return move.call(this,c,zone,opts);
       const from=c.zone,p=opts.ctrl||c.ctrl||c.owner;
@@ -194,13 +194,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const result=await move.call(this,c,zone,opts);
       if(from==='battlefield'&&c.zone==='hand')this.trkBounced=this.turnNo;
       return result;
-    };
-    G.makeTokens=function(spec,p,opts){
-      if(this.format==='standard'){
-        const source=this.bf().find(c=>c.ctrl===p&&c.def.trkIllusion&&!c.cur.abilitiesDisabled);
-        if(source){spec=source.def.trkIllusion;opts={...opts,copyOf:undefined};}
-      }
-      return tokens.call(this,spec,p,opts);
     };
     G.destroy=async function(c,opts){
       if(this.format==='standard'&&c?.zone==='battlefield'&&c.is('Creature')&&c.counters['+1/+1']>0&&!c.kw('indestructible')&&
@@ -275,7 +268,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const C=M.FRC, T=M.T, E=M.E, S={};
     const officer=M.TOKENS.trcOfficer, klingon=M.StarTrek.klingon;
     const illusion=C.token('Illusion',['Illusion'],3,3,[],[],{types:['Artifact','Creature']});
-    const planet={name:'New Planet',types:['Land'],subtypes:['Planet'],super:[],cost:null,kws:[],
+    const planet={name:'New Planet',explicitTokenName:true,isTokenDef:true,types:['Land'],subtypes:['Planet'],super:[],cost:null,kws:[],
+      oracle:'{T} — Produce one mana of any color.',
       mana:{cost:{tap:true},produce:['W','U','B','R','G'].map(k=>({[k]:1}))}};
     const makePlanet=x=>C.make(x,planet,1,{tapped:true});
     const optional={count:1,min:0,upTo:true}, creature=T.creature(), mine=T.yourCreature(), foe=T.oppCreature();
@@ -425,11 +419,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const c=await take(x,cards.filter(t=>t.zone==='exile'&&t.is('Land')),true);if(c)C.playGrant(x,c,{});
     })]};
     S[61]={triggers:[etb('Create and attach Equipment',async x=>{
-      const def={name:'Neuroflux Heirloom',types:['Artifact'],subtypes:['Equipment'],super:[],cost:null,kws:[],equip:'{2}',
+      const def={name:'Neuroflux Heirloom',explicitTokenName:true,isTokenDef:true,types:['Artifact'],subtypes:['Equipment'],super:[],cost:null,kws:[],equip:'{2}',
+        oracle:'Grants +1/+1 to its wearer. Equip {2}.',
         statics:[{apply:(g,s)=>{const c=g.byIid(s.attachedTo);if(c){c.cur.power++;c.cur.toughness++;}}}]};
-      for(const c of await C.make(x,def))if(C.same(x))await x.g.attach(c,x.src);
+      for(const c of await C.make(x,def))if(C.same(x)&&c.hasSub('Equipment'))await x.g.attach(c,x.src);
     })],abilities:[ability('Copy an Equipment',{mana:'{2}'},x=>{
-      for(const c of x.g.bf().filter(c=>c.ctrl===x.you&&c.hasSub('Equipment')&&c.isToken))M.OracleV8Copies.applyCopy(x.g,c,C.snapshotCopy(x.targets[0]),{expires:'eot'});
+      const copy=C.snapshotCopy(x.targets[0]);
+      for(const c of x.g.bf().filter(c=>c.ctrl===x.you&&c.hasSub('Equipment')&&c.isToken))M.OracleV8Copies.applyCopy(x.g,c,copy,{duration:'eot'});
       x.g.recalc();
     },[T.permanent((g,c,p)=>c.ctrl===p&&c.hasSub('Equipment'))])]};
     S[63]=station(8,{triggers:[etb('Find a Whale',x=>C.search(x,x.you,c=>c.hasSub('Whale'),1)),
@@ -518,8 +514,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     S[143]={triggers:[landfall('Ping and grow',async x=>{await hit(x,1,enemy(x));if(!C.same(x))return;
       if(x.src.meta.trkTurn!==x.g.turnNo){x.src.meta.trkTurn=x.g.turnNo;x.src.meta.trkCount=0;}
       if(++x.src.meta.trkCount===2)boost(x);})]};
-    S[147]=spell(async x=>{for(const c of C.flat(x.targets)){const def={...C.snapshotCopy(c),changeling:true};await C.copy(x,c,{definition:def,haste:true,delayed:'exile'});}},
-      T.oppCreature({count:'X',min:0,upTo:true}));
+    S[147]={
+      xMax:(g,c,p)=>g.legalTargets(T.oppCreature(),c,p).length,
+      targets:(g,c,opts)=>[T.oppCreature({count:opts.xVal||0,min:opts.xVal||0})],
+      resolve:async x=>{
+        for(const c of C.flat(x.targets)){
+          const def={...C.snapshotCopy(c),changeling:true};
+          await C.copy(x,c,{definition:def,haste:true,delayed:'exile'});
+        }
+      },
+    };
     S[148]=modal(mode('Play two through next turn',async x=>{for(const c of await C.exileTop(x,2))C.nextOwnGrant(x,c);}),
       mode('Deal 2 everywhere',x=>C.damageAll(x,[...x.g.creatures(),...x.g.alivePlayers()],2)));
     S[149]={triggers:[tapped('Deploy a land and return one later',async x=>{
@@ -582,7 +586,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       },T.creature({...optional,filter:(g,c,p,s)=>c!==s})))]};
     S[198]=beam('{1}{G}',spell(x=>C.search(x,x.you,land,1,'battlefield',true)));
     S[199]=spell(async x=>{await mill(x,4,permanent);if(x.you.spellsCastThisGameV64===1)await gain(x,2);});
-    S[201]={triggers:[etb('Create an Illusion',x=>C.make(x,illusion))],trkIllusion:illusion};
+    // A permanent spell copy becomes a token without creating one. The
+    // native replacement pipeline handles that distinction and ordering.
+    S[201]={triggers:[etb('Create an Illusion',x=>C.make(x,illusion))],
+      replace:[{event:'createToken',run:(g,defs)=>defs.map(()=>illusion)}]};
     S[202]={triggers:[etb('Return a permanent',recover,recycle(permanent)),gyLeave('Make an Illusion',x=>C.make(x,illusion))]};
     S[203]=spell(x=>{const c=x.targets[0];boost(x,1,c);x.g.untap(c);C.buff(x,c,1,1);C.effectOn(x,c,(g,t)=>{t.cur.subtypes=['Doctor'];});},mine);
     S[204]={triggers:[main('Grow and add green',x=>{if(C.same(x)){boost(x);x.you.pool.G+=counters(x.src);}})],
@@ -623,7 +630,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       statics:[lord((g,s,c)=>{if(s.counters.charge>=12&&c.is('Artifact'))c.cur.kw.add('flying');})]},[]);
     S[228]={saga:[mode('Phase out artifacts and creatures',async x=>{
       x.g.phaseOutMany(x.g.bf().filter(c=>c.is('Artifact')||c.is('Creature')));
-      await C.make(x,C.token('Human',['Human'],0,1,['W'],[],{trkPhaseLock:true}));
+      await C.make(x,C.token('Human',['Human'],0,1,['W'],[],{trkPhaseLock:true,oracle:'Prevents permanents from phasing in.'}));
     }),mode('Draw two and lose life',refill),mode('Sacrifice a token for 5 life',async x=>{
       const c=await take(x,alliesOf(x).filter(c=>c.isToken&&x.g.canSacrifice(c)),true);
       if(c&&await x.g.sacrifice(x.you,c))await gain(x,5);

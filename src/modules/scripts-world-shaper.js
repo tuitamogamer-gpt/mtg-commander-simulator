@@ -37,6 +37,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const elemental53 = token('Elemental', ['Creature'], ['Elemental'], 5, 3, { colorsOverride: ['G'] });
   const golem33 = token('Golem', ['Artifact', 'Creature', 'Enchantment'], ['Golem'], 3, 3, { colorsOverride: [] });
   const lander = TK.worldShaperLander ||= token('Lander', ['Artifact'], ['Lander'], undefined, undefined, {
+    oracle: '{2}, {T}, Sacrifice this token: Search for a basic land, put it onto the battlefield tapped, then shuffle.',
     abilities: [{
       label: 'Lander: search for a basic land', cost: { mana: '{2}', tap: true, sacSelf: true },
       run: async ctx => { await E.searchBasic(ctx.g, ctx.you, { n: 1, tapped: true }); },

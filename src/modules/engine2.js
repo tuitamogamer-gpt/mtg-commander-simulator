@@ -5809,7 +5809,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const printedManaCost = typeof rawManaCost === 'string' ? U.parseCost(rawManaCost) : rawManaCost;
       const hasManaFee = !!printedManaCost && (printedManaCost.generic > 0 ||
         printedManaCost.x > 0 || printedManaCost.pips?.length > 0);
-      const utility = (c.def.abilities || []).concat(c.cur && c.cur.extraAbilities || [])
+      // In Standard, allow a player to activate a mana token from its own
+      // card sheet as well as selecting it while paying for a spell.
+      const tokenMana = this.format === 'standard' && c.isToken && !c.isCopyOf;
+      const utility = tokenMana || (c.def.abilities || []).concat(c.cur && c.cur.extraAbilities || [])
         .some(ability => !ability.manaAbilityOnly) || source.m.manual || c.is('Creature') || restrictedCards.has(c) || hasManaFee;
       if (!utility) continue;
       if (cost.life && (!this.canPayLife(p,cost.life))) continue;

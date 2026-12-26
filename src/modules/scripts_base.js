@@ -74,21 +74,25 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       oracle: 'Changeling (This creature has all creature types.)',
     }),
     treasure: tok('Treasure', null, ['Artifact'], ['Treasure'], undefined, undefined, {
+      oracle: '{T}, Sacrifice this token: Add one mana of any color.',
       mana: { cost: { tap: true, sacSelf: true }, produce: [{ ANY: true, n: 1 }] },
     }),
     food: tok('Food', null, ['Artifact'], ['Food'], undefined, undefined, {
+      oracle: '{2}, {T}, Sacrifice this token: You gain 3 life.',
       abilities: [{
         label: 'Sacrifice: +3 life', cost: { mana: '{2}', tap: true, sacSelf: true },
         run: async ctx => { await ctx.g.gainLife(ctx.you, 3); },
       }],
     }),
     clue: tok('Clue', null, ['Artifact'], ['Clue'], undefined, undefined, {
+      oracle: '{2}, Sacrifice this token: Draw a card.',
       abilities: [{
         label: 'Sacrifice: draw a card', cost: { mana: '{2}', sacSelf: true },
         run: async ctx => { await ctx.g.draw(ctx.you, 1); },
       }],
     }),
     blood: tok('Blood', null, ['Artifact'], ['Blood'], undefined, undefined, {
+      oracle: '{1}, {T}, Discard a card, Sacrifice this token: Draw a card.',
       abilities: [{
         label: 'Sacrifice: rummage', cost: { mana: '{1}', tap: true, sacSelf: true, discard: 1 },
         run: async ctx => { await ctx.g.draw(ctx.you, 1); },

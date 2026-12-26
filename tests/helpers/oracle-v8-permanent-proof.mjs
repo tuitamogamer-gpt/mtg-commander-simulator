@@ -1,3 +1,4 @@
+import {printedTokenName} from './oracle-token-name.mjs';
 import assert from 'node:assert/strict';
 import { stageCondition } from './oracle-v5-proof.mjs';
 import {bindChosenType} from './oracle-v16-proof.mjs';
@@ -90,7 +91,7 @@ function assertTokenTransform(MTG, operation, row, label) {
     for (const spec of new Set(row.before)) assert.ok(row.after.filter(value => value === spec).length >= row.before.filter(value => value === spec).length, label + ': proposed tokens are retained');
     const printed = operation.token || MTG.TOKENS[operation.tokenKey];
     const added = definitionOf(MTG, row.after.at(-1));
-    assert.equal(added.name, printed.name, label + ': correct additional token name');
+    assert.equal(printedTokenName(added), printedTokenName(printed), label + ': correct additional token name');
     assert.deepEqual(Array.from(added.types), Array.from(printed.types), label + ': correct additional token types');
     for (const subtype of printed.subtypes || []) assert.ok(added.subtypes.includes(subtype), label + ': correct token subtype');
     if (printed.power !== undefined) assert.equal(String(added.power), String(printed.power));
