@@ -1172,6 +1172,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     render() {
+      if (this.retired) return;
       this.renderQueued = false;
       this._queuedRender = null;
       try {
@@ -1344,6 +1345,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         for (const a of (actionQ.acts || [])) this.actable.add(a.card.iid);
       }
       root.dataset.phase = g.phase || 'idle';
+      root.classList.toggle('standard-table', !!this.standardMatch);
       root.classList.toggle('human-turn', g.turnPlayer === this.me);
       root.classList.toggle('ai-turn', !!(g.turnPlayer && g.turnPlayer.isAI));
       root.classList.toggle('combat-phase', g.phase === 'combat');
@@ -1754,13 +1756,29 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     }
 
+    // The Standard lobby reuses #game, document and window across games.
+    listenOnTable(target, type, listener) {
+      target.addEventListener(type, listener);
+      (this._tableListeners ||= []).push(() => target.removeEventListener(type, listener));
+    }
+
+    disposeStandardTable() {
+      this.retired = true;
+      for (const remove of this._tableListeners || []) remove();
+      this._tableListeners = [];
+      this._combatLinesCleanup?.();
+      this.releaseActionEffects?.();
+      U.releaseDeckSleeves?.(this.game);
+      if (this._laneFitFrame != null) cancelAnimationFrame(this._laneFitFrame);
+      document.getElementById('hoverprev')?.remove();
+    }
+
     initLaneFit() {
       if (this._laneFitInit || typeof window === 'undefined' || !window.addEventListener) return;
       this._laneFitInit = true;
-      window.addEventListener('resize', () => {
-        if (this._laneFitQueued) return;
-        this._laneFitQueued = true;
-        requestAnimationFrame(() => { this._laneFitQueued = false; this.fitBattlefieldLanes(); });
+      this.listenOnTable(window, 'resize', () => {
+        if (this._laneFitFrame != null) return;
+        this._laneFitFrame = requestAnimationFrame(() => { this._laneFitFrame = null; this.fitBattlefieldLanes(); });
       });
     }
 
@@ -2215,7 +2233,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         side.appendChild(sp);
       }
       // COMMANDER DAMAGE — matrica igrač × komander
-      {
+      if (g.format !== 'standard') {
         const cd = el('div', 'cmddmgpanel');
         cd.appendChild(el('div', 'sidetitle', 'Commander damage'));
         const cmds = [];
@@ -2765,7 +2783,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     initKeys() {
       if (this._keysInit) return;
       this._keysInit = true;
-      document.addEventListener('keydown', ev => {
+      this.listenOnTable(document, 'keydown', ev => {
         if ((typeof window !== 'undefined' && window._ui !== this) || ev.defaultPrevented || this.commandPaletteOpen || this.renderRecoveryOverlay?.isConnected) return;
         if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === 'k') {
           ev.preventDefault(); this.openCommandPalette(); return;
@@ -2933,7 +2951,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         prev.style.transformOrigin = origin;
       };
       const hide = () => { prev.style.display = 'none'; curName = null; };
-      gameEl.addEventListener('mouseover', ev => {
+      this.listenOnTable(gameEl, 'mouseover', ev => {
         if (this.arenaDragState || Date.now() < (this._arenaSuppressHoverUntil || 0)) { hide(); return; }
         const m = ev.target.closest ? ev.target.closest('.mini,[data-cname]') : null;
         const nm = m && m.dataset ? m.dataset.cname : null;
@@ -2953,10 +2971,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!shown && !still && prev.animate) prev.animate([{ opacity: 0, transform: 'scale(.955)' }, { opacity: 1, transform: 'none' }],
           { duration: 150, delay: 55, easing: 'cubic-bezier(.16, 1, .3, 1)', fill: 'backwards' });
       });
-      gameEl.addEventListener('mousemove', () => {
+      this.listenOnTable(gameEl, 'mousemove', () => {
         if (this.arenaDragState || Date.now() < (this._arenaSuppressHoverUntil || 0)) hide();
       });
-      gameEl.addEventListener('mouseleave', hide);
+      this.listenOnTable(gameEl, 'mouseleave', hide);
     }
 
     phaseName(g) {
@@ -3045,6 +3063,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     renderArenaHeader(g) {
       const bar = el('header', 'topbar arenaheader');
       const left = el('div', 'phasewrap');
+      if (this.standardMatch) left.appendChild(el('b', 'std-score', U.StandardMatch.label(this.standardMatch)));
       left.appendChild(el('div', 'phase', `<b>Turn ${g.turnNo}</b><span>${esc(g.turnPlayer ? g.turnPlayer.name : '')}</span><em>${esc(this.phaseName(g))}</em>`));
       const steps = [['untap', 'UT', 'Untap'], ['upkeep', 'UK', 'Upkeep'], ['draw', 'DR', 'Draw'], ['main1', 'M1', 'Main 1'], ['combat', 'COMBAT', 'Combat'], ['main2', 'M2', 'Main 2'], ['end', 'END', 'End']];
       const cur = g.phase === 'cleanup' ? 'end' : g.phase;
@@ -3273,7 +3292,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           account.open('login');
         });
       }
-      if (account?.user) action('Profile & stats', `${account.profile?.lifetimeScore || 0} lifetime points`, () => {
+      if (this.standardMatch && !g.gameOver) action('Concede game', 'Give this game to your opponent', async () => {
+        if (!confirm('Concede this game to the AI?')) return;
+        this.quickMenuOpen = false;
+        await U.concedeStandardGame(this);
+      });
+      if (!this.standardMatch && account?.user) action('Profile & stats', `${account.profile?.lifetimeScore || 0} lifetime points`, () => {
         this.quickMenuOpen = false;
         this.render();
         account.open('profile');
@@ -3566,7 +3590,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           ${styleMeta ? `<span class="personachip${styleMeta.portrait ? ' hasportrait' : ''}" title="Style: ${escAttr(styleMeta.label)}">${styleMeta.portrait ? `<img src="${styleMeta.portrait}" alt="" onerror="MTG.imgFail(this)">` : styleMeta.icon} ${esc(styleMeta.label)}</span>` : ''}
           <span class="playerlifetotals"><span class="opplife${this.lifeBandClass(p)}" role="button" tabindex="0" aria-label="${esc(p.name)}: ${p.life} life. Open player details." title="Open ${esc(p.name)} details">${U.icon('life')}<b>${p.life}</b></span>${this.poisonBadge(p)}${this.energyBadge(p)}${this.experienceBadge(p)}${this.radBadge(p)}</span>
           <span class="oppmeta">${statusEffects.length ? ` <button type="button" class="playereffectsbadge" title="${esc(statusEffects.map(effect => `${effect.label}: ${effect.detail}`).join(' · '))}"><span>${U.icon('effects')}</span><b>${statusEffects.length}</b><small>EFFECTS</small></button>` : ''}</span>
-          <span class="oppcmd" title="${esc(cmdTitle)}">${U.icon('crown')}${esc(cmdState)}</span>
+          ${this.standardMatch ? '' : `<span class="oppcmd" title="${esc(cmdTitle)}">${U.icon('crown')}${esc(cmdState)}</span>`}
           <button class="tbtn small" type="button" aria-label="Open ${esc(p.name)} player details" title="Open ${esc(p.name)} player details">${U.icon('info')}</button>`;
         head.querySelector('.tbtn.small').onclick = (e) => { e.stopPropagation(); this.playerSheet = p; this.render(); };
         const dungeonButton = this.dungeonButton(p);
@@ -5584,6 +5608,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         m.classList.add(q.free ? 'opening-first' : 'opening-redraw-' + (q.mulls || 0));
         const keep = Math.max(0, q.player.hand.length - (q.mulls || 0));
         m.appendChild(el('div', 'mtitle', 'Opening hand'));
+        if (this.standardMatch) m.appendChild(el('div', 'std-opening', U.StandardMatch.label(this.standardMatch)
+          + (this.standardMatch.first ? ' · You draw first' : ' · You play first')));
         m.appendChild(el('div', 'opening-choice', q.free ? 'Your first mulligan is free.' :
           `Keep ${keep} now or mulligan to ${Math.max(0, keep - 1)}.`));
         m.appendChild(this.cardGrid(g, q.player.hand, null));
@@ -6785,6 +6811,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <div class="soracle cardinspectionoracle"><span class="cardinspectionlabel">Rules text</span>${esc(shownDef.oracle || 'No rules text.').replace(/\n/g, '<br>')}</div>
         ${shownDef.simplified ? `<div class="simplified">⚠️ ${esc(shownDef.simplified)}</div>` : ''}`;
       if((card.meta.stickersV87||[]).length)details.appendChild(el('div','soracle sticker-list-v87','<b>Stickers</b><br>'+card.meta.stickersV87.map(r=>esc(r.kind+': '+r.text)).join('<br>')));if(card.def.attractionLightsV87)details.appendChild(el('div','soracle attraction-lights-v87','Visit on: '+card.def.attractionLightsV87.join(', ')));
+      const print = g.format === 'standard' && !hiddenFaceDown && U.CARD_CATALOG[shownName];
+      if (print?.standardImportEligible && print.scryfallUri) {
+        const link = el('a','std-print-link','TRK #' + esc(print.collectorNumber) + ' on Scryfall ↗');
+        link.href = print.scryfallUri;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        details.appendChild(link);
+      }
       info.appendChild(identity); info.appendChild(details);
       m.appendChild(info);
       // actions
@@ -6972,7 +7006,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const damageRows = U.cmdDamageRows(g, { commanderDamage });
           return damageRows.length ? damageRows.map(row => `${esc(row.label)} <b>${row.n}/21</b>`).join(' · ') : '<b>0/21</b>';
         };
-        m.appendChild(el('div', 'playeroverviewdamage', `<div><small>COMMANDER DAMAGE TO YOU</small><span>${damageFrom(this.me, p)}</span></div><div><small>COMMANDER DAMAGE FROM YOU</small><span>${damageFrom(p, this.me)}</span></div>`));
+        if (!this.standardMatch) m.appendChild(el('div', 'playeroverviewdamage', `<div><small>COMMANDER DAMAGE TO YOU</small><span>${damageFrom(this.me, p)}</span></div><div><small>COMMANDER DAMAGE FROM YOU</small><span>${damageFrom(p, this.me)}</span></div>`));
       }
       const own = (p.commanders && p.commanders.length) ? p.commanders : p.command;
       if (own.length) {
@@ -6981,7 +7015,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           `${U.icon('crown')} Commander${own.length > 1 ? 's (partners)' : ''}: ` +
           own.map(c => `<b>${esc(c.name)}</b> <span style="color:#8a95a8">(${ZN[c.zone] || c.zone}${c.cmdCasts ? `, tax +${2 * c.cmdCasts}` : ''})</span>`).join(' · ')));
       }
-      m.appendChild(el('div', 'cmddmg',
+      if (!this.standardMatch) m.appendChild(el('div', 'cmddmg',
         `<b>Commander damage received (21 = loss):</b>` +
         (summed
           ? `<div class="cdnote">🏠 House rule: partner damage is COMBINED by owner.</div>`
@@ -7625,11 +7659,12 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const moments = this.matchHighlights(g);
       // Commander identity is public; the art is the same Scryfall crop the seats use.
       const artOf = player => {
+        if (this.standardMatch) return './assets/mana/' + (player.deck.colors?.[0] || 'C') + '.svg';
         const commander = (player.commanders && player.commanders[0]) || (player.command && player.command[0]);
         return commander && commander.name && !commander.faceDown ? MTG.cardImageURL(commander.name, 'art') : '';
       };
       const head = el('header', 'recaphead');
-      const winnerArt = g.winner ? artOf(g.winner) : '';
+      const winnerArt = g.winner && !this.standardMatch ? artOf(g.winner) : '';
       if (winnerArt) head.appendChild(el('div', 'recapart', `<img src="${escAttr(winnerArt)}" alt="" onerror="MTG.imgFail(this)">`));
       head.appendChild(el('div', 'recaptitle', `
         <span>${won ? 'VICTORY' : g.winner ? 'DEFEAT' : 'MATCH COMPLETE'}</span>
@@ -7660,21 +7695,23 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         : '<p>The complete public sequence is available in the game log.</p>'}`;
       m.appendChild(highlights);
       const actions = el('div', 'recapactions');
-      if (typeof MTG.rematchLastGame === 'function') {
+      if (this.standardMatch) {
+        U.standardRecap(this, head, actions);
+      } else if (typeof MTG.rematchLastGame === 'function') {
         const rematch = el('button', 'pbtn primary', 'Rematch same pod');
         rematch.onclick = () => MTG.rematchLastGame();
         actions.appendChild(rematch);
       }
       const setup = el('button', 'pbtn', 'Main menu');
       setup.onclick = () => typeof MTG.exitToMainMenu === 'function' ? MTG.exitToMainMenu() : location.reload();
-      actions.appendChild(setup);
+      if (!this.standardMatch) actions.appendChild(setup);
       const log = el('button', 'pbtn', 'View full log');
       log.onclick = () => { this.showLog = true; ov.remove(); this.render(); };
       actions.appendChild(log);
       const timeline = el('button', 'pbtn', 'Match timeline');
       timeline.onclick = () => U.openMatchTimeline(this);
       actions.appendChild(timeline);
-      if (globalThis.MTGAccount?.user) {
+      if (!this.standardMatch && globalThis.MTGAccount?.user) {
         const profile = el('button', 'pbtn', 'Profile & stats');
         profile.onclick = () => globalThis.MTGAccount.open('profile');
         actions.appendChild(profile);

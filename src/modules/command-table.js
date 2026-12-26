@@ -18,6 +18,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const P = U.UI.prototype;
   const mobileLayout = window.matchMedia('(max-width: 900px)');
   let currentUI = null;
+  U.releaseCommandTable = ui => { if (currentUI === ui) currentUI = null; };
   const refreshLayout = () => {
     if (document.body.classList.contains('game-active')) currentUI?.render();
   };
@@ -41,7 +42,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
   const commanders = player => player.commanders?.length ? player.commanders : player.command || [];
   const setVitals = (heading, player, game) => {
-    heading.style.setProperty('--life-fill', Math.max(0, Math.min(100, player.life * 2.5)) + '%');
+    heading.style.setProperty('--life-fill', Math.max(0, Math.min(100, player.life * (game.format === 'standard' ? 5 : 2.5))) + '%');
     heading.classList.toggle('ct-acting', player === game.turnPlayer);
   };
   const portrait = player => {
@@ -49,7 +50,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const element = node('img', 'ct-portrait');
     element.alt = ''; element.loading = 'lazy';
     // Commander identity is public. Never derive art from hand/library contents.
-    element.src = commander ? U.cardImageURL(commander.name, 'art') : U.BLANK_PX;
+    element.src = commander ? U.cardImageURL(commander.name, 'art') : player.deck?.format === 'standard'
+      ? './assets/mana/' + (player.deck.colors?.[0] || 'C') + '.svg' : U.BLANK_PX;
     element.onerror = event => U.imgFail(event.currentTarget);
     return element;
   };
@@ -144,6 +146,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       copy.append(node('b', '', player.name), life);
       if (counters.length) copy.append(node('small', '', counters.join(' · ')));
       seat.append(portrait(player), copy);
+      if (this.standardMatch) seat.append(node('small', 'std-mobile-score', U.StandardMatch.label(this.standardMatch)));
       ribbon.append(seat);
     }
     return ribbon;
@@ -276,11 +279,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           name.title = `${card.name} · ${card.zone}`;
           identity.append(name);
         }
-      } else identity.textContent = shortName;
+      } else identity.textContent = game.format === 'standard' ? player.deckName : shortName;
       head.querySelector('.oppname')?.append(identity);
       const metadata = head.querySelector('.oppmeta');
       const commanderState = head.querySelector('.oppcmd');
-      if (metadata && commanderState) metadata.append(commanderState);
+      if (game.format === 'standard') commanderState?.remove();
+      else if (metadata && commanderState) metadata.append(commanderState);
       const enlarge = button('ct-focus-board', undefined, event => {
         event.stopPropagation(); this.focusOpponent(player);
       });
@@ -323,7 +327,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const heading = node('div', 'ct-player-head');
       setVitals(heading, this.me, game);
       const label = node('div', 'ct-player-name');
-      label.append(node('small', '', 'Your battlefield'), node('b', '', commanders(this.me).map(card => card.name.split(',')[0]).join(' + ') || this.me.name));
+      label.append(node('small', '', 'Your battlefield'), node('b', '', game.format === 'standard' ? this.me.deckName : commanders(this.me).map(card => card.name.split(',')[0]).join(' + ') || this.me.name));
       if (this.me === game.turnPlayer) label.querySelector('small').append(node('span', 'ct-turn-badge', 'Your turn'));
       if (!mobileLayout.matches && commanders(this.me).length > 1) {
         const names = label.querySelector('b');

@@ -497,22 +497,27 @@ export function renderBattlefieldCombat(ui, game, root) {
 // Draw after the stable arena DOM has been committed. Recompute on scroll and
 // resize, and omit clipped endpoints rather than pointing at unrelated cards.
 export function queueCombatConnections(ui) {
-  if (connectionOwner !== ui) {
-    connectionOwner?._combatLinesCleanup?.();
-    cancelAnimationFrame(connectionOwner?._combatLinesFrame);
-    connectionOwner = ui;
-  }
-  cancelAnimationFrame(ui._combatLinesFrame);
-  ui._combatLinesFrame = requestAnimationFrame(() => drawConnections(ui));
+  if (ui.retired) return;
+  if (connectionOwner !== ui) connectionOwner?._combatLinesCleanup?.();
   const root = document.querySelector('#game');
-  if (ui._combatLinesRoot !== root) {
+  if (connectionOwner !== ui || ui._combatLinesRoot !== root) {
     ui._combatLinesCleanup?.();
+    connectionOwner = ui;
     const refresh = () => queueCombatConnections(ui);
     root?.addEventListener('scroll', refresh, true);
     window.addEventListener('resize', refresh);
     ui._combatLinesRoot = root;
-    ui._combatLinesCleanup = () => { root?.removeEventListener('scroll', refresh, true); window.removeEventListener('resize', refresh); };
+    ui._combatLinesCleanup = () => {
+      root?.removeEventListener('scroll', refresh, true);
+      window.removeEventListener('resize', refresh);
+      cancelAnimationFrame(ui._combatLinesFrame);
+      ui._combatLinesCleanup = null;
+      ui._combatLinesRoot = null;
+      if (connectionOwner === ui) connectionOwner = null;
+    };
   }
+  cancelAnimationFrame(ui._combatLinesFrame);
+  ui._combatLinesFrame = requestAnimationFrame(() => drawConnections(ui));
 }
 function drawConnections(ui) {
   if (connectionOwner !== ui) return;

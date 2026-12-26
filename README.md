@@ -2,6 +2,8 @@
 
 **Play Magic: The Gathering Commander in your browser, with local AI opponents or friends at a private table.**
 
+Choose **Play Standard** for a Solo duel against one local bot. Pick from 22 ready lists, build or import a deck, and play a single game or a match with sideboarding. [Standard guide and card coverage](docs/standard.md)
+
 Choose a ready-to-play precon, [build or draft a Solo deck](#build-or-draft-a-solo-deck), or import a list. Build a pod, pick opponent personalities, and play through casting, priority, the stack, combat, and triggered abilities at your own pace. Solo AI runs on your device and needs no model API key or AI subscription.
 
 **[Play now](https://mtgpod.xyz/)** · [Import a deck](docs/deck-import.md) · [Card catalog](docs/card-catalog.md) · [Report a bug](https://github.com/tuitamogamer-gpt/mtg-commander-simulator/issues)
@@ -53,11 +55,12 @@ For friends, choose **Play with friends** to open Commander Live and invite them
 | Mode | How it works |
 | --- | --- |
 | Solo | Control one seat against one to three local AI opponents. Choose decks, opponent styles, difficulty, and optional Politics rules. No model API or AI subscription is required. |
+| Standard Solo | Play 1v1 against AI at 20 life. Play the same deck on both sides, try a new sideboard plan or check your matchup record on this device. |
 | Commander Live | Invite friends to a private table of two to four seats; the host can fill empty seats with local AI bots. The host runs the game engine; the room server synchronizes decisions and sends each guest their own view. Keep the host's game tab open. |
 | Open tables | On a room server that plays the games itself: a public list, brackets, a time limit, and taking over a bot's seat mid-game. No host tab is needed. See [Tables the server plays](docs/deployment.md#tables-the-server-plays). |
 | Imported decks | Paste a Commander decklist, check it against the supported catalog, and save it to My Library. Ready lists can be used by you, Solo opponents, and Live players. |
 
-### Current catalog
+### Current Commander catalog
 
 Current runtime inventory on **20 December 2026**. All four Star Trek lists match their released versions. Griselbrand and Sylvan Primordial are available for custom imports after the December unbans. The source comparison remains pinned to **9 October 2026**.
 

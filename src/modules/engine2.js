@@ -2615,7 +2615,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let generic = cost.generic;
     const coloredReductionV20=[];
     // commander tax
-    if (card.commander && card.zone === 'command' && !castOpts.noTax) generic += 2 * (card.cmdCasts || 0);
+    if (this.format !== 'standard' && card.commander && card.zone === 'command' && !castOpts.noTax) generic += 2 * (card.cmdCasts || 0);
     // cost modifiers from battlefield
     for (const c of this.bf()) {
       const mods = c.def.costMods;
@@ -7722,7 +7722,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.lg('Turn limit reached — the game ends.');
       this.gameOver = true;
       const alive = this.alivePlayers().slice().sort((a, b) => b.life - a.life);
-      this.winner = alive[0] || null;
+      this.winner = this.format === 'standard' ? null : alive[0] || null;
       this.note('gameover', { winner: this.winner });
     }
   };
@@ -7836,7 +7836,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       queuedUpkeeps+=p.turnState.cwwExtraUpkeeps||0;p.turnState.cwwExtraUpkeeps=0;
     }
     // DRAW
-    const skipsFirstDraw = !additional && this.players.length === 2 && this.turnNo === 1 && this.players.indexOf(p) === 0;
+    const skipsFirstDraw = !additional && this.players.length === 2 && this.turnNo === 1 && this.openingOrder()[0] === p;
     let drawStepSkipped=this.bf().some(c=>c.ctrl===p&&c.def.c1719SkipDraw&&!c.cur?.abilitiesDisabled)||!!this.oracleShouldSkipV10?.(p,'draw')||skipsFirstDraw;
     if(!drawStepSkipped&&!p.lost)for(const handler of MTG.OracleV20?.handlers||[]){
       if(await handler.replaceDrawStep?.(this,p)===true){drawStepSkipped=true;break;}

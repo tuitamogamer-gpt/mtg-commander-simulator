@@ -368,6 +368,14 @@ function charge(effect, ui, pairs, z, late = 0) {
 // notePhoneCombatView). Whoever opened it, the view the player had comes back
 // when combat is over, unless the player chose another view in the meantime.
 let phoneCombat = null;
+U.UI.prototype.releaseActionEffects = function() {
+  if (currentUI === this) currentUI = null;
+  if (active?.ui === this) clear();
+  if (phoneCombat?.ui === this) {
+    clearTimeout(phoneCombat.timer);
+    phoneCombat = null;
+  }
+};
 // What the Combat view is there for: the combat phase itself, and a combat
 // decision. A main-phase or end-step decision is answered on the board.
 const COMBAT_DECISIONS = ['attackers', 'blockers', 'combatReview'];

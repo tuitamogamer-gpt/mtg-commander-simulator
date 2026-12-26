@@ -310,10 +310,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
 
   class Player {
-    constructor(name, idx) {
+    constructor(name, idx, startingLife = 40) {
       this.name = name; this.idx = idx;
-      this.life = 40;
-      this.startingLife = 40;
+      this.life = startingLife;
+      this.startingLife = startingLife;
       this.library = []; this.hand = []; this.graveyard = []; this.exile = []; this.command = [];
       this.pool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
       this.coloredOnlyPool = { W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 };
@@ -392,7 +392,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       };
     }
     opponents(g) { return g.players.filter(p => p !== this && !p.lost); }
-    hasCmdInPlayOrCmd() { return true; }
+    hasCmdInPlayOrCmd() { return this.game?.format !== 'standard'; }
     // UKUPNO castova komandera (za Commander's Insignia i sl.)
     get commanderCasts() {
       let n = 0;
@@ -412,6 +412,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   class Game {
     constructor(opts) {
       this.opts = opts;
+      this.format = opts.format === 'standard' ? 'standard' : 'commander';
+      this.startingPlayerIndex = opts.startingPlayerIndex === 1 ? 1 : 0;
       // Card IDs identify objects only inside one game. A process-global
       // allocator made otherwise identical seeded games depend on every game
       // that happened to run before them, because deterministic AI tie-breaks
@@ -770,7 +772,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     // ------------- setup -------------
     addPlayer(name, deck, controller, isAI) {
-      const p = new Player(name, this.players.length);
+      // Two seats can also be a Commander duel. Only a format marker
+      // selects Standard, including in tests and in local deck previews.
+      if (!this.players.length && deck?.format === 'standard') this.format = 'standard';
+      if (this.format === 'standard' && this.players.length >= 2) throw new Error('Standard requires exactly two players.');
+      const p = new Player(name, this.players.length, this.format === 'standard' ? 20 : 40);
       p.game = this;
       p.controller = controller; p.isAI = isAI; p.deck = deck;
       this.players.push(p);
@@ -779,13 +785,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     buildDeck(p, deckData, defs, chosen) {
       // izbor komandera: eksplicitno prosljeđen → p.chosenCommanders → face commander iz deka
-      let want = chosen || p.chosenCommanders || (MTG.defaultCommanders
-        ? MTG.defaultCommanders(deckData, defs) : [deckData.commander]);
-      want = want.filter(Boolean).slice(0, 2);
-      const check = MTG.validateCommanders ? MTG.validateCommanders(deckData, want, defs) : { ok: true };
-      if (!check.ok) {
-        want = MTG.defaultCommanders ? MTG.defaultCommanders(deckData, defs) : [deckData.commander];
-        this.lg(`⚠️ Invalid commander selection (${check.why}) — using ${want.join(' + ')}.`, 'warn');
+      let want = [];
+      if (this.format === 'standard') {
+        p.chosenCommanders = null;
+      } else {
+        want = chosen || p.chosenCommanders || (MTG.defaultCommanders
+          ? MTG.defaultCommanders(deckData, defs) : [deckData.commander]);
+        want = want.filter(Boolean).slice(0, 2);
+        const check = MTG.validateCommanders ? MTG.validateCommanders(deckData, want, defs) : { ok: true };
+        if (!check.ok) {
+          want = MTG.defaultCommanders ? MTG.defaultCommanders(deckData, defs) : [deckData.commander];
+          this.lg(`⚠️ Invalid commander selection (${check.why}) — using ${want.join(' + ')}.`, 'warn');
+        }
       }
       const need = {};
       for (const n of want) need[n] = (need[n] || 0) + 1;
@@ -811,43 +822,64 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       p.colorIdentity = COLORS.filter(c => cs.has(c));
     }
 
+    // The order of play can change between games. Keep the actual seat IDs
+    // stable for the UI, the controllers and the saved match.
+    openingOrder() {
+      return this.startingPlayerIndex === 1 && this.players.length === 2
+        ? [this.players[1], this.players[0]] : this.players;
+    }
+
     async start() {
+      if (this.format === 'standard' && this.players.length !== 2) throw new Error('Standard requires exactly two players.');
+      const order = this.openingOrder();
       for (const p of this.players) {
         U.shuffle(p.library, this.rnd);
       }
-      // opening hands with one free mulligan (Commander), then London
-      for (const p of this.players) await this.openingHand(p);
+      if (this.format === 'standard') await this.dealOpeningHands(order);
+      else for (const p of order) await this.openingHand(p);
       await MTG.CDK?.openingPermanents(this);
-      this.turnPlayer = this.players[0];
-      this.lg(`The game begins. Turn order: ${this.players.map(p => p.name).join(' → ')}.`);
+      this.turnPlayer = order[0];
+      this.lg(`The game begins. Turn order: ${order.map(p => p.name).join(' → ')}.`);
       await this.runGame();
     }
 
     async openingHand(p) {
-      let mulls = 0, free = true, keeping = false;
-      while (!keeping) {
-        // return hand, shuffle, draw 7
-        while (p.hand.length) { const c = p.hand.pop(); c.zone = 'library'; p.library.push(c); }
-        U.shuffle(p.library, this.rnd);
-        for (let i = 0; i < 7 && p.library.length; i++) {
-          const c = p.library.pop(); c.zone = 'hand'; p.hand.push(c);
+      return this.dealOpeningHands([p]);
+    }
+
+    async dealOpeningHands(order) {
+      // London mulligan (CR 103.5). All players still deciding declare in
+      // turn order before anyone sees a redraw. A kept hand stays kept.
+      let pending = order, mulls = 0, free = this.format !== 'standard';
+      while (pending.length) {
+        for (const p of pending) {
+          while (p.hand.length) { const c = p.hand.pop(); c.zone = 'library'; p.library.push(c); }
+          U.shuffle(p.library, this.rnd);
+          for (let i = 0; i < 7 && p.library.length; i++) {
+            const c = p.library.pop(); c.zone = 'hand'; p.hand.push(c);
+          }
         }
-        const canMull = p.hand.length > 0 && mulls < 7;
-        const doMull = canMull && await p.controller.decide(this, { type: 'mulligan', player: p, mulls, free });
-        if (doMull) {
-          if (free) free = false; else mulls++;
-          this.lg(`${U.playerVerb(p, 'take', 'takes')} a mulligan.`);
-        } else keeping = true;
-      }
-      if (mulls > 0) {
-        const toBottom = await p.controller.decide(this, { type: 'bottomCards', player: p, n: mulls });
-        for (const c of toBottom) {
-          p.hand.splice(p.hand.indexOf(c), 1);
-          c.zone = 'library';
-          p.library.unshift(c);
+        const redraw = [];
+        for (const p of pending) {
+          const canMull = p.hand.length > 0 && mulls < 7;
+          if (canMull && await p.controller.decide(this, { type: 'mulligan', player: p, mulls, free })) {
+            this.lg(`${U.playerVerb(p, 'take', 'takes')} a mulligan.`);
+            redraw.push(p);
+            continue;
+          }
+          if (mulls > 0) {
+            const toBottom = await p.controller.decide(this, { type: 'bottomCards', player: p, n: mulls });
+            for (const c of toBottom) {
+              p.hand.splice(p.hand.indexOf(c), 1);
+              c.zone = 'library';
+              p.library.unshift(c);
+            }
+          }
+          this.lg(`${U.playerVerb(p, 'keep', 'keeps')} ${p.hand.length} cards.`);
         }
+        pending = redraw;
+        if (free) free = false; else mulls++;
       }
-      this.lg(`${U.playerVerb(p, 'keep', 'keeps')} ${p.hand.length} cards.`);
     }
 
     // ------------- helpers -------------
@@ -2429,7 +2461,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const preservesLife=opts._damageBatch?opts._damageBatch.lifeProtected.has(p):this.vnDamageLifeProtected?.(p);
       this.recordDamageResult(src, p, n, opts);
       this.lg(`${src ? src.name : 'Source'} deals ${n} damage to ${p.name}.`, 'dmg');
-      if (opts.combat && src && src.commander) {
+      if (this.format !== 'standard' && opts.combat && src && src.commander) {
         for(const iid of src.mutateState?src.mutateState.components.filter(r=>r.commander).map(r=>r.card.iid):[src.iid])p.commanderDamage[iid] = (p.commanderDamage[iid] || 0) + n;
       }
       if (opts.combat && src && src.ctrl && src.ctrl.turnState) {
@@ -4536,7 +4568,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             if ((p.poison || 0) >= 10) { dead = true; why = 'ten poison counters'; }
             if (p.deckedOut) { dead = true; why = 'empty library'; }
             // 903.10a: 21 štete od ISTOG komandera. Kućno pravilo može tražiti zbir partnera.
-            if (this.houseRules && this.houseRules.sumPartnerDamage) {
+            if (this.format !== 'standard' && this.houseRules && this.houseRules.sumPartnerDamage) {
               const byOwner = {};
               for (const q of this.players) for (const c of q.commanders) byOwner[c.iid] = q.idx;
               const tot = {};
@@ -4545,7 +4577,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
                 tot[k] = (tot[k] || 0) + dmg;
               }
               for (const k in tot) if (tot[k] >= 21) { dead = true; why = 'commander damage (21+, house rule: combined partner damage)'; }
-            } else {
+            } else if (this.format !== 'standard') {
               for (const [iid, dmg] of Object.entries(p.commanderDamage)) {
                 if (dmg >= 21) { dead = true; why = 'commander damage (21+)'; }
               }

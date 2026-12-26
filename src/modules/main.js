@@ -283,6 +283,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
+        <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>1v1 against AI</span><strong aria-hidden="true">→</strong></button>
         <div class="mainmenu-trust"><span>No account required</span></div>
       </div>
     </section>`;
@@ -753,6 +754,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         else openGuide('solo', deck);
       };
     });
+    page.querySelectorAll('[data-menu-action="standard"]').forEach(button => {
+      button.onclick = () => U.showStandard();
+    });
     page.querySelectorAll('[data-menu-action="live"]').forEach(button => {
       button.onclick = () => renderSetup({ mode: 'online' });
     });
@@ -788,6 +792,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     renderMainMenu();
   };
   MTG.showSetup = renderSetup;
+  MTG.startStandardGame = (match, startingPlayerIndex) => startGame({
+    standardMatch: match, startingPlayerIndex, mode: 'solo',
+    deck: match.decks[0].name, ai: 1, aiDecks: [match.decks[1].name],
+    aiNames: ['AI opponent'], aiStyles: ['balanced'], difficulty: match.difficulty,
+    commanders: [], diplomacyEnabled: false,
+  });
 
   function openWorkshop(trigger, options, leave) {
     return U.openWorkshop({ ...options, trigger, onPod(records) {
@@ -2816,6 +2826,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   MTG.openOnlineLobby = openOnlineLobby;
 
   function startGame(state) {
+    const standard = state.standardMatch;
     if (state.importedDeckId) {
       if (state.importedLibraryOwner !== currentImportedLibraryOwner()) throw new Error('Your account changed. Select the deck again from My Library.');
       const entry = MTG.getImportedDeckLibraryEntry(state.importedDeckId);
@@ -2826,7 +2837,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!selectedCommanders.ok) throw new Error(selectedCommanders.errors[0]?.message || 'Select legal commanders for this deck.');
       MTG.registerImportedDeck(validation, { replace: true });
     }
-    U.rememberDeck(state.deck);
+    if (!standard) U.rememberDeck(state.deck);
     refreshSetupFavorites = null;
     const resumeSave = state.resumeSave ? MTG.validateAccountSave(state.resumeSave) : null;
     // New checkpoints retain their exact random stream and the absolute
@@ -2841,7 +2852,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let replayingSave = !!resumeSave && (!restoringBoard || replayingBoardTail && replayCursor < savedTimeline.length);
     // Every table keeps its own rewind points; a rewound table inherits those
     // that lie before the chosen action.
-    const undoHistory = state.onlineBridge || state.diagnosticReplay ? null : MTG.createUndoHistory(state.undoHistory);
+    const undoHistory = standard || state.onlineBridge || state.diagnosticReplay ? null : MTG.createUndoHistory(state.undoHistory);
     const matchId = resumeSave?.matchId || (globalThis.crypto?.randomUUID
       ? globalThis.crypto.randomUUID() : `match-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const matchCreatedAt = resumeSave?.createdAt || new Date().toISOString();
@@ -2850,9 +2861,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const remoteHumans = Array.isArray(state.remoteHumans)
       ? state.remoteHumans
       : state.remoteHuman ? [state.remoteHuman] : [];
-    const aiDecks = state.onlineBridge ? state.aiDecks.slice() : MTG.selectAIDecks(state.deck, state.ai, state.aiDecks, rnd);
+    const aiDecks = standard || state.onlineBridge ? state.aiDecks.slice() : MTG.selectAIDecks(state.deck, state.ai, state.aiDecks, rnd);
 
     const ui = new MTG.UI();
+    ui.standardMatch = standard;
     ui.diagnosticReplay = state.diagnosticReplay === true;
     if (ui.diagnosticReplay) ui.accountSaveStatus = { state: 'paused', text: 'Diagnostic replay · saving disabled' };
     if (typeof state.arenaDragEnabled === 'boolean') ui.arenaDragEnabled = state.arenaDragEnabled;
@@ -2905,6 +2917,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     $('#game').style.display = 'flex';
 
     const g = MTG.newGame({
+      ...(standard && { format: 'standard', standardDecks: standard.decks, startingPlayerIndex: state.startingPlayerIndex }),
       humanDeck: state.deck,
       aiDecks,
       aiSeats: state.aiSeats,
@@ -2931,6 +2944,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (state.onlineBridge) return { decide: (game, question) => liveArena.decide(game, question, p) };
         p.manualMana = ui.manaMode === 'manual';
         const human = ui.controllerFor(p);
+        if (standard) return human;
         return {
           async decide(game, request) {
             if (state.onlineBridge?.waitUntilRunning) await state.onlineBridge.waitUntilRunning();
@@ -2988,6 +3002,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         };
       },
       onEvent: (e) => {
+        if (standard && gameRef && window._game !== gameRef) return;
         if (state.onlineBridge) { liveArena?.publishEvent(e); queueOnlineSync(); return; }
         // Resuming a saved table replays every action since the checkpoint at
         // once. Drawing their effects then started them all together (board
@@ -3019,7 +3034,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           ui.sidebarTab = 'diplomacy';
           ui.utilityDrawerOpen = true;
         }
-        if (e.type === 'gameover') completeAccountMatch();
+        if (e.type === 'gameover') {
+          if (standard) U.finishStandardGame(ui);
+          else completeAccountMatch();
+        }
         ui.queueRender();
         queueOnlineSync();
       },
@@ -3030,7 +3048,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (state.onlineBridge) {
       for (const player of actualAIPlayers) player.controller = state.onlineBridge.gateController(player.controller);
     }
-    saveSetup = state.onlineBridge ? null : {
+    saveSetup = standard || state.onlineBridge ? null : {
       deck: state.deck,
       commanders: MTG.canonicalCommanderNames(ui.me.deck, ui.me.commanders.map(card => card.name)),
       ai: aiDecks.length,
@@ -3062,6 +3080,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let latestBoardState = resumeSave?.state || null;
     let latestBoardTimelineIndex = resumeSave?.checkpointTimelineIndex ?? null;
     g.onTurnCheckpoint = () => {
+      if (standard) return;
       const snapshot = MTG.captureGameState(g);
       if (snapshot) {
         latestBoardState = snapshot;
@@ -3305,7 +3324,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         return result;
       });
     }
-    if (!state.onlineBridge) {
+    if (standard) {
+      delete MTG.rematchLastGame;
+    } else if (!state.onlineBridge) {
       const rematchDecks = aiDecks.slice();
       const rematchStyles = g.players.filter(player => player.isAI)
         .sort((a, b) => a.onlineSeat - b.onlineSeat)
@@ -3364,8 +3385,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ui.toast(`Restoring ${savedTimeline.length - replayCursor} saved actions since the checkpoint…`);
     }
     const cmdTxt = (state.commanders || []).map(n => n.split(',')[0]).join(' + ');
-    const smokeScenario = new URLSearchParams(window.location.search).get('smokeScenario');
-    if (!smokeScenario) ui.toast(remoteHumans.length
+    const smokeScenario = !standard && new URLSearchParams(window.location.search).get('smokeScenario');
+    if (!standard && !smokeScenario) ui.toast(remoteHumans.length
       ? `Seed: ${seed} · 👑 ${cmdTxt} · ${remoteHumans.length + 1} live players`
       : `Seed: ${seed} · 👑 ${cmdTxt} · Opponents: ${aiDecks.join(', ')}`);
     // Deterministički browser scenario za card-sheet interakcije koje bi kroz
@@ -5624,6 +5645,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const g = ui?.liveSession ? ui.game : window._game;
     if (!g) {
       const setup = document.querySelector('#setup');
+      if (setup?.dataset.appView === 'standard') return MTG.standardViewState();
       const online = setup && setup.querySelector('[data-online-view]');
       if (online) {
         return {
@@ -5816,6 +5838,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     })();
     return {
       mode: g.gameOver ? 'gameover' : 'game',
+      ...(ui?.standardMatch && { format: 'standard', match: U.StandardMatch.summary(ui.standardMatch) }),
       audio: MTG.audio?.status() || null,
       account: {
         signedIn: !!globalThis.MTGAccount?.user,

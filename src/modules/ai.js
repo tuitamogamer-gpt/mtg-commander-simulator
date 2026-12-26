@@ -187,10 +187,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const lifeCost = Math.max(0, Number(rawLifeCost) || 0);
     if (!lifeCost || !p || p.life <= lifeCost) return false;
     const lifeAfter = p.life - lifeCost;
-    // Ten life is the conservative Commander danger floor.  A visibly open
-    // opposing board can raise it, but never above 24 so healthy-life bots can
-    // still develop through an ordinary two-life land.
-    const safetyFloor = Math.max(10, Math.min(24, openCombatPower(g, p) + 2));
+    // Keep a quarter of the starting life total in reserve. A duel also
+    // needs to survive the opponent's visible attack plus a small burn spell.
+    const pressure = openCombatPower(g, p) + 2;
+    const safetyFloor = g?.format === 'standard' ? Math.max(5, pressure) : Math.max(10, Math.min(24, pressure));
     if (lifeAfter <= safetyFloor) return false;
     return untappedLandOpportunity(g, p, card);
   };

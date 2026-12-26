@@ -1,0 +1,647 @@
+// Solo Standard has its own local lists and results. The battlefield uses the
+// same UI and rules engine as a Solo table, with no Commander save binding.
+'use strict';
+var MTG = globalThis.MTG || (globalThis.MTG = {});
+(function (U) {
+  if (typeof document === 'undefined') return;
+  const M = U.StandardMatch;
+  const root = () => document.querySelector('#setup');
+  const get = selector => root().querySelector(selector);
+  const owner = () => globalThis.MTGAccount?.user?.id || 'guest';
+  const copy = value => JSON.parse(JSON.stringify(value));
+  const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+  const btn = (action, label, cls = '') => `<button type="button" class="${cls}" data-std="${esc(action)}">${label}</button>`;
+  const opts = (options, current) => options.map(([value,label]) =>
+    `<option value="${esc(value)}" ${String(value) === String(current) ? 'selected' : ''}>${esc(label)}</option>`).join('');
+  const mana = colors => `<span class="std-mana">${(colors || []).filter(c => /^[WUBRG]$/.test(c))
+    .map(c => `<img width="19" height="19" alt="${c}" src="./assets/mana/${c}.svg">`).join('')}</span>`;
+  const difficulty = [['easy','Easy'],['normal','Normal'],['hard','Hard']];
+  const modes = [[1,'Best of one'],[3,'Best of three']];
+  const categories = ['aggro','tempo','midrange','control','combo','ramp'];
+  const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+  const styles = categories.map(c => [c,cap(c)]);
+  const local = (key, id) => 'mtgStandard.v1.' + key + ':' + id;
+  const rows = (key,id) => {
+    const data = U.readPreference(local(key,id), []);
+    return Array.isArray(data) ? data : [];
+  };
+  function write(key,id,data) {
+    if (!U.writePreference(local(key,id), data)) throw new Error('Browser storage is full or unavailable. Changes could not be saved.');
+  }
+  const count = list => U.StandardDecks.count(list);
+  const catalog = () => U.STANDARD_CATALOG;
+  const identity = () => globalThis.crypto?.randomUUID?.() || 'deck-' + Date.now() + Math.random().toString(36).slice(2);
+  let state, cardIndex;
+  const active = () => state && state.owner === owner();
+  const decks = () => state.lists.concat(state.presets);
+  const pick = seat => decks().find(d => d.id === state.selection[seat]);
+  const games = () => rows('matches',state.owner);
+  const descriptor = deck => [cap(deck.standardArchetype), count(deck.cards) + ' cards', count(deck.sideboard) + ' sideboard'].join(' · ');
+  const skin = deck => ({R:'cinder',G:'briar',U:'tide',W:'aurora',B:'tide'})[deck.colors?.[0]] || 'aurora';
+
+  function retireTable() {
+    const ui = window._ui;
+    if (!ui?.standardMatch) return;
+    ui.retired = true;
+    ui.closeCommandPalette?.();
+    ui.clearGameOverTransients();
+    U.releaseCommandTable?.(ui);
+    ui.disposeStandardTable?.();
+    U.audio?.attach(null);
+    window._accountGameCleanup?.();
+    delete window._accountGameCleanup;
+    delete U.flushAccountSave;
+    delete U.leaveAsLoss;
+    delete U.activeAccountMatch;
+    delete window._game;
+    delete window._ui;
+    document.body.classList.remove('game-active');
+    const game = document.querySelector('#game');
+    game.style.display = 'none';
+    game.replaceChildren();
+    root().style.display = 'block';
+  }
+
+  U.standardViewState = () => ({
+    mode: 'standard', view: state?.view, seats: state?.selection, bestOf: state?.bestOf,
+    match: state?.match ? M.summary(state.match) : null, saved: state?.lists?.length,
+    modal: get('dialog[open] h2')?.textContent, errors: get('[role=alert]')?.textContent || '',
+  });
+
+  U.showStandard = async function () {
+    retireTable();
+    const target = root();
+    U.bindScrollMotion?.(null);
+    target.classList.remove('is-scrolled');
+    target.dataset.appView = 'standard';
+    target.dataset.setupStage = 'standard';
+    target.style.display = 'block';
+    target.setAttribute('role','main');
+    target.removeAttribute('aria-busy');
+    target.innerHTML = '<div class="std-wait">Loading Standard decks…</div>';
+    try {
+      await U.ensureFullCatalog();
+      U.installStandardCards();
+      // A browser with storage disabled can still play all the built-in decks.
+      await U.StandardImages.load(owner()).catch(() => {});
+      const D = U.StandardDecks;
+      const presets = D.presets.map(deck => D.validate(deck)).filter(v => v.ok).map(v => v.deck);
+      const illustrated = d => d.cards.concat(d.sideboard).every(({name}) => {
+        const path = U.CARD_IMAGE_PATHS[name.split(' // ')[0]];
+        return path && path !== U.CARD_IMAGE_PLACEHOLDER;
+      });
+      presets.sort((a,b) => Number(illustrated(b)) - Number(illustrated(a)));
+      const lists = rows('decks',owner()).filter(d => d?.id && Array.isArray(d.cards) && Array.isArray(d.sideboard));
+      const preferences = U.readPreference(local('setup',owner()), {}) || {};
+      const usable = lists.filter(deck => D.validate(deck).ok).concat(presets);
+      const selection = [0,1].map(i => usable.find(d => d.id === preferences.selection?.[i])?.id || usable[i]?.id || usable[0]?.id);
+      state = { owner: owner(), presets, lists, selection, filter: '', style: '', seat: 0,
+        bestOf: preferences.bestOf === 3 ? 3 : 1,
+        difficulty: difficulty.some(([d]) => d === preferences.difficulty) ? preferences.difficulty : 'normal' };
+      lobby();
+    } catch (error) {
+      target.innerHTML = `<div class="std-wait" role="alert">${esc(error.message)} ${btn('home','Main menu')}</div>`;
+      get('button').onclick = goHome;
+      console.error(error);
+    }
+  };
+  function goHome() {
+    U.StandardImages.release();
+    const url = new URL(location.href);
+    url.searchParams.delete('format');
+    history.replaceState(null, '', url);
+    U.showMainMenu();
+  }
+  function view(name, body) {
+    state.view = name;
+    const target = root();
+    target.innerHTML = `<main class="std-shell">
+      <header class="std-nav">
+        ${btn(name === 'play' ? 'home' : 'back', '<img src="./assets/menu/pod-mark.svg" alt="" width="32" height="36">MTG <em>Pod</em>', 'std-brand')}
+        ${name === 'board' ? '<span>Sideboard between games</span>' :
+           `<nav aria-label="Standard">${btn('back','Play',name==='play'?'on':'')}${btn('build','Deck builder',name==='edit'?'on':'')}${btn('stats','Matchups',name==='stats'?'on':'')}</nav>`}
+        ${btn(name === 'play' ? 'home' : 'back', name === 'play' ? '← Main menu' : '← Standard', 'std-back')}
+      </header>
+      <div class="std-notice" role="alert"></div>
+      ${body}
+    </main>`;
+    get('.std-shell').onclick = event => {
+      const control = event.target.closest('[data-std]');
+      if (!control || !target.contains(control)) return;
+      try {
+        if (!active() && control.dataset.std !== 'home') return void U.showStandard();
+        dispatch(control.dataset.std);
+      } catch (error) { notify(error.message); }
+    };
+    window.scrollTo(0,0);
+    target.scrollTop = 0;
+  }
+  function notify(message) {
+    const notice = get('dialog[open] [role=alert]') || get('.std-notice');
+    notice.textContent = message;
+    notice.scrollIntoView({block:'nearest'});
+  }
+  function modal(title,body) {
+    get('dialog[open]')?.close();
+    const d = document.createElement('dialog');
+    d.className = 'std-modal';
+    d.setAttribute('aria-labelledby','std-dialog-title');
+    d.innerHTML = `<header><h2 id="std-dialog-title">${esc(title)}</h2><button type="button" data-std="close" aria-label="Close">×</button></header><div role="alert"></div>${body}`;
+    d.onclose = () => d.remove();
+    get('.std-shell').append(d);
+    d.showModal();
+    return d;
+  }
+  function preference(key, options) {
+    return `<div class="std-options">${options.map(([value,label]) => btn(key + ':' + value, label,
+      value === state[key] ? 'on' : '')).join('')}</div>`;
+  }
+  function seatView(id) {
+    const deck = pick(id);
+    const title = id === 0 ? 'Your deck' : 'AI opponent';
+    if (!deck) return `<div class="std-seat empty">${title} · Choose a legal deck</div>`;
+    const art = skin(deck);
+    const pictures = deck.cards.filter(({name}) => {
+      const path = U.CARD_IMAGE_PATHS[name];
+      return path && path !== U.CARD_IMAGE_PLACEHOLDER && !U.DEFS[name]?.types.includes('Land');
+    }).slice(0,3).reverse();
+    return `<div class="std-seat art-${art} ${state.seat===id?'selected':''} ${pictures.length ? 'has-cards' : ''}">
+      <span class="std-fan" aria-hidden="true">${pictures.map(c=>`<img src="${esc(U.cardImageURL(c.name))}" alt="">`).join('')}</span>
+      <button class="std-seat-choice" data-std="seat:${id}" aria-pressed="${state.seat===id}">
+        <span>${title} ${mana(deck.colors)}</span>
+        <strong>${esc(deck.name)}</strong><small>${esc(descriptor(deck))}</small>
+      </button>
+      <div>${btn('inspect:'+id,'View list') + btn('random:'+id,'Random')}</div>
+    </div>`;
+  }
+  function lobby() {
+    state.match = null;
+    state.editor = null;
+    view('play', `<section class="std-title"><div><small>SOLO &nbsp; / &nbsp; 1 VS 1</small><h1>Standard</h1></div>
+        <div class="std-tools">${btn('images','Card images') + btn('import','Import list') + btn('build','+ New deck')}</div></section>
+      <div class="std-duel" id="std-duel"></div>
+      <section class="std-settings"><div><small>Match</small>${preference('bestOf',modes)}</div>
+        <div><small>AI difficulty</small>${preference('difficulty',difficulty)}</div>
+        ${btn('start','Start match &nbsp; →','std-primary')}</section>
+      <div class="std-list-head"><h2 id="std-pick"></h2>
+        <div class="std-tools"><input id="std-search" type="search" aria-label="Search decks or cards" placeholder="Deck or card" value="${esc(state.filter)}">
+        <select id="std-style" aria-label="Filter by strategy">${opts([['','All strategies'],['saved','My decks'],...styles],state.style)}</select></div>
+      </div><section class="std-grid" aria-labelledby="std-pick"></section>
+      <footer>${btn('legality','Standard card pool')} · ${catalog().legal.length.toLocaleString('en-US')} cards · ${esc(catalog().updatedAt.slice(0,10))} · Decks and results stay on this device.</footer>`);
+    get('#std-search').oninput = event => { state.filter = event.target.value; renderChoices(); };
+    get('#std-style').onchange = event => { state.style = event.target.value; renderChoices(); };
+    renderChoices();
+  }
+  function renderChoices() {
+    const lists = decks();
+    get('#std-duel').innerHTML = seatView(0) + '<b class="std-vs">VS</b>' + seatView(1);
+    get('#std-pick').textContent = state.seat ? 'Choose the AI deck' : 'Choose your deck';
+    const query = state.filter.trim().toLowerCase();
+    const items = lists.map((d,i) => {
+      const custom = i < state.lists.length;
+      if (state.style === 'saved' ? !custom : state.style && state.style !== d.standardArchetype) return '';
+      if (query && ![d.name,...d.cards.map(c => c.name)].some(s => s.toLowerCase().includes(query))) return '';
+      const chosen = state.selection[state.seat] === d.id;
+      const legal = !custom || U.StandardDecks.validate(d).ok;
+      const status = !legal ? 'Needs review' : custom ? 'Saved' : cap(d.standardArchetype);
+      const tag = state.selection[0] === d.id ? state.selection[1] === d.id ? 'Both' : 'You' : state.selection[1] === d.id ? 'AI' : '';
+      return `<article class="std-tile ${chosen?'selected':''}">
+        <button data-std="${legal?'pick':'edit'}:${i}" aria-pressed="${chosen}" class="std-choice">
+          <span>${mana(d.colors)}<small>${esc(status)}</small>${tag?`<b>${tag}</b>`:''}</span>
+          <strong>${esc(d.name)}</strong>
+          <span>${esc(d.description || descriptor(d))}</span>
+        </button>
+        <div>${btn('list:'+i,'Decklist') + btn('edit:'+i,custom?'Edit':'Customize') + (custom?btn('delete:'+i,'Delete'):'')}</div></article>`;
+    }).join('');
+    get('.std-grid').innerHTML = items || '<p>No matching decks. Try another search or import your own list.</p>';
+  }
+  function pickDeck(deck) {
+    if (!deck) return;
+    state.selection[state.seat] = deck.id;
+    if (state.seat === 0) state.seat = 1;
+    renderChoices();
+    get('#std-duel').scrollIntoView({block:'nearest'});
+  }
+  function showList(d) {
+    state.inspected = d;
+    const errors = U.StandardDecks.validate(d).errors;
+    const list = section => `<h3>${section === 'cards'?'Main deck':'Sideboard'} · ${count(d[section])}</h3>${d[section].map(c =>
+      btn('card:'+c.name, `<b>${c.n}</b> ${esc(c.name)}`,'std-line')).join('')}`;
+    modal(d.name,`<p>${esc(d.description || descriptor(d))}</p>${errors.length?`<p class="std-errors">${esc(errors.join(' '))}</p>`:''}
+      <div class="std-tools">${btn('copy','Copy list') + btn('customize','Open in builder')}</div>
+      <div class="std-piles">${['cards','sideboard'].map(key=>'<div>'+list(key)+'</div>').join('')}</div>`);
+  }
+  function showImport() {
+    modal('Import Standard deck', `<p>Paste a plain text list from Arena or Moxfield. Use a Sideboard heading for up to 15 extra cards.</p>
+      <label>Deck name<input id="std-import-name" maxlength="80" placeholder="My Standard deck"></label>
+      <textarea id="std-text" aria-label="Decklist" spellcheck="false" rows="13" placeholder="Deck&#10;4 Llanowar Elves&#10;20 Forest&#10;…&#10;&#10;Sideboard&#10;2 Naturalize"></textarea>
+      ${btn('parse','Check decklist','std-primary')}`);
+    get('#std-text').focus();
+  }
+  function showImages() {
+    const images = U.StandardImages;
+    const d = modal('Card images', `<p>Choose your own card scans. Name each file after the card, its Oracle ID or a Star Trek number such as <b>TRK-001.jpg</b>.</p>
+      <label>JPG, WebP, PNG or AVIF<input id="std-images" type="file" accept="image/jpeg,image/webp,image/png,image/avif" multiple></label>
+      <p class="std-import-feedback" role="status">${images.size()} custom images saved on this device. Files stay in this browser.</p>
+      <div class="std-tools"><a class="std-image-list" download="standard-trk.csv"></a>
+        ${btn('clear-images','Remove custom images')}</div>`);
+    const input = d.querySelector('input');
+    const feedback = d.querySelector('[role="status"]');
+    const refresh = () => {
+      const link = d.querySelector('.std-image-list');
+      const count = images.missingPrints().length;
+      link.hidden = !count;
+      link.textContent = 'Missing TRK images (' + count + ') · CSV';
+      link.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(images.imageList());
+      d.querySelector('[data-std="clear-images"]').disabled = !images.size();
+      renderChoices();
+    };
+    refresh();
+    input.onchange = async () => {
+      input.disabled = true;
+      const remove = d.querySelector('[data-std="clear-images"]');
+      remove.disabled = true;
+      feedback.textContent = 'Matching images…';
+      try {
+        const {added,skipped} = await images.add(state.owner,input.files);
+        feedback.textContent = added + ' imported · ' + skipped.length + ' skipped. ' + skipped.slice(0,6).join(', ');
+      } catch(error) { feedback.textContent = error.message; }
+      finally { input.disabled = false; input.value = ''; refresh(); }
+    };
+  }
+  function parseList() {
+    const list = U.StandardDecks.parse(get('#std-text').value,get('#std-import-name').value.trim());
+    const result = U.StandardDecks.validate(list);
+    if (!result.ok) return notify(result.errors.join(' '));
+    edit(result.deck);
+  }
+  function copyList() {
+    const text = U.StandardDecks.exportText(state.inspected);
+    const fallback = () => {
+      modal('Copy decklist',`<textarea aria-label="Exported decklist" readonly rows="16">${esc(text)}</textarea>`);
+      get('textarea').select();
+    };
+    if (!navigator.clipboard?.writeText) return fallback();
+    navigator.clipboard.writeText(text).then(() => {
+      const button = get('dialog[open] [data-std="copy"]') || get('[data-std="export"]');
+      if (button) {
+        const label = button.dataset.std === 'copy' ? 'Copy list' : 'Export';
+        button.textContent = 'Copied';
+        setTimeout(() => { button.textContent = label; }, 1800);
+      }
+    },fallback);
+  }
+
+  function cardDetails(name) {
+    const def = U.DEFS[name];
+    if (!def) return notify('This card is unavailable in the current catalog.');
+    const heading = [def.cost,(def.types || []).join(' '),def.power != null ? def.power + '/' + def.toughness : ''].filter(Boolean).join(' · ');
+    const meta = U.CARD_CATALOG[name];
+    const beta = meta?.standardImportEligible ? `<p><a target="_blank" rel="noopener noreferrer" href="${esc(meta.scryfallUri)}">TRK #${esc(meta.collectorNumber)} on Scryfall ↗</a></p>
+      <small>Beta · Some interactions may be approximate.</small>` : '';
+    const url = U.cardImageURL(name);
+    const preview = url && url !== U.CARD_IMAGE_PLACEHOLDER && !url.startsWith('data:')
+      ? `<img class="std-print" alt="${esc(name)}" src="${esc(url)}" onerror="this.hidden=true">` : '';
+    const card = `<h3>${esc(name)}</h3>${preview}<b>${esc(heading)}</b><p class="std-text">${esc(def.oracle || 'No additional rules text.')}</p>${beta}`;
+    const dialog = get('dialog[open]');
+    if (dialog) {
+      let info = dialog.querySelector('.std-details');
+      if (!info) {
+        info = document.createElement('aside');
+        info.className = 'std-details';
+        dialog.querySelector('header').after(info);
+      }
+      info.innerHTML = card;
+      info.scrollIntoView({block:'nearest'});
+    } else modal(name,card.slice(card.indexOf('</h3>')+5));
+  }
+  function edit(source, boarding = false) {
+    const custom = source && state.lists.some(d => d.id === source.id);
+    const d = source ? copy(source) : {name:'',cards:[],sideboard:[],standardArchetype:'midrange'};
+    if (!boarding && !custom) {
+      d.id = identity();
+      if (source?.id) d.name = (d.name + ' (custom)').slice(0,80);
+      delete d.description;
+    }
+    const m = state.match;
+    state.editor = { d, boarding, dirty: false, page: 0 };
+    view(boarding ? 'board' : 'edit', `<section class="std-title"><div><small>${boarding ? 'YOU ' + m.scores.join(' – ') + ' AI' : 'STANDARD'}</small>
+      <h1>${boarding?'Sideboard':'Deck builder'}</h1></div>
+      <div class="std-tools">${boarding ? btn('reset','Undo swaps') + btn('next','Continue to game '+(m.games.length+1),'std-primary')
+        : btn('export','Export') + btn('save','Save deck','std-primary')}</div></section>
+      ${boarding?`<p>${esc(d.name)} against ${esc(m.original[1].name)} · Move cards between the two lists. The AI also adjusts its deck.</p>`:
+        `<div class="std-fields"><label>Deck name<input id="std-name" maxlength="80" value="${esc(d.name)}" placeholder="My Standard deck"></label>
+          <label>AI strategy<select id="std-archetype">${opts(styles,d.standardArchetype||'midrange')}</select></label></div>`}
+      <div class="std-validation" aria-live="polite"></div>
+      <div class="std-edit ${boarding?'between':''}">
+      ${boarding?'':`<section><h2>Card pool</h2>
+        <div class="std-searchbar"><input type="search" id="std-query" aria-label="Find a card" placeholder="Name or rules text">
+          <select id="std-color" aria-label="Filter by color">${opts([['','All colors'],['W','White'],['U','Blue'],['B','Black'],['R','Red'],['G','Green'],['C','Colorless']])}</select>
+          <select id="std-type" aria-label="Filter by type">${opts([['','All types'],...['Land','Creature','Artifact','Enchantment','Instant','Sorcery','Planeswalker','Battle'].map(t=>[t,t])])}</select></div>
+        <div class="std-results"></div></section>`}
+        <section class="std-main"></section><section class="std-side"></section></div>`);
+    if (!boarding) {
+      get('#std-name').oninput = event => { d.name = event.target.value; state.editor.dirty = true; renderPiles(); };
+      get('#std-archetype').onchange = event => { d.standardArchetype = event.target.value; state.editor.dirty = true; };
+      for (const input of root().querySelectorAll('.std-searchbar>*')) input.oninput = () => {
+        state.editor.page = 0;
+        showResults();
+      };
+      showResults();
+    }
+    renderPiles();
+  }
+  function showResults() {
+    const query = get('#std-query').value.trim().toLowerCase();
+    const color = get('#std-color').value, type = get('#std-type').value;
+    cardIndex ||= catalog().legal.filter(name => U.DEFS[name]).map(name => {
+      const d = U.DEFS[name], colors = U.cardColorIdentity(d);
+      return { name, cost: d.cost || '', types: d.types || [], colors: colors.length ? colors : ['C'],
+        text: (name+' '+(d.oracle||'')).toLowerCase() };
+    });
+    const results = cardIndex.filter(c => (!query || c.text.includes(query)) && (!color || c.colors.includes(color)) && (!type || c.types.includes(type)));
+    const size = 24, e = state.editor;
+    const pages = Math.ceil(results.length / size);
+    e.page = Math.max(0,Math.min(pages-1,e.page));
+    const items = results.slice(e.page*size,(e.page+1)*size).map(c =>
+      `<div class="std-row">${btn('card:'+c.name,`${esc(c.name)}<small>${esc(c.cost || c.types.join(' '))}</small>`)}
+        ${btn('add:'+c.name,'+ Main') + btn('side:'+c.name,'+ Side')}</div>`).join('');
+    const blocked = query && catalog().banned.find(n => n.toLowerCase() === query);
+    get('.std-results').innerHTML = `<div class="std-paging">${results.length.toLocaleString('en-US')} ${results.length === 1 ? 'card' : 'cards'}
+      ${pages>1?`${btn('prev','‹')} ${e.page+1} / ${pages} ${btn('more','›')}`:''}</div>
+      ${blocked?`<p class="std-errors">${esc(blocked)} is banned.</p>`:''}
+      <div class="std-rows">${items || '<p>No legal cards found.</p>'}</div>`;
+  }
+  function renderPiles() {
+    const {d,boarding} = state.editor;
+    for (const key of ['cards','sideboard']) {
+      const main = key === 'cards';
+      const target = main?'main':'side';
+      const items = d[key].map((c,i) =>
+        `<div class="std-row">
+          ${btn('card:'+c.name,`<b>${c.n}×</b> ${esc(c.name)}<small>${esc(U.DEFS[c.name]?.cost)}</small>`)}
+          ${boarding ? btn('move-'+target+':'+i, main?'To side':'To main') :
+            btn('sub-'+target+':'+i,'−') + btn((main?'add:':'side:')+c.name,'+')}
+        </div>`).join('');
+      get('.std-'+target).innerHTML = `<h2>${main?'Main deck':'Sideboard'} <span>${count(d[key])} / ${main?'60+':'15'}</span></h2>
+        <div class="std-rows">${items||'<p>'+(boarding?'No cards here.':'Add cards from the card pool.')+'</p>'}</div>`;
+    }
+    const v = U.StandardDecks.validate(d);
+    get('.std-validation').classList.toggle('valid', v.ok);
+    get('.std-validation').textContent = v.ok ? '✓ Legal in Standard · ' + descriptor(v.deck) : v.errors.join(' ');
+    get(boarding?'[data-std="next"]':'[data-std="save"]').disabled = !v.ok;
+  }
+  function updatePile(action,value) {
+    const e = state.editor;
+    const d = e.d;
+    const source = action.endsWith('-side') ? d.sideboard : d.cards;
+    const target = action === 'side' || action === 'move-main' ? d.sideboard : d.cards;
+    const adding = action === 'add' || action === 'side';
+    const name = adding ? value : source[Number(value)].name;
+    if (adding) {
+      const used = [...d.cards,...d.sideboard].filter(c=>c.name===name).reduce((total,c)=>total+c.n,0);
+      if (used >= U.StandardDecks.copyLimit(name)) return notify('Copy limit reached for '+name+'.');
+      if (action === 'side' && count(d.sideboard) >= 15) return notify('The sideboard already has 15 cards.');
+    } else if (--source[Number(value)].n === 0) source.splice(Number(value),1);
+    if (!action.startsWith('sub-')) {
+      const row = target.find(c=>c.name===name);
+      if (row) row.n++;
+      else target.push({name,n:1});
+    }
+    get('.std-notice').textContent = '';
+    e.dirty = true;
+    const offsets = [...root().querySelectorAll('.std-edit>section .std-rows')].map(n=>n.scrollTop);
+    renderPiles();
+    root().querySelectorAll('.std-edit>section .std-rows').forEach((n,i)=>n.scrollTop=offsets[i]);
+  }
+  function save() {
+    const d = state.editor.d;
+    if (!d.name?.trim()) return notify('Name your deck before saving.');
+    const v = U.StandardDecks.validate(d);
+    if (!v.ok) return notify(v.errors.join(' '));
+    const lists = [v.deck,...state.lists.filter(item=>item.id!==d.id)];
+    write('decks',state.owner,lists);
+    state.lists = lists;
+    state.selection[0] = v.deck.id;
+    state.seat = 1;
+    state.filter = state.style = '';
+    lobby();
+  }
+
+  function matchups() {
+    const records = games();
+    const players = new Map(records.map(row=>[row.decks[0].id,row.decks[0].name]));
+    view('stats',`<section class="std-title"><div><small>STANDARD &nbsp; / &nbsp; ON THIS DEVICE</small><h1>Matchups</h1></div>${btn('back','Play a match','std-primary')}</section>
+      <div class="std-tools"><select id="std-player" aria-label="Your deck">${opts([['','All your decks'],...players])}</select>
+      <select id="std-mode" aria-label="Match length">${opts([['','All matches'],...modes])}</select>
+      <select id="std-level" aria-label="Difficulty">${opts([['','All difficulties'],...difficulty])}</select></div>
+      <div class="std-summary"></div><div class="std-scroll"></div>
+      <p>Results show wins, losses and draws from your last 1,000 completed matches. Changes to a saved deck keep its history.</p>`);
+    function render() {
+      const data = M.stats(records,get('#std-player').value, Number(get('#std-mode').value), get('#std-level').value);
+      const total = key => data.reduce((sum,row)=>sum+row[key],0);
+      const rate = (n,m) => m ? Math.round(100*n/m) + '%' : '—';
+      get('.std-summary').textContent = total('matches') + (total('matches') === 1 ? ' match · ' : ' matches · ') + total('win') + ' won · ' + rate(total('win'), total('matches')) + ' win rate';
+      get('.std-scroll').innerHTML = data.length ? `<table><thead><tr><th>Your deck</th><th>AI deck</th><th>Matches</th><th>Games</th><th>Win rate</th></tr></thead>
+        <tbody>${data.map(r=>`<tr><td>${esc(r.human)}</td><td>${esc(r.bot)}</td><td>${r.win}–${r.loss}–${r.draw}</td>
+        <td>${r.gamesWon}–${r.gamesLost}–${r.gamesDrawn}</td><td>${rate(r.win,r.matches)}</td></tr>`).join('')}</tbody></table>`:
+        '<p>Complete a match to see how your deck performs against each opponent.</p>';
+    }
+    for (const select of root().querySelectorAll('select')) select.onchange = render;
+    render();
+  }
+
+  function start() {
+    if (!pick(0) || !pick(1)) return notify('Choose two legal decks first.');
+    const {selection,bestOf,difficulty} = state;
+    U.writePreference(local('setup',state.owner), {selection,bestOf,difficulty});
+    state.match = M.create({human:pick(0), opponent:pick(1), bestOf, difficulty});
+    state.match.owner = state.owner;
+    chooseFirst();
+  }
+  function chooseFirst() {
+    const m = state.match;
+    const first = !m.games.length;
+    const draw = !first && m.games.at(-1).winner === null;
+    const win = m.chooser === 0;
+    const reason = first ? (win?'You won the toss':'The AI won the toss')
+      : draw ? 'The last game was a draw' : win ? 'You choose this game' : 'The AI chooses this game';
+    const d = modal(reason,`<p>Game ${m.games.length+1} · ${win?'Choose whether to play first or draw first.':'The AI plays first. You draw first.'}</p>
+      <div class="std-tools">${win ? btn('play','Play first','std-primary') + btn('draw','Draw first') : btn('draw','Start game','std-primary')}</div>`);
+    if (!first) {
+      d.querySelector('[data-std="close"]').remove();
+      d.oncancel = event => event.preventDefault();
+    }
+  }
+  function begin(play) {
+    const match = state.match;
+    const first = M.begin(match,play);
+    get('dialog[open]')?.close();
+    try {
+      U.startStandardGame(match, first);
+    } catch (error) {
+      retireTable();
+      root().style.display = 'block';
+      document.querySelector('#game').style.display = 'none';
+      document.body.classList.remove('game-active');
+      match.phase = match.games.length ? 'sideboard' : 'ready';
+      throw error;
+    }
+  }
+  U.finishStandardGame = function (ui) {
+    const m = ui.standardMatch;
+    const winner = ui.game.winner;
+    if (!M.finish(m, winner ? Number(winner !== ui.me) : null, ui.game.turnNo)) return;
+    const entry = M.record(m);
+    if (entry) {
+      const history = [entry,...rows('matches',m.owner).filter(x=>x.id!==entry.id)].slice(0,1000);
+      m.saved = U.writePreference(local('matches',m.owner),history);
+    }
+  };
+  U.concedeStandardGame = async ui => {
+    if (!ui.standardMatch || ui.game.gameOver || window._ui !== ui) return;
+    // The original decision is never resolved. The retired table cannot
+    // process a move in the following game.
+    ui.pending = ui.react = ui.sheet = ui.playerSheet = null;
+    ui.game._resolutionRecap = null;
+    await ui.game.playerLoses(ui.me, 'conceded');
+    ui.render();
+  };
+  U.standardRecap = function (ui, head, actions) {
+    const m = ui.standardMatch;
+    if (m.phase === 'playing') U.finishStandardGame(ui);
+    const done = m.phase === 'complete';
+    const [a,b] = m.scores;
+    head.querySelector('.recaptitle span').textContent = 'STANDARD · GAME ' + m.games.length + ' · YOU ' + a + ' – ' + b + ' AI';
+    head.querySelector('.gameover').textContent = done
+      ? a === b ? 'Match drawn' : a > b ? 'You won the match' : 'AI won the match'
+      : !ui.game.winner ? 'Game drawn' : ui.game.winner === ui.me ? 'You won this game' : 'AI won this game';
+    head.querySelector('.recaptitle p').textContent = m.games.map((g,i) =>
+      'G' + (i+1) + ' ' + (g.winner === null ? 'Draw' : g.winner ? 'Loss' : 'Win') + ' · ' + g.turns + (g.turns===1 ? ' turn' : ' turns')).join('   /   ')
+      + (m.saved === false ? ' · Could not save this result' : '');
+    const action = (title,callback) => {
+      const button = document.createElement('button');
+      button.className = actions.children.length ? 'pbtn' : 'pbtn primary';
+      button.textContent = title;
+      button.onclick = () => {
+        if (ui !== window._ui) return;
+        retireTable();
+        if (active()) callback();
+        else void U.showStandard();
+      };
+      actions.append(button);
+    };
+    if (done) {
+      action('Rematch', () => { lobby(); start(); });
+      action('Matchups',matchups);
+    } else action('Sideboard for game '+(m.games.length+1), () => edit(m.decks[0],true));
+    action('Standard decks',lobby);
+  };
+
+  function dispatch(code) {
+    const [act,...rest] = code.split(':');
+    const arg = rest.join(':'), id = Number(arg);
+    const e = state.editor;
+    if (['back','home','build','stats'].includes(act)) {
+      if (e?.boarding && !confirm('Leave this unfinished match? It will not count in your results.')) return;
+      if (!e?.boarding && e?.dirty && !confirm('Discard unsaved changes?')) return;
+      state.editor = null;
+    }
+    switch (act) {
+      case 'home': return goHome();
+      case 'back': return lobby();
+      case 'stats': return matchups();
+      case 'build': return edit();
+      case 'edit': return edit(decks()[id]);
+      case 'customize': return edit(state.inspected);
+      case 'save': return save();
+      case 'delete': {
+        const deck = state.lists[id];
+        if (!deck || !confirm('Delete '+deck.name+' from this device?')) return;
+        const lists = state.lists.filter(x=>x.id!==deck.id);
+        write('decks',state.owner,lists);
+        state.lists = lists;
+        state.selection = state.selection.map(s => s === deck.id ? state.presets[0]?.id : s);
+        return renderChoices();
+      }
+      case 'import': return showImport();
+      case 'images': return showImages();
+      case 'clear-images':
+        if (confirm('Remove all custom Standard images for this profile from this browser?'))
+          U.StandardImages.clear(state.owner).then(showImages, error => notify(error.message));
+        return;
+      case 'parse': return parseList();
+      case 'export': state.inspected = e.d; return copyList();
+      case 'copy': return copyList();
+      case 'seat': state.seat = id; return renderChoices();
+      case 'pick': return pickDeck(decks()[id]);
+      case 'random': {
+        const pool = state.presets.filter(d => d.id !== state.selection[id]);
+        state.seat = id;
+        return pickDeck(pool[Math.floor(Math.random()*pool.length)]);
+      }
+      case 'list': return showList(decks()[id]);
+      case 'inspect': return showList(pick(id));
+      case 'card': return cardDetails(arg);
+      case 'bestOf':
+      case 'difficulty': {
+        state[act] = act === 'difficulty' ? arg : id;
+        for (const option of root().querySelectorAll('[data-std^="'+act+':"]')) option.classList.toggle('on',option.dataset.std===code);
+        return;
+      }
+      case 'start': return start();
+      case 'play':
+      case 'draw': return begin(act==='play');
+      case 'legality': return modal('Standard card pool',`<p>Tabletop legalities from Scryfall · ${esc(catalog().updatedAt.slice(0,10))}. Use at least 60 cards, up to 15 sideboard cards, and at most four copies across both lists unless a card allows more.</p>
+        <h3>Banned cards</h3><ul>${catalog().banned.map(n=>`<li>${esc(n)}</li>`).join('')}</ul>
+        ${catalog().missing.length ? '<p>Unavailable in this version: '+esc(catalog().missing.join(', '))+'</p>':''}
+        <p>Simulator rules support varies by card. The newest cards use text faces.</p>`);
+      case 'close': return get('dialog[open]')?.close();
+      case 'more':
+      case 'prev': e.page += act === 'more' ? 1 : -1; return showResults();
+      case 'add': case 'side': case 'sub-main': case 'sub-side': case 'move-main': case 'move-side': return updatePile(act,arg);
+      case 'reset': return edit(state.match.decks[0],true);
+      case 'next': M.board(state.match,e.d); return chooseFirst();
+    }
+  }
+})(MTG);
+
+// Offline card faces display engine data when the supplied local collection
+// has no illustration. The full rules summary remains in the card inspector.
+(function (U) {
+  const faces = new Map();
+  function wrap(text,width) {
+    const lines = [];
+    for (const word of (text || '').split(/\s+/)) {
+      if (!lines.length || lines.at(-1).length + word.length >= width) lines.push(word);
+      else lines[lines.length-1] += ' ' + word;
+    }
+    return lines;
+  }
+  const escape = value => String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  U.standardTextFace = name => {
+    if (faces.has(name)) return faces.get(name);
+    const d = U.DEFS[name], metadata = U.CARD_CATALOG[name];
+    const colors = U.cardColorIdentity(d);
+    const footer = [metadata.set?.toUpperCase(),metadata.collectorNumber,
+      metadata.standardImportEligible ? 'BETA' : 'OFFLINE'].filter(Boolean).join(' · ');
+    const theme = ({W:'#e8d6ae',U:'#73cafa',B:'#b6a3ee',G:'#80e0a3',R:'#ff997b'})[colors[0]] || '#9ebcd6';
+    const text = (rows,y,size,max) => rows.slice(0,max).map((row,i) =>
+      `<text x="25" y="${y+i*(size+4)}" font-size="${size}">${escape(row)}${rows.length>max && i===max-1?'…':''}</text>`).join('');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 502" width="360" height="502">
+      <rect width="360" height="502" rx="20" fill="#0d1627"/>
+      <rect x="8" y="8" width="344" height="486" rx="15" fill="none" stroke="${theme}" stroke-width="4"/>
+      <g font-family="Arial,sans-serif" fill="#f4f1ed">
+        <g font-weight="bold">${text(wrap(name,20),47,25,3)}</g>
+        <g fill="${theme}">${text([d.cost || ''],139,22,1)}
+        ${text(wrap(metadata.typeLine || d.types.join(' '),30),170,18,2)}</g>
+        <path d="M24 210H336" stroke="${theme}" opacity=".65"/>
+        ${text(wrap(d.oracle,29),240,19,9)}
+        <text x="25" y="471" fill="${theme}" font-size="16">${escape(footer)}</text>
+        <text x="332" y="471" text-anchor="end" font-size="24" font-weight="bold">${d.power!=null?escape(d.power+'/'+d.toughness):''}</text>
+      </g></svg>`;
+    const url = 'data:image/svg+xml,' + encodeURIComponent(svg).replaceAll("'",'%27');
+    faces.set(name,url);
+    return url;
+  };
+})(MTG);

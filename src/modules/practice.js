@@ -8,7 +8,7 @@
     const g = ui.game;
     return !!(g && ui.me && !ui.liveSession && !ui.diagnosticReplay && !ui.accountReplay &&
       !g.onlinePresentation && !g.gameOver && !ui.me.lost && !ui.lastResortActive &&
-      U.activeAccountMatch?.setup && g.players.includes(ui.me) &&
+      (U.activeAccountMatch?.setup || ui.standardMatch) && g.players.includes(ui.me) &&
       g.players.every(p => p === ui.me || p.isAI));
   }
   const isLand = card => card.def.types.includes('Land');
@@ -34,6 +34,7 @@
     }
     const risky = lands < 2 || lands > 5 || (lands === 2 && !early.some(card => card.mv <= 2));
     const advice = lands < 2 ? 'You may miss early land drops. Check for cheap mana sources or cards you can play as lands.'
+      : lands > 5 && player.deck.format === 'standard' ? 'You have plenty of mana but few spells. Check for a threat or a way to draw more cards.'
       : lands > 5 ? 'You have plenty of mana but few spells. Check whether your commander can refill your hand.'
       : lands === 2 && !early.some(card => card.mv <= 2) ? 'Your first play may depend on finding another land.'
       : !early.length ? 'Count how many turns you need before your first spell. A slow start can leave you open.'

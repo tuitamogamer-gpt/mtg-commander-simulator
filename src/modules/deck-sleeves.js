@@ -103,6 +103,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     tableGame = game || tableGame;
     for (const player of game?.players || []) U.deckBackURL(player);
   };
+  U.releaseDeckSleeves = game => {
+    if (tableGame === game) tableGame = null;
+  };
 
   const canDraw = () => {
     if (drawable !== undefined) return drawable;

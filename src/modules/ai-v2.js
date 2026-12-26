@@ -11,6 +11,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const EVAL_CACHE = new Map();
   const ROLE_CACHE = new WeakMap();
   const PROFILE_CACHE = new Map();
+  // Two duelists may have identical names and different lists, or swap
+  // cards between games. Standard profiles belong to the actual list.
+  const STANDARD_PROFILES = new WeakMap();
+  let nextStandardProfile = 0;
   const STYLE_PROFILE_CACHE = new WeakMap();
   const COLORS = ['W', 'U', 'B', 'R', 'G'];
 
@@ -885,7 +889,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     addIf(roles, /destroy target artifact|exile target artifact/.test(oracle), 'artifact-removal');
     addIf(roles, /destroy target enchantment|exile target enchantment/.test(oracle), 'enchantment-removal');
     addIf(roles, /exile .* graveyard|cards? in graveyards? can'?t|player'?s graveyard/.test(oracle), 'graveyard-hate');
-    addIf(roles, /counter target spell|counter target activated|counter target triggered/.test(oracle), 'counterspell');
+    // "Counter target noncreature spell" and other restricted counters
+    // (Negate, Essence Scatter) also require holding up mana.
+    addIf(roles, /counter target spell|counter target activated|counter target triggered/.test(oracle) ||
+      is('Instant') && /(?:^|\n)counter target (?:[\w,-]+ ){1,8}spell\b/.test(oracle), 'counterspell');
     addIf(roles, /hexproof|indestructible|protection from|regenerate|phase out|prevent .* damage/.test(oracle), 'protection');
     addIf(roles, is('Instant') && /gets? [+-](?:\d+|x)\b|double strike|first strike|deathtouch|trample|lifelink|indestructible|hexproof|protection from|vigilance|flying|reach|menace/.test(oracle), 'combat-trick');
     addIf(roles, /destroy all|exile all|each creature gets -|all creatures get -|damage to each creature/.test(oracle), 'board-wipe');
@@ -967,10 +974,32 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return (deck && deck.cards || []).flatMap(entry => Array.from({ length: entry.n || 1 }, () => U.DEFS && U.DEFS[entry.name])).filter(Boolean);
   }
 
-  function buildDeckProfile(deckId, deck) {
-    const cached = PROFILE_CACHE.get(deckId);
+  // Keep these weights separate from personalities. A player's chosen AI
+  // style still applies on top of the plan for the current sixty cards.
+  const STANDARD_PLANS = {
+    aggro: { length: 'short', lands: 2, reserve: 0.4,
+      weights: { boardPresence: 1.24, lifeSafety: 0.85 }, plays: { creature: 2, 'token-maker': 2, 'direct-damage': 1.5 } },
+    tempo: { length: 'short', lands: 2, reserve: 1.1,
+      weights: { boardPresence: 1.12, interaction: 1.2 }, plays: { creature: 1.5, protection: 2, counterspell: 2 } },
+    midrange: { length: 'medium', lands: 3, reserve: 0.85,
+      weights: { boardPresence: 1.1, cardAdvantage: 1.1 }, plays: { creature: 1, engine: 1.5, 'single-target-removal': 1 } },
+    control: { length: 'long', lands: 3, reserve: 1.2,
+      weights: { interaction: 1.25, lifeSafety: 1.23, cardAdvantage: 1.2 }, plays: { 'card-draw': 1.5, counterspell: 2, 'single-target-removal': 2 } },
+    combo: { length: 'medium', lands: 3, reserve: 0.9,
+      weights: { comboProgress: 1.55, synergyProgress: 1.2 }, plays: { tutor: 2.5, 'card-selection': 2, 'combo-piece': 3, engine: 1.5 } },
+    ramp: { length: 'long', lands: 3, reserve: 0.7,
+      weights: { manaDevelopment: 1.4, lifeSafety: 1.12 }, plays: { ramp: 3, 'mana-rock': 3, finisher: 1.5 } },
+  };
+  function standardPlan(player) {
+    if (player?.game?.format !== 'standard') return null;
+    const key = player.deck?.standardArchetype;
+    return Object.hasOwn(STANDARD_PLANS, key) ? STANDARD_PLANS[key] : STANDARD_PLANS.midrange;
+  }
+
+  function buildDeckProfile(deckId, deck, plan = null) {
+    const cached = plan ? STANDARD_PROFILES.get(deck) : PROFILE_CACHE.get(deckId);
     if (cached) return cached;
-    const hint = DECK_PROFILE_HINTS[deckId] || {};
+    const hint = plan ? { archetype: deck.standardArchetype || 'midrange', length: plan.length } : DECK_PROFILE_HINTS[deckId] || {};
     const defs = deckEntries(deck);
     const roleCounts = Object.fromEntries(CARD_ROLES.map(role => [role, 0]));
     const tagCounts = Object.fromEntries(SYNERGY_TAGS.map(tag => [tag, 0]));
@@ -987,7 +1016,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // whatever is incidentally common instead of what the deck is about. The
     // commander is the thesis of a Commander deck, so its own synergy tags
     // carry the weight a hint would have given them.
-    if (!hint.tags) {
+    if (!plan && !hint.tags) {
       const commanderDef = deck && deck.commander && U.DEFS && U.DEFS[deck.commander];
       if (commanderDef) {
         for (const tag of inferCardSemantics(commanderDef).synergyTags || []) {
@@ -1009,33 +1038,38 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       .sort((a, b) => scoreDef(b) - scoreDef(a) || a.name.localeCompare(b.name)).slice(0, 6).map(def => def.name);
     const interactionDensity = (roleCounts['single-target-removal'] + roleCounts.counterspell + roleCounts['board-wipe']) / Math.max(1, defs.length);
     const primarySynergies = rankedTags.filter(([, n]) => n > 0).slice(0, 4).map(([tag]) => tag);
+    const commanderImportance = plan ? 0 : round(hint.commanderImportance || 1.2);
+    const weights = {
+      lifeSafety: round(1 + roleCounts.lifegain / 45),
+      boardPresence: round(1 + (roleCounts.creature + roleCounts['token-maker']) / 90),
+      cardAdvantage: round(1 + (roleCounts['card-draw'] + roleCounts['card-selection'] * 0.4) / 35),
+      manaDevelopment: round(1 + (roleCounts.ramp + roleCounts['mana-rock']) / 40),
+      interaction: round(1 + interactionDensity * 2.5),
+      commanderProgress: commanderImportance,
+      synergyProgress: round(1.05 + rankedTags[0][1] / 70),
+      graveyardValue: round(0.8 + (tagCounts.graveyard + tagCounts.reanimator) / 55),
+      comboProgress: round(0.75 + roleCounts['combo-piece'] / 28),
+      recoveryPotential: round(0.9 + (roleCounts.recursion + roleCounts.reanimation + roleCounts['card-draw']) / 45),
+    };
+    if (plan) for (const [key, factor] of Object.entries(plan.weights)) weights[key] = round(weights[key] * factor);
     const profile = Object.freeze({
       deckId,
+      ...(plan ? { standardProfileId: ++nextStandardProfile } : {}),
       archetype: hint.archetype || (U.DECK_META && U.DECK_META[deckId] && U.DECK_META[deckId].style) || 'Commander midrange',
       preferredGameLength: hint.length || (avgMv > 3.45 ? 'long' : avgMv < 2.75 ? 'short' : 'medium'),
-      weights: Object.freeze({
-        lifeSafety: round(1 + roleCounts.lifegain / 45),
-        boardPresence: round(1 + (roleCounts.creature + roleCounts['token-maker']) / 90),
-        cardAdvantage: round(1 + (roleCounts['card-draw'] + roleCounts['card-selection'] * 0.4) / 35),
-        manaDevelopment: round(1 + (roleCounts.ramp + roleCounts['mana-rock']) / 40),
-        interaction: round(1 + interactionDensity * 2.5),
-        commanderProgress: round(hint.commanderImportance || 1.2),
-        synergyProgress: round(1.05 + rankedTags[0][1] / 70),
-        graveyardValue: round(0.8 + (tagCounts.graveyard + tagCounts.reanimator) / 55),
-        comboProgress: round(0.75 + roleCounts['combo-piece'] / 28),
-        recoveryPotential: round(0.9 + (roleCounts.recursion + roleCounts.reanimation + roleCounts['card-draw']) / 45),
-      }),
+      weights: Object.freeze(weights),
       primarySynergies: Object.freeze(primarySynergies),
       importantEngines: Object.freeze(importantEngines),
       finishers: Object.freeze(finishers.length ? finishers : uniqueNonlands.sort((a, b) => scoreDef(b) - scoreDef(a)).slice(0, 4).map(def => def.name)),
-      protectedPieces: Object.freeze([...new Set([deck.commander, ...importantEngines.slice(0, 4)])]),
-      commanderImportance: round(hint.commanderImportance || 1.2),
+      protectedPieces: Object.freeze([...new Set([deck.commander, ...importantEngines.slice(0, 4)].filter(Boolean))]),
+      commanderImportance,
       roleCounts: Object.freeze(roleCounts),
       synergyCounts: Object.freeze(tagCounts),
       interactionDensity: round(interactionDensity),
       averageManaValue: round(avgMv),
     });
-    PROFILE_CACHE.set(deckId, profile);
+    if (plan) STANDARD_PROFILES.set(deck, profile);
+    else PROFILE_CACHE.set(deckId, profile);
     return profile;
   }
 
@@ -1103,10 +1137,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     byStyle.set(player.aiStyle, styled);
     return styled;
   }
-  MTG.getBotEvaluationProfile = player => {
+  function baseProfileFor(player) {
     const deckId = player && (player.deckName || player.deck && player.deck.name);
-    return profileForStyle(MTG.getDeckAIProfile(deckId), player);
-  };
+    const plan = standardPlan(player);
+    return plan && player.deck ? buildDeckProfile(deckId, player.deck, plan) : MTG.getDeckAIProfile(deckId);
+  }
+  MTG.getBotEvaluationProfile = player => profileForStyle(baseProfileFor(player), player);
 
   function resolvePlayer(game, id) {
     if (!game) return null;
@@ -1186,6 +1222,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         id: other.idx,
         name: other.name,
         life: other.life,
+        startingLife: other.startingLife,
         poison: Math.max(0, Number(other.poison) || 0),
         lost: !!other.lost,
         handCount: other.hand.length,
@@ -1196,7 +1233,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         commanderDamage: Object.freeze(Object.assign({}, other.commanderDamage || {})),
         manaPool: mine ? Object.freeze(Object.assign({}, other.pool || {})) : undefined,
         openMana: availableManaEstimate(gameState, other),
-        deckId: other.deckName || other.deck && other.deck.name || null,
+        // Standard lists are private. A user can also name a custom deck
+        // after a precon, which must not load its Commander profile.
+        deckId: gameState.format === 'standard' ? null : other.deckName || other.deck && other.deck.name || null,
         colors: Object.freeze((other.colorIdentity || []).slice()),
       };
       // Sadržaj ruke postoji isključivo za posmatrača. Protivnički row nema
@@ -1217,6 +1256,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ...players.flatMap(row => row.commandZone.map(card => card.id).concat(Object.keys(row.commanderDamage).map(Number))),
     ]);
     const view = {
+      format: gameState.format,
       ...(groups ? { partnerGroups: groups.map(ids => ids.filter(id => visibleIds.has(id))).filter(ids => ids.length > 1) } : {}),
       perspectivePlayerId: player.idx,
       turnNumber: gameState.turnNo,
@@ -1380,18 +1420,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   MTG.evaluateState = function (view, perspectivePlayerId, deckProfile) {
     const perspective = getPlayerRow(view, perspectivePlayerId);
     if (!perspective) throw new Error(`AI V2 evaluator: nepoznat player ${perspectivePlayerId}`);
-    const profile = deckProfile || MTG.getDeckAIProfile(perspective.deckId) || { weights: {}, primarySynergies: [], importantEngines: [], finishers: [], commanderImportance: 1 };
+    const standardSelf = view.format === 'standard' && perspectivePlayerId === view.perspectivePlayerId;
+    const profile = deckProfile || (standardSelf ? baseProfileFor(PRIVATE_VIEWS.get(view)?.player) : MTG.getDeckAIProfile(perspective.deckId))
+      || { weights: {}, primarySynergies: [], importantEngines: [], finishers: [], commanderImportance: 1 };
     // Include changes that affect combat projections without reseeding every
     // recorded game's tie-breakers (the public state hash also seeds the AI).
     const combatKey = view.battlefield.filter(card => card.noAttack || card.commander || card.keywords.includes('double strike'))
       .map(card => [card.id, card.noAttack, card.commander, card.commanderIds, card.keywords.includes('double strike')]);
-    const cacheKey = `${stateHash(view)}|p${perspectivePlayerId}|${profile.deckId || ''}|${profile.styleKey || ''}|${JSON.stringify([combatKey, view.partnerGroups])}`;
+    const cacheKey = `${stateHash(view)}|p${perspectivePlayerId}|${profile.standardProfileId || profile.deckId || ''}|${profile.styleKey || ''}|${JSON.stringify([combatKey, view.partnerGroups])}`;
     if (EVAL_CACHE.has(cacheKey)) return EVAL_CACHE.get(cacheKey);
     const board = controlledPermanents(view, perspectivePlayerId);
     const boardValue = board.reduce((sum, card) => sum + permanentValue(card, profile), 0);
-    const lifeSafety = clamp(perspective.life / 40 * 25, -20, 35);
+    const lifeSafety = clamp(perspective.life / (perspective.startingLife || 40) * 25, -20, 35);
     const maxCommanderDamage = commanderPeak(perspective.commanderDamage, view.partnerGroups);
-    const commanderDamageSafety = clamp((21 - maxCommanderDamage) * 1.2, -40, 25);
+    const commanderDamageSafety = view.format === 'standard' ? 0 : clamp((21 - maxCommanderDamage) * 1.2, -40, 25);
     const poisonDanger = Math.max(0, perspective.poison || 0) * 2.5 + Math.max(0, (perspective.poison || 0) - 6) * 6;
     const cardAdvantage = perspective.handCount * 3.2 + perspective.graveyard.filter(card => card.roles.includes('recursion')).length * 1.3;
     const manaDevelopment = controlledPermanents(view, perspectivePlayerId).filter(card => card.roles.includes('land') || card.roles.includes('mana-rock') || card.roles.includes('ramp')).length * 2 + perspective.openMana * 0.4;
@@ -1454,6 +1496,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   function computeStateHash(view) {
     const payload = {
+      ...(view.format === 'standard' ? {format: 'standard'} : {}),
       t: view.turnNumber, a: view.activePlayerId, p: view.phase, s: view.step, w: view.winnerId,
       players: view.players.map(player => [player.id, player.life, player.lost, player.handCount, player.libraryCount, player.openMana,
         Object.entries(player.commanderDamage || {}).sort(), player.graveyard.map(card => card.name).sort(), player.commandZone.map(card => [card.id, card.name])]
@@ -1677,16 +1720,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       budgets.some(pool => openingPays(U.parseCost(c.def.cost),pool,player.life)));
     // For five or six cards a third land beats a stranded seven-drop. Two
     // sources plus an extra live spell still compete with three sources.
-    const target = Math.min(3, Math.ceil(hand.length / 2));
+    const plan = standardPlan(player);
+    const target = Math.min(plan?.lands || 3, Math.ceil(hand.length / 2));
     const count = lands.length;
     const depth = (player.colorIdentity || []).reduce((sum, color) =>
       sum + Math.min(2, mana.filter(unit => unit.includes(color)).length), 0);
-    const score = -Math.abs(count - target) * 5 - Math.max(0, 2 - sources) * 12
+    let score = -Math.abs(count - target) * 5 - Math.max(0, 2 - sources) * 12
       + (untapped ? 1 : 0) + Math.min(4, mana.length) * 2 + depth * 1.25
       + early.length * 5 + development.length * 2 + acceleration * 3 + (commander ? 3 : 0)
       + choices.reduce((sum, {def}) => sum + Math.max(0, 7 - U.mv(def.cost,1)) * .35, 0);
     const close = choices.some(({cost}) => openingPays(cost, [...mana, '?'], player.life));
-    return {count, sources, potential:mana.length, early:early.length, playable:cast.size, commander, close, score};
+    const cheap = plan ? early.filter(({def}) => U.mv(def.cost, 1) <= 2) : [];
+    if (plan) {
+      for (const {def} of cheap) score += Math.max(0, ...inferCardSemantics(def).roles.map(role => plan.plays[role] || 0));
+      if (cheap.length && !untapped) score -= 2;
+    }
+    return {count, sources, potential:mana.length, early:early.length, cheap:cheap.length, playable:cast.size, commander, close, score};
   }
 
   function openingRedraw(player, q) {
@@ -1697,6 +1746,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const plan = openingPlan(player, player.hand);
     if (size === 5) return !plan.sources;
     if (!plan.sources) return true;
+    if (standardPlan(player)?.length === 'short') {
+      // Low curves want live pressure by turn two. On the draw, two
+      // chances to hit land two make a hand with three one-drops viable.
+      const onDraw = player.game.openingOrder()[0] !== player;
+      if (plan.sources === 1 && plan.cheap >= 3 && (onDraw || size < 7)) return false;
+      if (size === 7 && (!plan.cheap || plan.count > 4)) return true;
+    }
     if (plan.sources === 1) return !(plan.potential >= 3 && plan.playable >= 2);
     if (plan.count > 5) return true;
     if (plan.early || plan.commander && (plan.close || plan.count >= 3 && plan.count <= 4)) return false;
@@ -1783,7 +1839,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const goal = q && q.aiHint && q.aiHint.goal || 'delegate';
     const threat = playerThreatForGame(game, player, target);
     const board = boardValueFor(game, target);
-    if (goal === 'threat' || goal === 'harm') return threat + board * 0.22 + (40 - target.life) * 0.08;
+    if (goal === 'threat' || goal === 'harm') return threat + board * 0.22 + ((target.startingLife || 40) - target.life) * 0.08;
     return -(threat + board * 0.18);
   }
   MTG.scoreBotOpponentChoice = opponentChoiceScore;
@@ -3425,7 +3481,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!(card instanceof U.CardInst)) return 0;
     const release = persecutorExitValue(game, card, perspective);
     if (release) return card.ctrl === perspective ? -release : release;
-    const profile = MTG.getDeckAIProfile(card.ctrl && (card.ctrl.deckName || card.ctrl.deck && card.ctrl.deck.name));
+    const profile = card.commander && game.format !== 'standard' ? baseProfileFor(card.ctrl) : null;
     const sem = boardSemantics(card);
     // An unstationed Spacecraft's printed body is a promise, worth what its
     // charge counters have already paid toward it.
@@ -4020,7 +4076,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       !game.isProtectedFrom(player, spell);
     const danger = lethal ? 150 : threats.some(card => card.commander) ? 25 :
       countering?.ctrl === player ? 16 : threats.length ? 8 + Math.min(8, threats.length * 2) : aimedAtUs ? 5 : 0;
-    const important = danger > 0 || spell.commander || spell.mv >= 4 ||
+    const plan = standardPlan(player);
+    const earlyThreat = (plan === STANDARD_PLANS.control || plan === STANDARD_PLANS.tempo) && spell.is('Creature') && spell.power >= 2;
+    const important = danger > 0 || spell.commander || spell.mv >= (plan ? 3 : 4) || earlyThreat ||
       inferCardSemantics(spell.def).roles.some(role => ['engine', 'combo-piece', 'finisher', 'ramp', 'counterspell'].includes(role));
     return {value: cardDefinitionValue(spell.def) + danger, important};
   }
@@ -4052,13 +4110,29 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const amount = damage ? Number(damage.n) : Number(/deals? (\d+) damage/.exec(text)?.[1] || 0);
     const removal = /(?:destroy|exile|return) target (?:creature|permanent|artifact|enchantment)/i.test(text);
     if (!removal && !amount) return false;
+    const plan = standardPlan(player);
     return !candidates.some(target => {
-      if (target instanceof U.Player) return target !== player && amount >= target.life && (!game.canLoseGame || game.canLoseGame(target));
+      if (target instanceof U.Player) {
+        if (target === player || game.canLoseGame && !game.canLoseGame(target)) return false;
+        if (amount >= target.life) return true;
+        // A burn deck can race over multiple turns. Spend spare mana in
+        // the last window before untapping, when no new threat has appeared.
+        return plan === STANDARD_PLANS.aggro && amount > 0 && game.turnPlayer === target &&
+          game.phase === 'end' && !game.stack.length && !game.isProtectedFrom(target, card) &&
+          (target.life <= 10 || player.hand.some(held => held !== card &&
+            inferCardSemantics(held.def).roles.includes('direct-damage')));
+      }
       if (!(target instanceof U.CardInst) || target.ctrl === player) return false;
       if (pendingCreatureRemoval(game, target)) return false;
       const object = {kind: 'spell', card, srcCard: card, ctrl: player, targets: [target]};
       if (!stackThreatsTo(game, target, object).some(threat => threatRemoves(target, threat))) return false;
       if (target.commander || permanentGameValue(game, target, player) >= 5.5) return true;
+      // Remove a real blocker before combat instead of waiting until a
+      // non-trampling attacker has already been blocked.
+      if (plan?.length === 'short' && game.phase === 'main1' && game.turnPlayer === player &&
+          target.is('Creature') && game.creatures(player).some(attacker =>
+            attacker.power >= 2 && !attacker.tapped && (!attacker.sick || attacker.kw('haste')) &&
+            game.canAttackAtAll(attacker) && game.canAttackTarget(attacker, target.ctrl) && game.canBlock(target, attacker))) return true;
       if (game.phase === 'combat' && ['attackers', 'blockers', 'firstStrike'].includes(game.step)) {
         if (target.blocking && game.turnPlayer === player) return true;
         // Killing a creature that is attacking the bot also removes the card,
@@ -4468,7 +4542,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // has to be deployed anyway.
   function answerReservePenalty(player, phase, weight, keyPlay) {
     const penalty = keyPlay ? 1 + 0.5 * weight : (phase === 'main1' ? 5 : 4) + 2.5 * weight;
-    return (player.hand || []).length >= 8 ? penalty / 2 : penalty;
+    const plan = standardPlan(player);
+    // Establish the first threat before trying to protect it with tempo.
+    const reserve = plan === STANDARD_PLANS.tempo && !player.game.creatures(player).length ? 0.4 : plan?.reserve || 1;
+    return reserve * ((player.hand || []).length >= 8 ? penalty / 2 : penalty);
   }
   // When spending mana gives a held answer up: any time on the bot's own
   // turn (an instant in its combat taps the same lands as a main-phase play)
@@ -5825,7 +5902,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function jimmyAggroMode(game, player, view, profile) {
     if (!player || MTG.getAIBaseStyle(player.aiStyle) !== 'jimmy') return null;
     const publicView = view || MTG.createBotPlayerView(game, player.idx);
-    const styledProfile = profileForStyle(profile || MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name), player);
+    const styledProfile = profileForStyle(profile || baseProfileFor(player), player);
     const me = getPlayerRow(publicView, player.idx);
     const board = controlledPermanents(publicView, player.idx);
     const commanderOnline = board.some(card => card.commander);
@@ -5846,7 +5923,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function joshValueEngineMode(game, player, view, profile) {
     if (!player || MTG.getAIBaseStyle(player.aiStyle) !== 'josh') return null;
     const publicView = view || MTG.createBotPlayerView(game, player.idx);
-    const styledProfile = profileForStyle(profile || MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name), player);
+    const styledProfile = profileForStyle(profile || baseProfileFor(player), player);
     const me = getPlayerRow(publicView, player.idx);
     const board = controlledPermanents(publicView, player.idx);
     const engines = board.filter(card => card.roles.includes('engine') || card.roles.includes('card-draw') || card.roles.includes('combo-piece')).length;
@@ -5870,7 +5947,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function rachelBalancedMode(game, player, view, profile) {
     if (!player || MTG.getAIBaseStyle(player.aiStyle) !== 'rachel') return null;
     const publicView = view || MTG.createBotPlayerView(game, player.idx);
-    const styledProfile = profileForStyle(profile || MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name), player);
+    const styledProfile = profileForStyle(profile || baseProfileFor(player), player);
     const me = getPlayerRow(publicView, player.idx);
     const board = controlledPermanents(publicView, player.idx);
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
@@ -5900,7 +5977,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function postOpportunistMode(game, player, view, profile) {
     if (!player || MTG.getAIBaseStyle(player.aiStyle) !== 'post') return null;
     const publicView = view || MTG.createBotPlayerView(game, player.idx);
-    const styledProfile = profileForStyle(profile || MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name), player);
+    const styledProfile = profileForStyle(profile || baseProfileFor(player), player);
     const me = getPlayerRow(publicView, player.idx);
     const board = controlledPermanents(publicView, player.idx);
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
@@ -5926,7 +6003,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function oliviaSaboteurMode(game, player, view, profile) {
     if (!player || MTG.getAIBaseStyle(player.aiStyle) !== 'olivia') return null;
     const publicView = view || MTG.createBotPlayerView(game, player.idx);
-    const styledProfile = profileForStyle(profile || MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name), player);
+    const styledProfile = profileForStyle(profile || baseProfileFor(player), player);
     const me = getPlayerRow(publicView, player.idx);
     const board = controlledPermanents(publicView, player.idx);
     const opponents = publicView.players.filter(row => row.id !== player.idx && !row.lost);
@@ -6400,7 +6477,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   function woundedRatio(target) {
     const life = Number(target && target.life);
-    return Number.isFinite(life) ? 1 - Math.max(0, Math.min(1, life / 40)) : 0;
+    return Number.isFinite(life) ? 1 - Math.max(0, Math.min(1, life / (target.startingLife || 40))) : 0;
   }
   function applyCoreArchetypeScore(view, action, profile, q, breakdown) {
     const privateData = PRIVATE_VIEWS.get(view);
@@ -7169,6 +7246,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const commanderTax = fromCommandZone ? Math.min(spend, 2 * Math.max(0, Number(card.cmdCasts) || 0)) : 0;
       breakdown.base = cardDefinitionValue(card.def) + Math.min(5, (spend - commanderTax) * 0.35);
       breakdown.synergy = sem.synergyTags.filter(tag => profile.primarySynergies.includes(tag)).length * 2;
+      const plan = standardPlan(player);
+      if (plan) {
+        // Prefer a single relevant role. Counting every tag overvalues
+        // modal cards where only one mode can actually be chosen.
+        const value = Math.max(0, ...sem.roles.map(role => plan.plays[role] || 0));
+        breakdown.standard = plan === STANDARD_PLANS.ramp && game.lands(player).length >= 6 &&
+          sem.roles.includes('ramp') ? 0 : value;
+      }
       if (card.commander) breakdown.synergy += 2.2 * profile.commanderImportance;
       breakdown.synergy += MTG.WLM?.aiPlanScore(game,player,action) || 0;
       const temporaryCopies = (game.spellTargetSpecs(card, action.alt || {}, player) || [])
@@ -8173,7 +8258,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const target = action.option && action.option.target;
         if (target instanceof U.Player) {
           const tokenPower = Math.max(1, q.aiHint && q.aiHint.token && q.aiHint.token.power || 1);
-          breakdown.choice = (40 - target.life) * 0.35 + playerThreatForGame(game, player, target) * 0.16 +
+          breakdown.choice = ((target.startingLife || 40) - target.life) * 0.35 + playerThreatForGame(game, player, target) * 0.16 +
             (target.life <= tokenPower ? 40 : 0);
         } else if (target instanceof U.CardInst) {
           breakdown.choice = permanentGameValue(game, target, player) + Math.max(0, 6 - (target.counters[target.is('Battle') ? 'defense' : 'loyalty'] || 0));
@@ -8971,7 +9056,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (q.type === 'priority' || q.type === 'main') return q.type === 'priority' ? { kind: 'pass' } : { kind: 'done' };
         if (q.type === 'combatReview' || q.type === 'cardReveal' || q.type === 'threatAlert' || q.type === 'manualResolve') return 'ok';
         const view = MTG.createBotPlayerView(game, player.idx, q);
-        const profile = MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name);
+        const profile = baseProfileFor(player);
         const actions = MTG.generateLegalActions(view, { difficulty: 'normal' });
         const ranked = withScoringManaMemo(game, () => actions.map(action => ({ action, quick: quickScoreAction(view, action, profile, q).total })))
           .sort((a, b) => b.quick - a.quick || actionKey(a.action).localeCompare(actionKey(b.action)));
@@ -9186,7 +9271,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const config = searchConfigForState(game, SEARCH_CONFIG[difficulty]);
     const q = params.actionWindow || null;
     const view = MTG.createBotPlayerView(game, player.idx, q);
-    const baseProfile = MTG.getDeckAIProfile(player.deckName || player.deck && player.deck.name) || buildDeckProfile('unknown', player.deck || { cards: [], commander: '' });
+    const baseProfile = baseProfileFor(player) || buildDeckProfile('unknown', player.deck || { cards: [], commander: '' });
     const profile = profileForStyle(baseProfile, player);
     const seed = params.seed === undefined ? defaultSeed(game, view, player.idx) : Number(params.seed) >>> 0;
     const ranking = withStationPlanningMemo(game, () => {

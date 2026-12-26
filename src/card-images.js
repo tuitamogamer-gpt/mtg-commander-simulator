@@ -7344,6 +7344,8 @@ MTG.cardImageCatalogName = (function () {
 
 MTG.cardImageURL = function (name, variant) {
   const requested = String(name || '');
+  const supplied = MTG.standardCardImage?.(requested);
+  if (supplied) return supplied;
   const face = requested.split(' // ')[0];
   const defaultToken = face.endsWith(' Token') && !MTG.CARD_CATALOG?.[face] && !MTG.DEFS?.[face];
   const tokenType = defaultToken ? face.slice(0, -6) : face;

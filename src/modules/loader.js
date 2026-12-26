@@ -1029,12 +1029,28 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
 
   MTG.newGame = function (opts) {
+    // Keep duel lists out of the shared Commander registry. In a mirror the
+    // two seats can even have the same name and different sideboard plans.
+    const standard = opts.format === 'standard';
+    let duel;
+    if (standard) {
+      if (opts.remoteHuman || opts.remoteHumans?.length || opts.standardDecks?.length !== 2)
+        throw new Error('Standard needs exactly two Solo decks.');
+      duel = opts.standardDecks.map(deck => {
+        const validation = MTG.StandardDecks.validate(deck);
+        if (!validation.ok) throw new Error(validation.errors[0]);
+        return validation.deck;
+      });
+      opts = { ...opts, humanDeck: duel[0].name, aiDecks: [duel[1].name], humanCommanders: [],
+        aiCommanders: [], aiRandomCommanders: false, diplomacyEnabled: false };
+    }
     // opts: {humanDeck, aiDecks:[names], aiStyles:[keys], seed, onEvent, humanController, difficulty, maxTurns,
     //        humanCommanders:[names], remoteHumans?:[{deck,name,commanders,controller}], aiRandomCommanders:bool,
     //        diplomacyEnabled:bool}. Online Commander supplies remote humans and local AI in any supported seat combination.
     const customSkills = MTG.validateAISkillSetup(opts.aiStyles || [], opts.aiCustomSkills || MTG.snapshotAISkills(opts.aiStyles));
     customSkills.forEach(MTG.registerAISkill);
     const g = new MTG.Game({
+      format: opts.format, startingPlayerIndex: opts.startingPlayerIndex,
       seed: opts.seed, onEvent: opts.onEvent, maxTurns: opts.maxTurns, paced: opts.paced,
       difficulty: opts.difficulty || 'normal', humanDeck: opts.humanDeck,
       aiRandomCommanders: !!opts.aiRandomCommanders,
@@ -1043,7 +1059,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     const names = ['You', 'AI Dragon', 'AI Wolf', 'AI Raven'];
     const players = [];
-    const humanP = g.addPlayer(opts.humanName || names[0], MTG.DECKS[opts.humanDeck], null, !opts.humanController);
+    const humanP = g.addPlayer(opts.humanName || names[0], duel?.[0] || MTG.DECKS[opts.humanDeck], null, !opts.humanController);
     humanP.onlineSeat = 0;
     if (opts.humanCommanders && opts.humanCommanders.length)
       humanP.chosenCommanders = MTG.canonicalCommanderNames(humanP.deck, opts.humanCommanders.slice(0, 2));
@@ -1067,7 +1083,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const styles = [];
     for (let botIndex = 0; botIndex < opts.aiDecks.length; botIndex++) {
       const dk = opts.aiDecks[botIndex];
-      const q = g.addPlayer(opts.aiNames?.[botIndex] || names[botIndex + 1] + '', MTG.DECKS[dk], null, true);
+      const q = g.addPlayer(opts.aiNames?.[botIndex] || names[botIndex + 1] + '', duel?.[1] || MTG.DECKS[dk], null, true);
       q.onlineSeat = opts.aiSeats?.[botIndex] ?? botIndex + remotePlayers.length + 1;
       if (opts.aiCommanders?.[botIndex]?.length)
         q.chosenCommanders = MTG.canonicalCommanderNames(q.deck, opts.aiCommanders[botIndex].slice(0, 2));
@@ -1102,7 +1118,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         g.lg(`👑 ${p.name}: ${nm.join(' + ')}${nm.length > 1 ? ' (partners)' : ''}`);
     }
     // randomize turn order
-    U.shuffle(g.players, g.rnd);
+    if (!standard) U.shuffle(g.players, g.rnd);
     g.players.forEach((p, idx) => p.idx = idx);
     // Diplomacy already understands more than one non-AI responder, but the
     // current host spotlight UI is single-seat. Keep it off for live games

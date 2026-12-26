@@ -66,7 +66,7 @@ let loadPhase = 'catalog';
 async function wantsFullCatalogAtEntry(mode) {
   const address = new URLSearchParams(window.location.search);
   const choice = address.get('catalog');
-  if (choice === 'full') return 'required';
+  if (choice === 'full' || mode === 'standard') return 'required';
   if (choice === 'startup') return null;
   if (choice !== 'visitor' && navigator.webdriver === true) return 'required';
   if ((mode === 'online' || address.get('room')) && typeof globalThis.MTG.createHiggsfieldRoomClient === 'function') return 'required';
@@ -100,6 +100,10 @@ function showLoading(mode) {
   veil.setAttribute('aria-live', 'polite');
   veil.innerHTML = `<div class="mainmenu-load-panel"><i aria-hidden="true"></i><span>OPENING THE TABLE</span><h2>${mode === 'daily' ? 'Dealing the daily pod…' : mode === 'online' || mode === 'tables' ? 'Preparing Commander Live.' : mode === 'import' ? 'Opening your deck library.' : `Your next deck is waiting.`}</h2><p>This first visit may take a moment. Your decks and settings stay in place.</p><ol class="mainmenu-load-steps" aria-label="Loading steps"><li data-load-step="catalog"><b aria-hidden="true">1</b><span>Card collection<small>${MTG.landingCounts().decks} ready-to-play decks</small></span></li><li data-load-step="table"><b aria-hidden="true">2</b><span>Your table<small>Controls, rules and saved choices</small></span></li></ol><p class="mainmenu-load-status"></p></div>`;
   if (mode === 'effects') veil.querySelector('h2').textContent = 'Preparing the spell showcase…';
+  if (mode === 'standard') {
+    veil.querySelector('h2').textContent = 'Preparing Standard…';
+    veil.querySelector('[data-load-step="catalog"] small').textContent = 'Checking the Standard card pool';
+  }
   root.appendChild(veil);
   // Do not compete with the rules bundle for cached or fast loads.
   setTimeout(() => {
@@ -291,6 +295,10 @@ page.querySelectorAll('[data-menu-action="solo"]').forEach(button => {
   };
 });
 page.querySelectorAll('[data-menu-action="live"]').forEach(button => { button.onclick = () => void loadGame('online'); });
+async function showStandard() {
+  if (await loadGame('standard')) await MTG.showStandard();
+}
+page.querySelectorAll('[data-menu-action="standard"]').forEach(button => { button.onclick = showStandard; });
 page.querySelectorAll('[data-menu-action="import"]').forEach(button => {
   button.onclick = async () => {
     await loadGame('import');
@@ -301,7 +309,7 @@ page.querySelectorAll('[data-menu-action="import"]').forEach(button => {
 window.render_game_to_text = () => JSON.stringify({
   mode: 'menu',
   deckCount: MTG.landingCounts().decks,
-  actions: [...page.querySelectorAll('#primary-actions [data-menu-action] b')].map(label => label.textContent.trim()).concat('Guide'),
+  actions: [...page.querySelectorAll('#primary-actions [data-menu-action] b, .std-entry b')].map(label => label.textContent.trim()).concat('Guide'),
   onboardingOpen: !!page.querySelector('.mainmenu-onboarding'),
   account: globalThis.MTGAccount?.user ? {
     signedIn: true,
@@ -318,6 +326,8 @@ async function showEffects(scene) {
 const initialParams = new URLSearchParams(window.location.search);
 if (initialParams.get('room') || initialParams.get('onlineSmoke') || initialParams.get('smokeDeck')) {
   void loadGame(null);
+} else if (initialParams.get('format') === 'standard') {
+  void showStandard();
 } else if (initialParams.get('practice') === 'effects' && !['view','match','daily'].some(key => initialParams.has(key))) {
   void showEffects(initialParams.get('scene') || undefined);
 }

@@ -202,6 +202,8 @@ function manifestSource(cardPaths, artPaths, missing) {
     "\n" +
     "MTG.cardImageURL = function (name, variant) {\n" +
     "  const requested = String(name || '');\n" +
+    "  const supplied = MTG.standardCardImage?.(requested);\n" +
+    "  if (supplied) return supplied;\n" +
     "  const face = requested.split(' // ')[0];\n" +
     "  const defaultToken = face.endsWith(' Token') && !MTG.CARD_CATALOG?.[face] && !MTG.DEFS?.[face];\n" +
     "  const tokenType = defaultToken ? face.slice(0, -6) : face;\n" +

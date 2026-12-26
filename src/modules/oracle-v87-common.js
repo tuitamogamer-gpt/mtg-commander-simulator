@@ -49,7 +49,16 @@
   p['outside-game']=p.outsideGameV87;p.companionV87=config.companion?new M.CardInst(defs[config.companion],p):null;if(p.companionV87){p.companionV87.zone='outside-game';p.outsideGameV87.push(p.companionV87);}
   for(const c of [...p.library,...p.command,...p.attractionDeckV87,...p.outsideGameV87]){if(config.draft?.[c.def.name])c.meta.draftV87=structuredClone(config.draft[c.def.name]);if(config.colors?.[c.def.name])c.meta.colorsV87=config.colors[c.def.name].slice();}
  };
- const buildDeck=G.buildDeck;G.buildDeck=function(p,deck,defs,...args){const out=buildDeck.call(this,p,deck,defs,...args);this.initializeAuxiliaryV87(p,deck.auxiliaryV87||{},defs);return out;};
+ const buildDeck=G.buildDeck;G.buildDeck=function(p,deck,defs,...args){
+  const out=buildDeck.call(this,p,deck,defs,...args);
+  // Only the current sideboard is available to "outside the game" effects
+  // in a constructed duel. Generate fresh owned cards after every swap.
+  const config=this.format==='standard'
+   ? {outsideGame:(deck.sideboard||[]).flatMap(row=>Array(row.n).fill(row.name))}
+   : deck.auxiliaryV87||{};
+  this.initializeAuxiliaryV87(p,config,defs);
+  return out;
+ };
  const remove=G.remove;G.remove=function(c,...args){for(const p of this.players)for(const key of ['attractionDeckV87','outsideGameV87','junkyardV87'])if(p[key]){const i=p[key].indexOf(c);if(i>=0)p[key].splice(i,1);}return remove.call(this,c,...args);};
  const move=G.move;G.move=async function(c,to,opts={}){const stickers=(c.meta.stickersV87||[]).map(r=>({...r})),components=stickers.length&&c.zone==='battlefield'&&to!=='battlefield'?(c.mutateState?.components||[]).map(r=>r.card):[],draft=c.meta.draftV87,colors=c.meta.colorsV87;if(to==='battlefield')opts={...opts,entryMeta:{...opts.entryMeta,...(stickers.length?{stickersV87:stickers}:{}),...(draft?{draftV87:draft}:{}),...(colors?{colorsV87:colors}:{})}};let stickerRecipient=c;if(components.length>1&&['graveyard','exile','command'].includes(to)){const from=components.filter(x=>!x.isToken);if(from.length){const key=await option({g:this,you:c.owner,src:c},'Choose which card retains the stickers',from.map(x=>({key:String(x.iid),label:(c.mutateState.components.find(r=>r.card===x)?.def.name)||x.name})),c.owner);stickerRecipient=from.find(x=>String(x.iid)===key);}}const out=await move.call(this,c,to,opts);if(c.zone!=='battlefield'){let d=c.def;while(d){if(d.lastVoyageBaseV87){c.def=d.lastVoyageBaseV87;break;}d=d.stickerBaseV87||d.c1719TextBase||d.exchangeBaseV87;}}if(components.length>1&&c.zone!=='battlefield'){for(const x of components){delete x.meta.stickersV87;if(x.def.stickerBaseV87)x.def=x.def.stickerBaseV87;}if(stickerRecipient&&!['hand','library','ceased'].includes(stickerRecipient.zone))stickerRecipient.meta.stickersV87=stickers;}if(draft)c.meta.draftV87=draft;if(colors)c.meta.colorsV87=colors;if(stickers.length){if(['hand','library'].includes(c.zone)){delete c.meta.stickersV87;if(c.def.stickerBaseV87)c.def=c.def.stickerBaseV87;}else if(components.length<2||c.zone==='battlefield')c.meta.stickersV87=stickers;}if(c.zone==='command'&&c.meta.attractionJunkyardV87){this.remove(c);c.zone='command';(c.owner.junkyardV87||=[]).push(c);}this.recalc();return out;};
  const zoneReplacements={zoneReplacements(g,c,to,snap){if(c.attractionBackV87&&!['battlefield','exile','command'].includes(to))return [{key:'attraction-junkyard-v87',label:'Put the Attraction in the junkyard',run:async()=>{c.meta.attractionJunkyardV87=true;return {toZone:'command'};}}];return [];}};

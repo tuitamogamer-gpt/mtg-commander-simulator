@@ -2,7 +2,7 @@
 ((M)=>{
  const H=()=>M.OracleV20.helpers;
  async function openingReveals(game){
-  for(const player of game.players)for(const source of player.hand.slice())for(const operation of source.def.oracleOpeningRevealsV23||[]){
+  for(const player of game.openingOrder())for(const source of player.hand.slice())for(const operation of source.def.oracleOpeningRevealsV23||[]){
    if(source.zone!=='hand'||source.owner!==player)continue;
    const answer=await player.controller.decide(game,{type:'chooseOption',prompt:'Reveal '+source.name+' from your opening hand?',options:[{key:'yes',label:'Reveal'},{key:'no',label:'Keep hidden'}],aiHint:{kind:'optTrigger',src:source}});
    if(answer!=='yes')continue;

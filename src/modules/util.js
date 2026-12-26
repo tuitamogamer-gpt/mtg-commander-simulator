@@ -1664,7 +1664,7 @@ MTG.imgFail = function (img, cls) {
   if (!img._apiFallback && remoteImageBases.some(base => requested.startsWith(base))) {
     img._apiFallback = true;
     img.removeAttribute('srcset');
-    img.src = MTG.CARD_IMAGE_PLACEHOLDER;
+    img.src = MTG.standardFailedImage?.(requested) || MTG.CARD_IMAGE_PLACEHOLDER;
     return;
   }
   img._failed = true;
