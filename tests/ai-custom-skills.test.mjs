@@ -90,6 +90,26 @@ test('capacity, corruption and storage denial never silently discard existing sk
   assert.equal(MTG.readAISkillLibrary(store).error, null);
 });
 
+test('untuned custom skills preserve every evaluation weight of their base', () => {
+  for (const baseStyle of MTG.AI_SKILL_FORMAT.bases) {
+    const key = MTG.registerAISkill({ ...template(), baseStyle, profileMultipliers: {}, roleBonuses: {} });
+    const { player } = fixture(baseStyle);
+    const base = MTG.getBotEvaluationProfile(player);
+    player.aiStyle = key;
+    assert.deepEqual(MTG.getBotEvaluationProfile(player).weights, base.weights, baseStyle);
+  }
+});
+
+test('signature modes use the same weighted profile as the decision without multiplying it again', t => {
+  const evaluate = t.mock.method(MTG, 'evaluateState');
+  for (const style of ['josh', MTG.registerAISkill(template())]) {
+    const { game, player } = fixture(style);
+    const profile = MTG.getBotEvaluationProfile(player);
+    MTG.getAIStyleMode(game, player, MTG.createBotPlayerView(game, player.idx), profile);
+    assert.strictEqual(evaluate.mock.calls.at(-1).arguments[2], profile);
+  }
+});
+
 test('registered styles inherit every base policy while keeping custom identity and cached weights separate', () => {
   for (const baseStyle of MTG.AI_SKILL_FORMAT.bases) {
     const key = MTG.registerAISkill({ ...template(), baseStyle });
@@ -100,7 +120,8 @@ test('registered styles inherit every base policy while keeping custom identity 
     assert.equal(MTG.AI_STYLES[key].portrait, undefined);
     const profile = MTG.getBotEvaluationProfile(player);
     const original = MTG.getDeckAIProfile(player.deckName);
-    const baseWeight = MTG.getAIStyleSkill(baseStyle)?.profileMultipliers.cardAdvantage ?? 1;
+    const baseWeight = MTG.getAIStyleSkill(baseStyle)?.profileMultipliers.cardAdvantage ??
+      MTG.CORE_PROFILE_MULTIPLIERS[baseStyle]?.cardAdvantage ?? 1;
     assert.equal(profile.weights.cardAdvantage, Math.round(original.weights.cardAdvantage * baseWeight * 1.3 * 100) / 100);
     assert.equal(MTG.getAIStyleMode(game, player), MTG.getAIStyleMode(game, Object.assign(Object.create(Object.getPrototypeOf(player)), player, { aiStyle: baseStyle })));
     assert.strictEqual(MTG.getBotEvaluationProfile(player), profile);

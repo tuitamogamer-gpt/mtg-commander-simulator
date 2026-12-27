@@ -78,7 +78,7 @@ test('setup exposes an explicit Josh Defensive value-engine style and new games 
 
   const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
   assert.match(main, /josh: 'Josh-inspired Defensive value engine:/);
-  assert.match(main, /const badgeStyle = k === 'josh' \? 'passive' : k/);
+  assert.equal(MTG.getAICoreStyle('josh'), 'passive');
   assert.match(main, /const requestedSmokeStyle = smoke\.get\('smokeAIStyle'\)/);
   assert.match(main, /aiStyles: \[smokeAIStyle, smokeAIStyle, smokeAIStyle\]/);
 });

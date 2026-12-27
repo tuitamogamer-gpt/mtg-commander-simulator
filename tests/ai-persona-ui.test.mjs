@@ -7,7 +7,7 @@ const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'u
 const ui = readFileSync(new URL('../src/modules/ui.js', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../src/frontend-overhaul.css', import.meta.url), 'utf8');
 
-test('every Command Zone signature style has a local portrait and complete display metadata', () => {
+test('the original Command Zone signature styles retain their local portraits and display metadata', () => {
   const MTG = loadEngine();
   const expected = {
     jimmy: ['Jimmy Wong', 'Aggressive'],
@@ -29,6 +29,25 @@ test('every Command Zone signature style has a local portrait and complete displ
   }
 });
 
+test('each crew style has a local vector badge and an explanation in the selector', () => {
+  const MTG = loadEngine();
+  for (const [key, member] of Object.entries(MTG.COMMAND_ZONE_CREW)) {
+    const style = MTG.AI_STYLES[key];
+    assert.equal(style.signature, true);
+    assert.equal(style.archetype, MTG.AI_STYLES[member.core].label);
+    assert.equal(MTG.getAICoreStyle(key), member.core);
+    assert.equal(style.label, MTG.AI_STYLE_SKILLS[key].label);
+    assert.equal(style.skill, MTG.AI_STYLE_SKILLS[key].id);
+    assert.ok(style.description.length > 30);
+    assert.equal(style.portrait, './assets/ai-personas/' + key + '.svg');
+    const svg = readFileSync(new URL('../' + style.portrait, import.meta.url), 'utf8');
+    assert.match(svg, /^<svg /);
+    assert.ok(svg.includes(style.name), key);
+    assert.doesNotMatch(svg, /<script|<image|href=/i);
+    assert.ok(MTG.aiSkillPrompt().includes(key + ' = ' + style.label));
+  }
+});
+
 test('setup keeps native style controls, groups signatures, and confirms styles before starting', () => {
   assert.match(main, /const styleGroups = \[/);
   assert.match(main, /\['Core archetypes'/);
@@ -36,6 +55,7 @@ test('setup keeps native style controls, groups signatures, and confirms styles 
   assert.match(main, /document\.createElement\('optgroup'\)/);
   assert.match(main, /sel\.onchange = \(\) => \{/);
   assert.match(main, /updateStylePresentation\(sel\.value\)/);
+  assert.match(main, /const badgeStyle = MTG\.getAICoreStyle\(k\)/);
   assert.match(main, /class="reviewstyle"/);
   assert.match(main, /style && style\.portrait/);
   assert.match(main, /portrait\.loading = 'eager'/);

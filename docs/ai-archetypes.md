@@ -30,7 +30,7 @@ The display names **Defensive** and **Saboteur** correspond to the older schema 
 
 ## Signature styles
 
-The selector also includes five named policies under **Command Zone signatures**. They are game policies inspired by public play, not exact replicas, endorsements or predictions of what the named people would do. Their displayed reactions are flavor text. Each policy adds evaluation weights, situational modes and political preferences to the same local AI.
+**Command Zone signatures** lists 23 opponents alphabetically. Open **How this opponent plays** for a description. The profiles draw inspiration from public games and deck choices. They are unofficial, and the comments are original game text. The roster includes contributors from different seasons and guests.
 
 | Play style | JSON base key | Behavior |
 | --- | --- | --- |
@@ -40,9 +40,36 @@ The selector also includes five named policies under **Command Zone signatures**
 | **Olivia — Saboteur Instigator** | `olivia` | Probe safe attacks, redirect pressure, disrupt the public leader and exploit an opening. |
 | **Josh — Defensive Value** | `josh` | Develop mana and repeatable card advantage, hold interaction, favor short precise deals and win from a stronger resource position. |
 
+### Crew and returning players
+
+These 18 profiles combine a core combat style with priorities drawn from the crew's [deck showcase](https://www.youtube.com/watch?v=Nu8bL0cCLkA) and [favorite cards](https://www.youtube.com/watch?v=Q-n3xUTbZlg). They develop mana early, favor their own plan as the board grows, seek defensive plays in danger and check for a finishing attack. A specialty needs support from the cards in the chosen deck.
+
+| Player | JSON base key | Core | Priorities |
+| --- | --- | --- | --- |
+| Ashlen Rose | `ashlen` | Balanced | Ramp into large creatures and look for ways to bring them out early. |
+| Beky Bell | `beky` | Opportunist | Use Auras, tricks and copies while keeping protection ready. |
+| Craig Blanchette | `craig` | Aggressive | Use poison and proliferate, concentrating poison attacks on exposed players. |
+| Josh Diaz | `diaz` | Saboteur | Goad opposing creatures and exploit the gaps they leave. |
+| Gaurav Gulati | `gaurav` | Saboteur | Pick off individual threats while building tokens. |
+| Jake Boss | `jake` | Aggressive | Rally legendary creatures around the commander and buff the team. |
+| Jamie Block | `jamie` | Balanced | Develop repeatable abilities and ways to copy them. |
+| Jon Schneider | `jon` | Saboteur | Combine tokens with creature copies and keep answers in hand. |
+| Jordan Pridgen | `jordan` | Balanced | Prefer creatures that reward creature types and draw more cards. |
+| Karina Cruz | `karina` | Aggressive | Equip attackers and support the commander. |
+| Rachel Kendra | `kendra` | Opportunist | Use noncreature spells, direct damage and drain to close a game. |
+| Ladee Danger | `ladee` | Balanced | Fill the graveyard and return creatures to play. |
+| Eric Lem | `lem` | Balanced | Develop artifacts and grow them with counters and proliferate. |
+| Manson Leung | `manson` | Opportunist | Reuse small creatures with sacrifice outlets and death triggers. |
+| Josh “Murph” Murphy | `murph` | Aggressive | Send flyers and other evasive attackers through open lanes. |
+| Reggie the Arcade | `reggie` | Defensive | Build up life and +1/+1 counters before attacking. |
+| Sebastian Salazar | `sebastian` | Saboteur | Search for answers and restrict opposing engines. |
+| Eric Wilson | `wilson` | Defensive | Leave mana available for protection, prevention and counters. |
+
+Other examples include [Eric Lem on Extra Turns](https://www.youtube.com/watch?v=J0rLzAsEfJU), [Gaurav and Manson](https://www.youtube.com/watch?v=lwYB9MNHjFg), [Reggie's Heliod deck](https://archidekt.com/decks/21911165/reggies_heliod_extra_turns_78), [Craig and Ladee](https://www.youtube.com/watch?v=LwNgaDlRfKQ) and [Ashlen](https://www.youtube.com/watch?v=OAerjdEn-wU). The [crew profiles](../src/modules/ai-command-zone.js) define the simulator's own weights and preferences.
+
 Political preferences operate within the game's available rules. Enable **Diplomacy & Politics** in Advanced rules for structured public deals in a Solo pod with at least three players. Ordinary offers unlock once every active player has started their third turn; contextual bargains around supported public votes can occur earlier. The [Diplomacy & Politics guide in the README](../README.md#diplomacy--politics) explains offers, counteroffers, review pauses and emergency deals. Agreements constrain legal choices without granting sacrifice actions or overriding printed voting outcomes. Signature styles also work with Politics off. A custom skill based on a signature inherits its policy, while displaying its own name and icon.
 
-**Random style** assigns a built-in personality, revealed during the game. Saved custom skills do not join that pool, so installing a file does not change an unrelated seeded Random-style setup.
+**Random style** draws from the four specialized core styles and all 23 signatures. Open an opponent's player details during the game to see the assigned style. Balanced remains a direct selection. Custom skills stay out of the draw. Older saves and debug replays use the original pool so the same seed preserves the opponents.
 
 ## Difficulty
 
@@ -72,4 +99,6 @@ See [Custom opponent skills](custom-ai-skills.md) for the complete field contrac
 
 The core style definitions are in [ai.js](../src/modules/ai.js); deck profiling, role inference, signature policies and action evaluation are in [ai-v2.js](../src/modules/ai-v2.js). The schema and revision handling are in [ai-custom-styles.js](../src/modules/ai-custom-styles.js), and the workshop is in [ai-skill-ui.js](../src/modules/ai-skill-ui.js).
 
-Regression coverage includes [different core combat and target decisions](../tests/ai-archetypes.test.mjs), [custom settings changing a real paid cast through the Stack](../tests/ai-custom-skills.test.mjs), and [human and AI controllers piloting an imported list](../tests/custom-deck-controller-pilot.test.mjs). These check implemented behavior; they are not a claim of tournament-level play or universal rules coverage.
+Regression coverage includes [different core combat and target decisions](../tests/ai-archetypes.test.mjs), [crew spell choices compared with their core styles](../tests/ai-command-zone.test.mjs), [custom settings changing a real paid cast through the Stack](../tests/ai-custom-skills.test.mjs), and [human and AI controllers piloting an imported list](../tests/custom-deck-controller-pilot.test.mjs).
+
+Run `node scripts/ai-decision-league.mjs --only=0,1,2,3,4,5,6,7,8 --workers=2 --out=output/crew-league` for a nine-game rotation covering all 28 built-in styles. The report checks completed games, decisions, pending triggers, turn limits and fallback use.

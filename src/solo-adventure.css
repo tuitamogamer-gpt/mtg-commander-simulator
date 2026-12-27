@@ -1,0 +1,392 @@
+/* Match the landing page's two play buttons. Keep the rules download on demand. */
+#setup[data-app-view="home"] .mainmenu .solo-formats {
+  display:grid; grid-template-columns:1.25fr 1fr; gap:14px; width:min(100%,436px); margin-top:12px;
+}
+#setup[data-app-view="home"] .mainmenu .solo-formats button {
+  display:grid; grid-template-columns:auto auto; gap:2px 10px; align-items:center; justify-content:center;
+  text-align:left; margin:0; padding:9px 6px; min-height:56px; min-width:0; cursor:pointer;
+  border:1px solid #adbed95c; border-radius:7px; background:#0a1224ce; color:#fff6e4;
+}
+#setup[data-app-view="home"] .mainmenu .solo-formats button.adventure-entry {
+  background:linear-gradient(120deg,#133744f5,#0c1f32dd); border-color:#80dbca80;
+}
+#setup[data-app-view="home"] .mainmenu .solo-formats button:is(:hover,:focus-visible) {border-color:#fff2ce}
+#setup .solo-formats .gameicon {grid-row:span 2; width:23px; height:23px; color:#efcd92}
+#setup .adventure-entry .gameicon {color:#95edda}
+#setup .solo-formats b {font:800 15px/1.2 var(--ds-font-body); letter-spacing:-.02em}
+#setup .solo-formats span {font:550 12px/1.25 var(--ds-font-body); color:#c5d6e0}
+#setup .solo-formats strong {display:none}
+
+body:has(.solo-adventure[open]) {overflow:hidden}
+.solo-adventure {
+  --ink:#0b1523; --line:#a9c7e52e; --text:#fff6e3; --dim:#b5c7d9; --gold:#ffcf82; --sea:#8be3d4;
+  --story:Spectral,Georgia,serif;
+  background:var(--ink); border:1px solid #bca47899; border-radius:18px; box-shadow:0 28px 90px #010613ba;
+  width:min(1030px,96vw); max-width:100%; max-height:94dvh; margin:auto; padding:0; color:var(--text);
+  font:550 14px/1.5 var(--ds-font-body); text-align:left; overflow:hidden;
+}
+.solo-adventure[open] {display:flex; flex-direction:column}
+.solo-adventure::backdrop {background:#020912d9; backdrop-filter:blur(9px)}
+.solo-adventure, .solo-adventure * {box-sizing:border-box}
+.solo-adventure [hidden] {display:none!important}
+.solo-adventure :is(h2,h3,p) {margin:0; padding:0; text-transform:none}
+.solo-adventure :is(h2,h3) {font:600 26px/1.14 var(--story); letter-spacing:-.035em; color:var(--text)}
+.solo-adventure :is(p,small) {color:var(--dim)}
+.solo-adventure small {font-size:12px; line-height:1.4}
+.solo-adventure button,.sa-recap button {
+  font:720 14px/1.3 var(--ds-font-body); cursor:pointer; touch-action:manipulation; padding:8px 12px;
+  border:1px solid transparent; border-radius:8px; background:transparent; color:inherit; min-height:40px;
+}
+.solo-adventure button:focus-visible,.sa-recap button:focus-visible {outline:2px solid #fff0be; outline-offset:-3px}
+.solo-adventure button:disabled {cursor:default; opacity:.66}
+.solo-adventure button:not(:disabled):hover {color:var(--gold); background-color:#c2d8fb12}
+.solo-adventure .sa-primary {
+  border-color:#ffe2a4; color:#24160e; padding:12px 21px; min-height:46px;
+  font-size:15px; font-weight:820; background:linear-gradient(112deg,#ffe0a1,#eeb068); box-shadow:inset 0 0 0 3px #f9d48e,inset 0 0 0 4px #a26b3277;
+}
+.solo-adventure .sa-primary svg {vertical-align:middle; margin-right:4px}
+.solo-adventure .sa-primary:disabled {color:var(--dim); background:#152535; box-shadow:none; border-color:var(--line)}
+.solo-adventure .sa-primary:not(:disabled):hover {color:#1b120c; filter:brightness(1.1)}
+.solo-adventure .sa-primary:focus-visible {outline-color:#593c19;outline-offset:-6px}
+.solo-adventure .sa-secondary,.sa-recap button,.sa-confirm button,.sa-resume button,.sa-item button {
+  border:1px solid #83d2c075; color:#a6efdf; background:#1641417a;
+}
+.sa-head,.sa-rank,.sa-progress,.sa-quest-head,.sa-quest>div,.sa-start,.sa-recap,.sa-confirm,.sa-resume,
+.sa-collection header,.solo-adventure footer {display:flex; align-items:center; justify-content:space-between; gap:12px}
+.sa-head {padding:17px 25px 14px; background:linear-gradient(110deg,#162b3c,#101b2c)}
+.sa-head h2 {font-size:34px; margin-right:auto}
+.sa-head .sa-emblem svg {width:50px; height:50px; display:block}
+.sa-head button {width:40px; padding:0; border-radius:50%; border-color:var(--line); font:400 24px/1 Arial}
+.sa-rank {display:grid; grid-template-columns:auto auto; gap:2px 14px; margin-right:12px; color:var(--dim)}
+.sa-rank b, .sa-gold {color:#ffcf82; white-space:nowrap}
+.sa-rank span {padding-left:14px; border-left:1px solid var(--line); color:var(--sea)}
+.sa-rank small {grid-column:1/-1}
+.solo-adventure nav {display:flex; padding:0 21px; gap:16px; border-bottom:1px solid var(--line); background:#101b2c}
+.solo-adventure nav button {border-radius:0; color:var(--dim); padding:12px 10px; border-bottom:3px solid transparent}
+.solo-adventure nav [aria-pressed=true] {color:var(--gold); border-bottom-color:currentColor}
+.sa-content {min-height:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain; scrollbar-color:#496278 transparent}
+.sa-trip {display:grid; grid-template-columns:30% minmax(0,1fr)}
+.sa-stages {padding:26px 20px; border-right:1px solid var(--line); background:linear-gradient(170deg,#13223780,transparent)}
+.sa-progress,.sa-kicker {font:750 11px/1.4 var(--ds-font-body); letter-spacing:.065em; text-transform:uppercase; color:var(--sea)}
+.solo-adventure progress {display:block; width:100%; height:5px; border-radius:9px; overflow:hidden; border:0; background:#2a3b4e; accent-color:var(--sea)}
+.solo-adventure progress::-webkit-progress-bar {background:#2a3b4e}
+.solo-adventure progress::-webkit-progress-value {background:var(--sea)}
+.solo-adventure progress::-moz-progress-bar {background:var(--sea)}
+.sa-stages progress {margin:10px 0 22px}
+.sa-chapters {display:flex; gap:6px}
+.sa-chapters button {flex:1; border-color:var(--line); color:var(--dim); font:600 18px/1 var(--story)}
+.sa-chapters button[aria-pressed=true] {border-color:#bb9559; color:var(--gold); background:#48392370}
+.sa-stages h3 {margin:18px 0 12px; font-size:24px}
+.sa-step-list {display:grid; gap:4px}
+.sa-step-list button {display:flex; align-items:center; gap:11px; text-align:left; padding:10px; min-height:60px}
+.sa-step-list button>span {border-radius:50%; width:30px; height:30px; border:1px solid var(--line); display:grid; place-items:center; flex:none}
+.sa-step-list button[aria-pressed=true] {background:#193445; border-color:#70bec377; color:#fff1c8}
+.sa-step-list button[aria-pressed=true]>span {background:#132635; border-color:var(--sea); color:var(--sea)}
+.sa-step-list b,.sa-step-list small {display:block}
+.sa-step-list small {margin-top:3px; text-transform:capitalize}
+.sa-step-list .locked {color:var(--dim)}
+.sa-tick {color:#8ef0cb}
+.sa-stage {display:flex; flex-direction:column; min-width:0; background:linear-gradient(176deg,#183148 0%,#0f1b2b 78%)}
+.sa-chart,.sa-trial {position:relative; min-height:155px; flex:1; isolation:isolate; background-size:cover; background-position:center}
+.sa-chart-1 {background-image:url('../assets/menu/lantern-coast.svg')}
+.sa-chart-2 {background-image:url('../assets/menu/sunken-archive.svg')}
+.sa-chart-3 {background-image:url('../assets/menu/starfall-citadel.svg')}
+.sa-trial img {position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:50% 27%; z-index:-1}
+.sa-chart::before,.sa-trial::before {content:""; position:absolute; inset:0; background:linear-gradient(transparent 55%,#122234a3 86%,#13273a); z-index:-1}
+.sa-chart>svg {position:absolute;inset:0;width:100%;height:100%}
+.sa-chart button {position:absolute; transform:translate(-50%,-50%); display:grid; place-items:center; padding:0; width:52px; height:52px; border-radius:50%}
+.sa-chart button span:first-child {display:grid; place-items:center; width:33px; height:33px; border-radius:50%; background:#102138;
+  border:1px solid #ffe7af; color:#ffdf98; box-shadow:0 0 0 3px #0c192d97,0 3px 9px #0c192d}
+.sa-chart button[aria-pressed=true] span:first-child,.sa-chart button:hover span:first-child {background:#ffdc91; color:#171722;
+  box-shadow:0 0 0 3px #0e2535,0 0 0 5px #ffe4a1,0 0 0 10px #ffcd7057,0 0 36px #ffdb90}
+.sa-chart button[aria-pressed=true] .sa-tick {color:#0b3840}
+.sa-brief {padding:0 28px 22px; background:linear-gradient(#13273a,#0e1928)}
+.sa-kicker {color:var(--gold); letter-spacing:.13em}
+.sa-brief h3 {font-size:clamp(28px,3vw,40px); margin:5px 0 6px}
+.sa-brief .sa-story {color:#d3dfea; max-width:69ch; text-wrap:pretty}
+.sa-goals {margin:15px 0; padding:12px 0; border-block:1px solid var(--line); display:grid; gap:6px; font-size:13px}
+.sa-goals strong {display:inline-block; min-width:78px; color:var(--sea)}
+.sa-goals .sa-gold {margin-left:6px; font-size:12px}
+.sa-seats {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px}
+.sa-seat {display:flex; align-items:center; gap:10px; min-width:0}
+.sa-seat img {width:42px; height:42px; object-fit:cover; border-radius:50%; border:1px solid #7b96ab}
+.sa-seat:first-child img {border-color:var(--gold)}
+.sa-seat:first-child b {color:var(--gold)}
+.sa-seat b,.sa-seat small {display:block; font-size:13px; overflow-wrap:anywhere}
+.sa-seat small {font-size:12px}
+.sa-start {margin-top:18px}
+.sa-start small {max-width:52%}
+.solo-adventure footer {font-size:12px; color:var(--dim); padding:13px 24px; border-top:1px solid var(--line); background:#0a131f}
+.sa-confirm,.sa-resume {padding:10px 22px; background:#16313c; color:#ddf7ee}
+.sa-confirm {background:#493222; color:#ffdfb0; flex-wrap:wrap; border-block:1px solid #ffd28066}
+.sa-confirm strong {margin-right:auto}
+.sa-confirm button {color:#ffe4bf; background:#1f2028; border-color:#ffd09480}
+.sa-recap {text-align:left; border:1px solid #6cdab257; background:#102f36; padding:12px 15px; color:#f8f2e4; border-radius:12px; font-size:14px; margin:14px 24px 0; flex-shrink:0}
+.sa-recap small {display:block; margin-top:3px; color:#c6dde4; font-size:12px}
+.sa-recap button {flex:none}
+.sa-recap button.sa-new {display:block; background:none; text-align:left; color:#ffda98; border:0; font-size:13px; min-height:32px; padding:4px 0}
+.sa-recap button.sa-new:hover {text-decoration:underline}
+#game .sa-opening {font:650 14px/1.35 var(--ds-font-body); color:#ffda99; text-align:center}
+
+
+.sa-quests {display:grid; grid-template-columns:1.75fr 1fr; align-items:start; gap:32px; padding:22px 28px}
+.sa-quest-head {margin-bottom:5px}
+.sa-quest+.sa-quest-head {margin-top:20px}
+.sa-quest {padding:8px 0}
+.sa-quest div {font-size:13px; color:var(--sea)}
+.sa-quest b {font-size:15px; color:var(--text)}
+.sa-quest small {flex:none}
+.sa-quests p {font-size:13px; margin:2px 0 4px}
+.sa-quests aside {background:linear-gradient(#173148,#101f30); border:1px solid var(--line); padding:20px; border-radius:12px; min-width:0}
+.sa-daily-art {display:block; width:calc(100% + 40px); margin:-20px -20px 18px; height:150px; object-fit:cover; object-position:center 35%; border-radius:11px 11px 0 0}
+.sa-quests aside h3 {margin-top:5px}
+.sa-quests aside p {margin:9px 0}
+.sa-quests aside button {width:100%; margin:5px 0}
+.sa-stats {padding-bottom:10px}
+.sa-stats + .sa-daily-art {margin-top:6px; height:100px; border-radius:0}
+.sa-collection {padding:24px 28px}
+.sa-collection p {margin-top:5px; font-size:13px}
+.sa-grid {display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-top:18px}
+.sa-item {display:flex; flex-direction:column; align-items:center; justify-content:flex-start; gap:6px; padding:12px;
+  background:radial-gradient(ellipse at top,#28425866,#111f30); border:1px solid var(--line); border-radius:12px; text-align:center}
+.sa-item.locked .solo-insignia-art {opacity:.74; filter:saturate(.7)}
+.sa-item b {font:600 18px/1.2 var(--story)}
+.sa-item.equipped {background:radial-gradient(ellipse at top,#305e61,#102532); border-color:var(--sea)}
+.sa-item button {font-size:13px; min-height:36px; padding:5px 13px}
+.sa-item small svg {vertical-align:-3px}
+.sa-item .solo-insignia-art {flex:none; width:clamp(50px,8vh,72px); height:auto; filter:drop-shadow(0 4px 10px #01061188)}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.reduced-motion) .solo-adventure[open],body:not(.reduced-motion) .sa-brief {animation:sa-appear .24s ease-out}
+  @keyframes sa-appear {from {opacity:.35;transform:translateY(5px)}}
+}
+@media (max-width:920px) {
+  .sa-stages {padding:18px 12px}
+  .sa-progress {font-size:10px; gap:5px; flex-wrap:wrap}
+  .sa-brief {padding:0 18px 18px}
+  .sa-stages h3 {font-size:21px}
+  .sa-quests {gap:20px; grid-template-columns:1.5fr 1fr; padding:20px}
+  .sa-grid {gap:8px}
+  .sa-item {padding:10px 6px}
+}
+@media (max-width:740px) {
+  .solo-adventure {width:100%; max-height:100dvh; border-radius:10px}
+  .sa-head {padding:12px; gap:8px}
+  .sa-head h2 {font-size:24px}
+  .sa-head .sa-emblem svg {width:34px; height:34px}
+  .sa-head button {width:36px; min-height:36px; flex:none}
+  .sa-rank {display:flex; flex-direction:column; align-items:end; gap:0; margin:0; font-size:12px; flex:none}
+  .sa-rank small {display:none}
+  .sa-rank span {padding:0; border:0}
+  .solo-adventure nav {padding:0 6px; gap:0; justify-content:space-evenly}
+  .solo-adventure nav button {font-size:13px; padding:11px 5px}
+  .sa-trip,.sa-quests {display:block}
+  .sa-stages {display:grid; grid-template-columns:1fr auto; gap:6px 8px; padding:10px 14px; align-items:center; border-right:0}
+  .sa-stages h3 {grid-row:1; margin:0}
+  .sa-stages progress {display:none}
+  .sa-chapters {grid-row:1 / 3; grid-column:2; gap:4px}
+  .sa-chapters button {width:38px; padding:4px}
+  .sa-step-list {position:relative; display:flex; overflow:auto; scrollbar-width:thin; grid-column:1/-1}
+  .sa-chapters~.sa-step-list {display:none}
+  .sa-step-list button {flex:none; padding:4px 8px; min-height:48px; font-size:13px}
+  .sa-step-list button>span {width:22px; height:22px}
+  .sa-trip:not(:has(.sa-chapters)) .sa-progress {justify-content:end}
+  .sa-chart,.sa-trial {min-height:clamp(110px,19vh,156px)}
+  .sa-trial {min-height:114px}
+  .sa-brief {padding:0 16px 16px}
+  .sa-story {font-size:13px}
+  .sa-goals {margin:10px 0; padding:9px 0}
+  .sa-seats {gap:9px}
+  .sa-seat {gap:6px}
+  .sa-seat img {width:34px; height:34px}
+  .sa-seat b,.sa-seat small {font-size:12px}
+  .sa-start {margin-top:12px}
+  .solo-adventure .sa-primary {padding:12px 14px; font-size:14px}
+  .sa-start .sa-primary {flex:none}
+  .sa-quests,.sa-collection {padding:16px}
+  .sa-quests aside {margin-top:16px}
+  .sa-collection header {flex-wrap:wrap}
+  .sa-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .sa-item b {font-size:17px}
+  .sa-confirm,.sa-resume,.solo-adventure footer {padding:9px 14px; gap:8px; font-size:12px}
+  .solo-adventure footer {flex-wrap:wrap; padding:8px 14px; gap:3px 7px; font-size:11px}
+  .sa-confirm strong {flex:0 0 100%}
+  .sa-recap {flex-wrap:wrap; gap:8px; padding:10px; margin-inline:14px}
+  .sa-recap button {width:100%}
+}
+@media (max-width:515px) {
+  #setup[data-app-view="home"] .mainmenu .solo-formats {grid-template-columns:1.1fr 1fr; gap:8px; margin-top:8px}
+  #setup[data-app-view="home"] .mainmenu .solo-formats button {gap:3px; grid-template-columns:1fr; text-align:center; min-height:50px}
+  #setup .solo-formats .gameicon {display:none}
+  #setup .solo-formats b {font-size:14px}
+  .sa-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sa-quest-head h3 {font-size:22px}
+  .sa-item button {min-height:40px}
+  .sa-head h2 {font-size:21px}
+  .sa-progress {justify-content:start; gap:10px}
+  .sa-stages h3 {font-size:19px}
+  .sa-goals strong {min-width:0; margin-right:4px}
+  .sa-head .sa-emblem svg {width:28px; height:28px}
+  .sa-quest-head small {text-align:right}
+}
+@media (max-width:375px) {
+  .sa-head .sa-emblem {display:none}
+  .solo-adventure nav button {font-size:12px; padding-inline:3px}
+  .sa-stages {padding-inline:10px}
+  .sa-stages h3 {font-size:17px}
+  .sa-seat img {width:28px; height:28px}
+  .sa-brief {padding-inline:12px}
+  .sa-progress {gap:4px; font-size:9px}
+  .sa-start {gap:6px}
+}
+@media (max-width:515px) and (max-height:680px) {
+  .sa-head {padding:5px 10px}
+  .sa-stages {padding-block:6px}
+  .sa-chart {min-height:96px}
+  .sa-brief {padding-bottom:10px}
+  .sa-brief h3 {font-size:25px; margin:3px 0}
+  .sa-goals {margin:8px 0; padding:7px 0; gap:3px; font-size:12px}
+  .sa-goals .sa-gold {margin-left:2px; font-size:11px}
+  .sa-start {margin-top:9px}
+  .solo-adventure footer {padding-block:5px}
+}
+@media (max-height:510px) {
+  .solo-adventure {max-height:100dvh}
+  .sa-head {padding:5px 12px}
+  .sa-head h2 {font-size:22px}
+  .sa-head .sa-emblem svg {width:33px; height:33px}
+  .solo-adventure nav button {padding-block:7px}
+  .solo-adventure footer {padding:5px 12px}
+}
+.high-contrast .solo-adventure {--dim:#fff; --line:#a9c7e5; --gold:#ffe89c}
+.high-contrast .sa-chart,.high-contrast .sa-stage,.high-contrast .sa-brief {background:#08101d}
+.high-contrast .sa-trial {display:none}
+
+/* Two illustrated books, with one shared mission map and chronicle. */
+.sa-campaign .sa-stages {padding:16px; min-width:0}
+.sa-books {display:grid; gap:7px; margin-bottom:13px}
+.sa-books button {text-align:left; color:var(--text); border:1px solid var(--line); padding:9px 13px;
+  background:linear-gradient(102deg,#081320 12%,#0c1527d9 42%,#0c15273b),var(--cover) 55% center/cover; text-shadow:0 1px 4px #040a1c}
+.sa-books [data-book=campaign] {--cover:url('../assets/menu/lantern-coast.svg')}
+.sa-books [data-book=ember] {--cover:url('../assets/menu/ember-1.svg')}
+.sa-books [aria-pressed=true] {border-color:#edc382; box-shadow:inset 3px 0 #edc382}
+.sa-books b,.sa-books small {display:block}
+.sa-books b {font:600 20px/1.15 var(--story); letter-spacing:-.025em}
+.sa-books small {color:#d6dfea; font-size:11px; margin-top:2px}
+.sa-books [aria-pressed=true] b {color:#ffe2af}
+.sa-campaign .sa-stages h3 {margin:13px 0 2px; font-size:23px}
+.sa-chapter-progress {font-size:12px; color:var(--sea); margin-bottom:10px}
+.sa-campaign .sa-step-list {gap:2px}
+.sa-campaign .sa-step-list button {min-height:52px; padding:7px 9px}
+.sa-campaign .sa-step-list button>span svg,.sa-chart button svg {width:16px; height:16px}
+.sa-chapters button {position:relative}
+.sa-chapters .sa-tick {position:absolute; right:5px; top:5px; font:700 10px var(--ds-font-body)}
+.solo-adventure .sa-chronicle-link {width:100%; color:var(--gold); border-top:1px solid var(--line); border-radius:0; margin-top:10px}
+.solo-adventure .sa-chronicle-link[aria-pressed=true] {background:#ffe6aa0e}
+.sa-campaign[data-saga=ember] {--sea:#ffc498;--gold:#ffe29a}
+.sa-campaign[data-saga=ember] .sa-chart-1 {background-image:url('../assets/menu/ember-1.svg')}
+.sa-campaign[data-saga=ember] .sa-chart-2 {background-image:url('../assets/menu/ember-2.svg')}
+.sa-campaign[data-saga=ember] .sa-chart-3 {background-image:url('../assets/menu/ember-3.svg')}
+.sa-campaign[data-saga=ember] .sa-chart::before {background:linear-gradient(transparent 60%,#18253770 86%,#182537)}
+.sa-campaign[data-saga=ember] .sa-brief {background:linear-gradient(#182537,#101a2c)}
+.sa-campaign[data-saga=ember] .sa-step-list button[aria-pressed=true] {background:#69372c55; border-color:#bf835b}
+.sa-campaign .sa-chart {min-height:164px; max-height:208px}
+.sa-mission-heading,.sa-chronicle-actions,.sa-plan-lead,.sa-rival {display:flex; align-items:center; justify-content:space-between; gap:12px}
+.sa-mission-heading {margin-top:3px}
+.sa-campaign .sa-brief h3 {margin-top:0}
+.solo-adventure select {border-radius:7px; border:1px solid #bf9f66aa; color:#ffe3ad; background:#101d2d; cursor:pointer;
+  padding:5px 10px; min-height:36px; font:750 13px var(--ds-font-body); max-width:100%}
+.solo-adventure select:focus-visible,.sa-link:focus-visible {outline:2px solid var(--gold); outline-offset:2px}
+.sa-campaign .sa-goals {margin:12px 0}
+.sa-campaign .sa-start {margin-top:13px}
+.sa-campaign .sa-start small {max-width:none; display:block}
+.solo-adventure .sa-link {padding:4px 0; color:var(--sea); font-size:13px; min-height:30px; text-align:left}
+.solo-adventure .sa-link:hover {text-decoration:underline}
+.sa-fork h3 {padding-top:6px}
+.sa-options {display:grid; grid-template-columns:1fr 1fr; gap:14px; margin:18px 0 9px}
+.sa-options button {padding:0; border-color:#ffca8d6e; text-align:left; border-radius:12px; overflow:hidden; color:#ffdeae; background:#0c1523}
+.sa-options button:hover {border-color:var(--gold)}
+.sa-options img {width:100%; height:110px; display:block; object-fit:cover; object-position:50% 28%}
+.sa-options button div {padding:12px}
+.sa-options b {font:600 21px/1.14 var(--story); letter-spacing:-.03em}
+.sa-options small,.sa-rival small {display:block; margin-top:4px}
+.sa-chronicle,.sa-plan {padding:27px 30px; background:linear-gradient(155deg,#20374a,#101827 68%); flex:1}
+.sa-chronicle header {padding:18px 20px; background:linear-gradient(94deg,#081525f2,#081525b0 42%,#08152522),url('../assets/menu/starfall-citadel.svg') 58% center/cover;
+  border-radius:10px; box-shadow:inset 0 0 0 1px var(--line)}
+[data-saga=ember] .sa-chronicle header {background-image:linear-gradient(94deg,#0d1926ed,#17223c98 42%,#09132422),url('../assets/menu/ember-3.svg')}
+.sa-chronicle h3,.sa-plan h3 {font-size:31px; margin:6px 0}
+.sa-chronicle p,.sa-plan p {margin:8px 0; color:#d1ddeb}
+.sa-chronicle>p,.sa-ending p {margin:14px 0}
+.sa-chronicle label {display:flex; gap:12px; align-items:center; flex-wrap:wrap; font-size:13px; color:var(--gold)}
+.sa-path-summary {display:flex; flex-wrap:wrap; gap:5px; margin:14px 0}
+.sa-path-summary b {width:100%}
+.sa-path-summary button {padding:4px 8px; border-color:var(--line); font-size:12px; color:var(--sea)}
+.sa-chronicle-actions {margin:18px 0; flex-wrap:wrap}
+.sa-history section {border-top:1px solid var(--line); padding:15px 0 6px}
+.sa-plan-lead {margin:20px 0; align-items:flex-start; justify-content:start}
+.sa-plan-lead img {width:28%; max-width:150px; aspect-ratio:1.35; object-fit:cover; border-radius:8px}
+.sa-plan-lead strong {font-size:16px}
+.sa-plan .sa-goals {margin-block:19px; color:var(--sea)}
+.sa-rival {justify-content:start; margin:14px 0}
+.sa-rival img {width:40px; height:40px; border:1px solid #8497ac; border-radius:50%; object-fit:cover}
+.sa-plan button {margin-top:10px}
+@media(max-width:920px) {
+  .sa-campaign .sa-stages {padding:14px 10px}
+  .sa-books b,.sa-campaign .sa-stages h3 {font-size:19px}
+  .sa-campaign .sa-step-list button {font-size:13px; padding:6px; gap:6px}
+  .sa-mode select {padding:4px 7px}
+}
+@media(max-width:740px) {
+  .sa-campaign .sa-stages {grid-template-columns:minmax(0,1fr) auto; gap:1px 7px; padding:10px 14px}
+  .sa-books {grid-column:1/-1; grid-row:1; grid-template-columns:1fr 1fr; margin-bottom:9px}
+  .sa-books button {padding:9px; min-width:0}
+  .sa-books b {font-size:17px}
+  .sa-books small {font-size:10px}
+  .sa-campaign .sa-stages h3 {grid-row:2; margin:0; font-size:19px}
+  .sa-campaign .sa-chapters {grid-row:2/4}
+  .sa-chapter-progress {grid-row:3; font-size:11px; margin:0}
+  .solo-adventure .sa-chronicle-link {grid-column:1/-1; grid-row:4; border:0; margin:2px 0 -5px; text-align:left; min-height:29px; padding:4px 0; font-size:12px}
+  .sa-campaign .sa-chart {min-height:clamp(114px,15vh,148px)}
+  .sa-mission-heading {gap:7px}
+  .sa-mission-heading .sa-kicker {letter-spacing:.065em; font-size:10px}
+  .sa-mission-heading select {font-size:13px; min-height:34px}
+  .sa-campaign .sa-brief h3 {font-size:27px}
+  .sa-campaign .sa-goals {padding:8px 0; margin:8px 0}
+  .sa-campaign .sa-start {margin-top:10px}
+  .sa-fork {padding-top:10px}
+  .sa-options {grid-template-columns:1fr; gap:9px; margin-top:12px}
+  .sa-options button {display:flex; align-items:stretch}
+  .sa-options button div {padding:10px}
+  .sa-options b {font-size:18px}
+  .sa-options img {width:25%; height:auto; min-height:65px; align-self:stretch; aspect-ratio:1.3}
+  .sa-plan,.sa-chronicle {padding:18px; font-size:13px}
+  .sa-chronicle h3,.sa-plan h3 {font-size:25px}
+  .sa-chronicle header {padding:12px 14px}
+  .sa-plan-lead {margin-top:13px}
+}
+@media(max-width:375px) {
+  .sa-campaign .sa-stages {padding:7px 10px}
+  .sa-books {margin-bottom:6px; gap:5px}
+  .sa-books button {padding:6px 7px}
+  .sa-books b {font-size:15px}
+  .sa-books small {font-size:9px}
+  .sa-campaign .sa-stages h3 {font-size:16px}
+  .sa-campaign .sa-chapters button {width:34px}
+  .sa-campaign .sa-chart {min-height:105px}
+  .sa-campaign .sa-start .sa-primary {font-size:13px; padding-inline:10px}
+  .sa-campaign .sa-brief h3 {font-size:23px}
+}
+@media (min-width:741px) and (max-height:780px) {
+  .sa-head {padding-block:8px}
+  .solo-adventure nav button {padding-block:8px}
+  .solo-adventure footer {padding-block:8px}
+  .sa-campaign .sa-stages {padding-block:12px}
+  .sa-books button {padding-block:6px}
+  .sa-campaign .sa-step-list button {min-height:46px; padding-block:4px}
+  .solo-adventure .sa-chronicle-link {margin-top:6px}
+  .sa-campaign .sa-chart {min-height:135px; max-height:175px}
+  .sa-campaign .sa-brief {padding-bottom:12px}
+  .sa-campaign .sa-brief h3 {font-size:31px}
+  .sa-campaign .sa-goals {padding-block:8px; margin-block:8px}
+  .sa-campaign .sa-start {margin-top:9px}
+}
+.high-contrast .sa-campaign :is(.sa-chart,.sa-brief,.sa-books button,.sa-chronicle header) {background:#08101d}

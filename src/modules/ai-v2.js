@@ -23,6 +23,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // Named styles are conservative syntheses of public gameplay, not claims
   // that the client reproduces a real person's private decisions.
   const AI_STYLE_SKILLS = Object.freeze({
+    ...Object.fromEntries(Object.entries(MTG.COMMAND_ZONE_CREW).map(([key, member]) => [key, member.skill])),
     jimmy: Object.freeze({
       id: 'jimmy-aggro-pressure',
       label: 'Jimmy — Aggressive Pressure',
@@ -893,7 +894,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // (Negate, Essence Scatter) also require holding up mana.
     addIf(roles, /counter target spell|counter target activated|counter target triggered/.test(oracle) ||
       is('Instant') && /(?:^|\n)counter target (?:[\w,-]+ ){1,8}spell\b/.test(oracle), 'counterspell');
-    addIf(roles, /hexproof|indestructible|protection from|regenerate|phase out|prevent .* damage/.test(oracle), 'protection');
+    // “It can't be regenerated” on a removal spell is not a protective effect.
+    addIf(roles, /hexproof|indestructible|protection from|\bregenerate\b|phase out|prevent .* damage/.test(oracle), 'protection');
     addIf(roles, is('Instant') && /gets? [+-](?:\d+|x)\b|double strike|first strike|deathtouch|trample|lifelink|indestructible|hexproof|protection from|vigilance|flying|reach|menace/.test(oracle), 'combat-trick');
     addIf(roles, /destroy all|exile all|each creature gets -|all creatures get -|damage to each creature/.test(oracle), 'board-wipe');
     addIf(roles, /create .* token|populate|offspring/.test(oracle), 'token-maker');
@@ -1176,12 +1178,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   function profileForStyle(profile, player) {
+    // Mode selection may receive the profile already weighted by chooseBotAction.
+    if (!profile || !player?.aiStyle || profile.styleKey === player.aiStyle) return profile;
     const skill = styleSkillFor(player);
     // A core archetype without a skill still tilts the evaluation profile
     // (see CORE_PROFILE_MULTIPLIERS next to applyCoreArchetypeScore).
-    const coreBase = player && MTG.getAIBaseStyle(player.aiStyle);
+    const coreBase = MTG.getAIBaseStyle(player.aiStyle);
     const coreMultipliers = !skill && coreBase && CORE_PROFILE_MULTIPLIERS[coreBase] || null;
-    if (!profile || (!skill && !coreMultipliers)) return profile;
+    if (!skill && !coreMultipliers) return profile;
     let byStyle = STYLE_PROFILE_CACHE.get(profile);
     if (!byStyle) { byStyle = new Map(); STYLE_PROFILE_CACHE.set(profile, byStyle); }
     if (byStyle.has(player.aiStyle)) return byStyle.get(player.aiStyle);
@@ -6095,7 +6099,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   MTG.oliviaSaboteurMode = oliviaSaboteurMode;
 
+  function crewMode(game, player, view) {
+    const member = MTG.COMMAND_ZONE_CREW[MTG.getAIBaseStyle(player.aiStyle)];
+    const publicView = view || MTG.createBotPlayerView(game, player.idx);
+    const me = getPlayerRow(publicView, player.idx);
+    if (game.turnPlayer === player) {
+      const ready = game.creatures(player).filter(card => !card.tapped && (!card.sick || card.kw('haste')) &&
+        card.power > 0 && game.canAttackAtAll(card));
+      if (publicView.players.some(row => row.id !== player.idx && !row.lost &&
+        styleCanFinish(game, player, publicView, row, ready))) return 'FINISH';
+    }
+    if (me.life <= 10 || me.poison >= 7 || commanderPeak(me.commanderDamage, publicView.partnerGroups) >= 17) return 'RECOVER';
+    if (game.lands(player).length < 4 && !controlledPermanents(publicView, player.idx).some(card => card.commander)) return 'SETUP';
+    return member.plan;
+  }
   const STYLE_MODES = new Map([
+    ...Object.keys(MTG.COMMAND_ZONE_CREW).map(key => [key, crewMode]),
     ['jimmy', jimmyAggroMode], ['josh', joshValueEngineMode], ['rachel', rachelBalancedMode],
     ['post', postOpportunistMode], ['olivia', oliviaSaboteurMode],
   ]);
@@ -6534,9 +6553,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     passive: Object.freeze({ lifeSafety: 1.35, boardPresence: 0.9, interaction: 1.25, recoveryPotential: 1.2 }),
     teaser: Object.freeze({ interaction: 1.2, cardAdvantage: 1.05, boardPresence: 0.95 }),
   });
+  MTG.CORE_PROFILE_MULTIPLIERS = CORE_PROFILE_MULTIPLIERS;
   function coreArchetypeTraits(player) {
     const base = MTG.getAIBaseStyle(player && player.aiStyle);
-    return CORE_ARCHETYPES.has(base) ? MTG.AI_STYLES[base] || null : null;
+    const core = MTG.COMMAND_ZONE_CREW[base]?.core || base;
+    return CORE_ARCHETYPES.has(core) ? MTG.AI_STYLES[core] : null;
   }
   function woundedRatio(target) {
     const life = Number(target && target.life);
@@ -6585,7 +6606,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (has('creature') || has('token-maker')) bonus += traits.castCreature * 2.2;
       if (has('direct-damage') || has('single-target-removal') || has('finisher')) bonus += traits.castDamage * 1.8;
       if (has('protection') || has('lifegain') || has('combat-trick')) bonus += traits.castDefense * 1.8;
-      if (has('stax') || has('commander-support')) bonus += traits.castPolitics * 1.2;
+      if (has('stax') || has('commander-support') || saboteurCard(action.card.def)) bonus += traits.castPolitics * 1.2;
       if (has('board-wipe')) bonus += traits.wipeBias * 2.2;
       if (has('counterspell')) bonus += traits.counterBias * 2;
       breakdown.archetype += bonus;
@@ -6600,23 +6621,74 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
   }
 
+  function crewCardBonus(member, def) {
+    const roles = inferCardSemantics(def).roles;
+    const score = roles.reduce((sum, role) => sum + (member.roles[role] || 0), 0);
+    return Math.min(8, score + (member.specialty(def, textOf(def)) ? 4 : 0));
+  }
+
+  function crewScore(member, view, action, profile, breakdown) {
+    const { game, player } = PRIVATE_VIEWS.get(view);
+    const mode = styleSkillMode(game, player, view, profile);
+    if (action.kind === 'cast') {
+      const { def, commander } = action.card;
+      const roles = inferCardSemantics(def).roles;
+      let score = crewCardBonus(member, def);
+      if (mode === 'SETUP' && (commander || roles.includes('ramp') || roles.includes('mana-rock'))) score += 2;
+      if (mode === 'RECOVER' && roles.some(role => ['lifegain', 'protection', 'single-target-removal', 'counterspell'].includes(role))) score += 4;
+      if (mode === 'FINISH' && roles.some(role => ['finisher', 'combat-trick', 'anthem', 'direct-damage'].includes(role))) score += 4;
+      return score;
+    }
+    if (action.kind === 'activate') {
+      // Only boost activations already worth taking in this position.
+      if (Object.values(breakdown).reduce((sum, value) => sum + value, 0) <= 0) return 0;
+      return Math.max(0, crewCardBonus(member, action.entry.card.def)) * 0.25;
+    }
+    if (action.kind !== 'declareAttackers') return 0;
+    const attacks = action.assignments || [];
+    if (mode === 'RECOVER') return attacks.length ? -2 : 2;
+    const prior = new Map();
+    let score = 0;
+    for (const { card, target } of attacks) {
+      const defender = MTG.defendingPlayerV92(target);
+      if (!defender) continue;
+      const count = prior.get(defender) || 0;
+      prior.set(defender, count + 1);
+      const hit = attackAssignmentAssessment(game, player, card, target, count, styleCombat(view));
+      if (!hit.dealsDamage || hit.freeBlock) continue;
+      if (mode === 'FINISH') score += 2;
+      if (member.plan === 'AIR_RAID' && !hit.blockable) score += 2;
+      if (member.plan === 'EQUIP' && card.attachments?.some(id => game.byIid(id)?.hasSub('Equipment'))) score += 3;
+      if (member.plan === 'INFECT' && hit.expectedPoison > 0) score += Math.min(5, 1 + (defender.poison || 0));
+    }
+    return Math.min(score, 12);
+  }
+
   function applyStyleSkillScore(view, action, profile, q, breakdown) {
     const privateData = PRIVATE_VIEWS.get(view);
     const game = privateData.game, player = privateData.player;
     const skill = styleSkillFor(player);
     applyCoreArchetypeScore(view, action, profile, q, breakdown);
-    if (MTG.AI_STYLES?.[player.aiStyle]?.custom && action.kind === 'cast') {
-      const roles = inferCardSemantics(action.card.def).roles;
-      breakdown.customSkill = roles.reduce((sum, role) => sum + (skill.roleBonuses[role] || 0), 0);
+    const crew = MTG.COMMAND_ZONE_CREW[MTG.getAIBaseStyle(player.aiStyle)];
+    if (crew) breakdown.crewPlan = crewScore(crew, view, action, profile, breakdown);
+    const custom = MTG.AI_STYLES?.[player.aiStyle]?.custom;
+    if ((custom || crew) && action.kind === 'cast') {
+      if (custom) {
+        const roles = inferCardSemantics(action.card.def).roles;
+        breakdown.customSkill = roles.reduce((sum, role) => sum + (skill.roleBonuses[role] || 0), 0);
+      }
       // Josh already applies its reserve in the inherited value-engine policy.
       if (skill.baseStyle !== 'josh' && skill.reserveMana > 0 && game.turnPlayer === player && game.phase === 'main1') {
         const heldInteraction = player.hand.some(card => card !== action.card && inferCardSemantics(card.def).roles
           .some(role => ['counterspell', 'single-target-removal', 'protection'].includes(role)));
         const cost = game.spellCost(player, action.card, Object.assign({}, action.alt || {}, { from: action.from }));
         const spend = (cost.generic || 0) + (cost.pips || []).length;
-        if (heldInteraction && availableManaEstimate(game, player) - spend < skill.reserveMana) breakdown.customSkill -= 5.5;
+        if (heldInteraction && availableManaEstimate(game, player) - spend < skill.reserveMana) {
+          breakdown[custom ? 'customSkill' : 'crewPlan'] -= 5.5;
+        }
       }
     }
+    if (crew) return;
     if (skill && MTG.getAIBaseStyle(player.aiStyle) === 'jimmy') {
       applyJimmyAggroScore(view, action, profile, q, breakdown);
       return;
@@ -9282,6 +9354,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function reasonFor(action, breakdown, view, playerId) {
     const positives = Object.entries(breakdown).filter(([, value]) => value > 0.5).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([key]) => key);
     const labels = { base: 'jaka osnovna vrijednost', timing: 'dobar trenutak', threat: 'smanjuje najveću prijetnju', synergy: 'napreduje plan decka', safety: 'štiti od poraza', resources: 'razvija ili čuva resurse', combat: 'najbolji combat ishod', choice: 'najvrjedniji legalan izbor', valueEngine: 'Josh value-engine plan', pressurePlan: 'Jimmy pressure plan', tableBalance: 'Rachel table-balance plan', showstopper: 'Post opportunist-showstopper plan', instigation: 'Olivia saboteur-instigator plan', simulation: 'bolji simulirani nastavak', kingmaking: 'izbjegava kingmaking' };
+    labels.crewPlan = 'slijedi strategiju odabranog profila';
+    labels.archetype = 'odgovara stilu igre';
     const threats = Object.entries(MTG.evaluateState(view, playerId, MTG.getDeckAIProfile(getPlayerRow(view, playerId).deckId)).threatFromPlayers)
       .filter(([id]) => Number(id) !== playerId).sort((a, b) => b[1] - a[1]);
     const threatText = threats[0] && threats[0][1] > 25 ? ` Najveća javna prijetnja je Player ${threats[0][0]} (${round(threats[0][1])}).` : '';

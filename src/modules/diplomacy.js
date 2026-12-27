@@ -676,7 +676,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const proposer = player(game, proposal.fromId);
     const rapport = rapportValue(game, bot, proposer);
     const rawNet = clauseDelta(game, proposal.request, bot, opts) + clauseDelta(game, proposal.offer, bot, opts);
-    const styleCaution = {
+    const styleCaution = MTG.getAIStyleSkill(bot.aiStyle)?.politics?.caution ?? {
       aggressive: 0.68,
       jimmy: 0.28,
       rachel: 0,
@@ -1128,9 +1128,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             ? 0.36 + (shared ? 0.28 : 0) + (pressuresLeader ? 0.46 : 0) +
               ([request.type, offer.type].includes('no_attack') ? 0.16 : 0)
             : 0;
+          const preferredDeal = MTG.getAIStyleSkill(from.aiStyle)?.politics?.deal;
+          const dealBonus = preferredDeal && [request.type, offer.type].includes(preferredDeal) ? 0.35 : 0;
           candidates.push({
             to, request, offer,
-            score: initiator.math.margin + Math.max(-0.4, publicRecipient.math.margin) * 0.45 + sharedBonus + variety + joshPolitics + jimmyPolitics + rachelPolitics + postPolitics + oliviaPolitics,
+            score: initiator.math.margin + Math.max(-0.4, publicRecipient.math.margin) * 0.45 + sharedBonus + variety + joshPolitics + jimmyPolitics + rachelPolitics + postPolitics + oliviaPolitics + dealBonus,
           });
         }
       }
@@ -1153,7 +1155,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const requestedAlready = predictedChoice === proposal.requestedChoiceKey;
     const deviationCost = requestedAlready ? 0.1 : 0.7;
     const rapport = rapportValue(game, voter, player(game, proposal.fromId));
-    const styleCaution = voter.aiStyle === 'control' ? 0.08 : voter.aiStyle === 'chaos' ? -0.08 : 0;
+    const core = MTG.getAICoreStyle(voter.aiStyle);
+    const styleCaution = core === 'passive' ? 0.08 : core === 'teaser' ? -0.08 : 0;
     return value + scope * 0.12 + rapport * 0.08 >= deviationCost + styleCaution;
   }
 

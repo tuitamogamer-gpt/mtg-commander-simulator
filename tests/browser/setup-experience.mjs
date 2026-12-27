@@ -40,12 +40,27 @@ async function run(size){
  await page.locator('.deckspotlightcontinue').click();await capture(page,`${size}-pod-initial`);await page.locator('[data-ai-count="2"]').click();
  await page.locator('.botfields .deckselect').first().selectOption('Elven Council');
  await page.waitForFunction(()=>document.activeElement?.getAttribute('aria-label')==='AI Dragon deck');
+ const style=page.getByLabel('AI Dragon play style',{exact:true});
+ const signatures=style.locator('optgroup[label="Command Zone signatures"] option');
+ assert.equal(await signatures.count(),23);
+ for (const key of await signatures.evaluateAll(items=>items.map(item=>item.value))) {
+   await style.selectOption(key);
+   const seat=page.locator(`[data-ai-style="${key}"]`).first();
+   await seat.locator('.pbadge img').evaluate(img=>img.decode());
+   assert.ok((await seat.locator('.styledesc p').textContent()).length>30,key);
+ }
+ await style.selectOption('murph');
+ await page.getByLabel('AI Wolf play style',{exact:true}).selectOption('karina');
  await capture(page,`${size}-pod`);await noOverflow(page,'pod');
  await page.locator('.setupnext').click();await page.waitForSelector('.reviewstage:visible');
  assert.match(await page.locator('.reviewstage').innerText(),/Elven Council/);await capture(page,`${size}-review`);await noOverflow(page,'review');
  assert.equal(await page.locator('.review-cardback').count(),1);
+ assert.deepEqual(await page.locator('.reviewstage .reviewstyle b').allTextContents(),
+   ['Murph — Air Assault','Karina — Equipped Assault']);
+ receipt.checks.push(`${size} loads all signature images and preserves the chosen styles in Review`);
  receipt.checks.push(`${size}: bot changes retain focus and review preserves chosen seats with cardback for random deck`);
  await page.locator('.reviewback').click();assert.equal(await page.locator('.botfields .deckselect').first().inputValue(),'Elven Council');
+ assert.equal(await style.inputValue(),'murph');
  await page.locator('.podback').click();assert.equal(await search.inputValue(),'Quick Draw');
  await page.locator('.setupselectiondetails').click();assert.equal(await page.locator('.deckspotlight').getAttribute('data-deck'),'Quick Draw');
  await page.locator('.deckspotlightbrowse').click();await page.locator('.setuphome').click();

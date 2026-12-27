@@ -402,7 +402,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       wipeBias: 0, counterBias: 0,
     },
   };
+  for (const [key, member] of Object.entries(MTG.COMMAND_ZONE_CREW)) {
+    const { core, skill, name, description, icon } = member;
+    PERSONAS[key] = Object.freeze({
+      ...PERSONAS[core], name, description, icon, signature: true,
+      label: skill.label, archetype: skill.archetype, skill: skill.id,
+      portrait: './assets/ai-personas/' + key + '.svg',
+      signatureComments: MTG.AI_CREW_COMMENTS[key],
+    });
+  }
   MTG.AI_STYLES = PERSONAS;
+  const coreByLabel = new Map(Object.entries(PERSONAS)
+    .filter(([, style]) => !style.signature).map(([key, style]) => [style.label, key]));
+  MTG.getAICoreStyle = key => coreByLabel.get(PERSONAS[key]?.archetype) || key;
 
   const SIGNATURE_MOMENT_LABELS = {
     counter: 'CLUTCH ANSWER',

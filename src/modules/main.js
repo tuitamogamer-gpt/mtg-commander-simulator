@@ -283,7 +283,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
-        <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>1v1 against AI</span><strong aria-hidden="true">→</strong></button>
+        <div class="solo-formats">
+          <button class="adventure-entry" type="button" data-menu-action="adventure" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-crown"></use></svg><b>Solo adventure</b><span>Campaigns &amp; quests</span></button>
+          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>1v1 against AI</span><strong aria-hidden="true">→</strong></button>
+        </div>
         <div class="mainmenu-trust"><span>No account required</span></div>
       </div>
     </section>`;
@@ -757,6 +760,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     page.querySelectorAll('[data-menu-action="standard"]').forEach(button => {
       button.onclick = () => U.showStandard();
     });
+    page.querySelector('[data-menu-action="adventure"]').onclick = () => U.openSoloAdventure();
     page.querySelectorAll('[data-menu-action="live"]').forEach(button => {
       button.onclick = () => renderSetup({ mode: 'online' });
     });
@@ -807,6 +811,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   function workshopActions(leave) {
     const bar = el('div', 'wk-actions');
+    if (!leave) {
+      const adventure = el('button', '', 'Solo adventure');
+      adventure.type = 'button';
+      adventure.setAttribute('aria-haspopup', 'dialog');
+      adventure.onclick = () => U.openSoloAdventure();
+      bar.append(adventure);
+    }
     for (const [label, action] of [['Deck builder', 'build'], ['Commander Draft', 'draft'], ['Rewards', 'rewards']]) {
       const item = el('button', '', label);
       item.type = 'button';
@@ -831,6 +842,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const pod = U.dailyPod(date);
     const deck = U.DECKS[pod.deck];
     return startGame({ ...pod, mode: 'solo', commanders: U.defaultCommanders(deck, U.DEFS) });
+  };
+
+  MTG.startSoloEncounter = (id, level = 'classic') => {
+    const pod = U.soloEncounterSetup(id, level);
+    if (!pod || [pod.deck, ...pod.aiDecks].some(name => !U.DECKS[name] || U.DECKS[name].custom))
+      throw new Error('This encounter is unavailable. Check your campaign progress.');
+    return startGame({ ...pod, mode: 'solo', commanders: U.defaultCommanders(U.DECKS[pod.deck], U.DEFS) });
   };
 
   function renderSetup(options = {}) {
@@ -1416,6 +1434,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!state.applyingReplay) {
           importStatus.hidden = true;
           replayNotice.hidden = true;
+          state.aiStylePoolVersion = undefined;
         }
         state.deck = name;
         state.importedDeckId = libraryEntry ? libraryEntry.id : null;
@@ -1840,7 +1859,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const customKeys = MTG.readAISkillLibrary().records.map(MTG.aiSkillKey);
       const styleGroups = [
         ['Core archetypes', Object.entries(MTG.AI_STYLES).filter(([, style]) => !style.signature && !style.custom)],
-        ['Command Zone signatures', Object.entries(MTG.AI_STYLES).filter(([, style]) => style.signature)],
+        ['Command Zone signatures', Object.entries(MTG.AI_STYLES).filter(([, style]) => style.signature)
+          .sort(([, a], [, b]) => a.label.localeCompare(b.label, 'en'))],
         ['Your custom skills', Object.entries(MTG.AI_STYLES).filter(([key, style]) => style.custom && (customKeys.includes(key) || state.aiStyles.includes(key)))],
       ];
       return styleGroups;
@@ -1936,10 +1956,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const badge = el('span', 'pbadge');
         badge.setAttribute('aria-hidden', 'true');
         const setBadge = k => {
-          const badgeStyle = k === 'josh' ? 'passive' : k === 'jimmy' ? 'aggressive' : k === 'rachel' ? 'balanced' : k === 'post' ? 'opportunist' : k === 'olivia' ? 'teaser' : k;
+          const style = MTG.AI_STYLES[k];
+          const badgeStyle = MTG.getAICoreStyle(k);
           badge.className = 'pbadge ' + (['aggressive', 'opportunist', 'passive', 'teaser'].includes(badgeStyle) ? 'p-' + badgeStyle : 'p-none');
           badge.replaceChildren();
-          const style = MTG.AI_STYLES[k];
           if (style && style.portrait) {
             const portrait = document.createElement('img');
             portrait.src = style.portrait;
@@ -2510,6 +2530,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       state.ai = replay.ai;
       state.aiDecks = Array.from({ length: 3 }, (_, index) => replay.aiDecks[index] || '');
       state.aiStyles = Array.from({ length: 3 }, (_, index) => replay.aiStyles[index] || 'random');
+      state.aiStylePoolVersion = replay.aiStylePoolVersion;
       state.aiRandomCommanders = replay.aiRandomCommanders;
       state.sumPartnerDamage = replay.sumPartnerDamage;
       state.diplomacyEnabled = replay.diplomacyEnabled;
@@ -2620,6 +2641,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         usedDecks.add(name); return name;
       });
       state.aiStyles = snapshot.aiStyles.map(key => MTG.AI_STYLES[key] ? key : 'random');
+      state.aiStylePoolVersion = undefined;
       state.seed = '';
       for (const key of ['difficulty', 'aiRandomCommanders', 'sumPartnerDamage', 'diplomacyEnabled']) state[key] = snapshot[key];
       randRow.querySelector('input').checked = state.aiRandomCommanders;
@@ -2866,6 +2888,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const ui = new MTG.UI();
     ui.standardMatch = standard;
     ui.diagnosticReplay = state.diagnosticReplay === true;
+    if (!standard && !state.onlineBridge && !ui.diagnosticReplay && !remoteHumans.length && (!state.mode || state.mode === 'solo')) {
+      ui.soloAdventure = true;
+      ui.soloEncounter = U.soloEncounterFor(state);
+    }
     if (ui.diagnosticReplay) ui.accountSaveStatus = { state: 'paused', text: 'Diagnostic replay · saving disabled' };
     if (typeof state.arenaDragEnabled === 'boolean') ui.arenaDragEnabled = state.arenaDragEnabled;
     if (typeof state.combatAnimationEnabled === 'boolean') ui.combatAnimationEnabled = state.combatAnimationEnabled;
@@ -2921,9 +2947,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       humanDeck: state.deck,
       aiDecks,
       aiSeats: state.aiSeats,
-      aiNames: state.aiNames,
+      aiNames: ui.soloEncounter ? state.aiStyles.map(style => U.AI_STYLES[style].name) : state.aiNames,
       aiCommanders: state.aiCommanders,
       aiStyles: state.aiStyles.slice(0, state.ai),
+      aiStylePoolVersion: resumeSave ? resumeSave.setup.aiStylePoolVersion ?? 1 : state.aiStylePoolVersion,
       aiCustomSkills: resumeSave?.setup.aiCustomSkills || MTG.snapshotAISkills(state.aiStyles.slice(0, state.ai)),
       humanCommanders: (state.commanders && state.commanders.length) ? state.commanders : undefined,
       remoteHumans,
@@ -3038,6 +3065,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (standard) U.finishStandardGame(ui);
           else completeAccountMatch();
         }
+        // The loss log precedes battlefield cleanup. Keep the player's final
+        // board even when the other seats play on for several more turns.
+        if (e.type === 'log' && e.cls === 'lose' && ui.me?.lost && !replayingSave && ui.soloAdventure)
+          U.finishSoloAdventure(ui, gameRef, saveSetup, matchId);
         ui.queueRender();
         queueOnlineSync();
       },
@@ -3185,6 +3216,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!state.diagnosticReplay && saveSetup && (g.gameOver || ui.me?.lost)) {
         MTG.recordDailyResult?.(saveSetup, g.winner === ui.me, g.turnNo);
         ui.soloRewards ||= MTG.recordSoloRewards?.(saveSetup, g.winner === ui.me, matchId);
+        if (ui.soloAdventure) MTG.finishSoloAdventure(ui, g, saveSetup, matchId);
       }
       if (accountCheckpointEnabled && !gameAccountOwnerId) {
         globalThis.MTGAccount?.clearLocalRecovery?.('guest', { matchId });
@@ -3331,7 +3363,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const rematchStyles = g.players.filter(player => player.isAI)
         .sort((a, b) => a.onlineSeat - b.onlineSeat)
         .map(player => player.aiStyle || player.requestedAIStyle || 'balanced');
-      MTG.rematchLastGame = () => startGame({
+      MTG.rematchLastGame = () => ui.soloEncounter ? MTG.startSoloEncounter(ui.soloEncounter.id, ui.soloEncounter.level) : startGame({
         deck: state.deck,
         importedDeckId: state.importedDeckId,
         importedLibraryOwner: state.importedLibraryOwner,
@@ -3386,7 +3418,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     const cmdTxt = (state.commanders || []).map(n => n.split(',')[0]).join(' + ');
     const smokeScenario = !standard && new URLSearchParams(window.location.search).get('smokeScenario');
-    if (!standard && !smokeScenario) ui.toast(remoteHumans.length
+    if (!standard && !smokeScenario && !ui.soloEncounter) ui.toast(remoteHumans.length
       ? `Seed: ${seed} · 👑 ${cmdTxt} · ${remoteHumans.length + 1} live players`
       : `Seed: ${seed} · 👑 ${cmdTxt} · Opponents: ${aiDecks.join(', ')}`);
     // Deterministički browser scenario za card-sheet interakcije koje bi kroz
@@ -5641,6 +5673,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // Stabilan, semantički prikaz trenutno vidljivog stanja. Koriste ga desktop
   // smoke-testovi i card-by-card scenariji; ne sadrži skrivene biblioteke AI-a.
   MTG.renderGameState = function () {
+    const adventure = MTG.soloAdventureView?.();
+    if (adventure) return adventure;
     const ui = window._ui;
     const g = ui?.liveSession ? ui.game : window._game;
     if (!g) {
@@ -5838,6 +5872,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     })();
     return {
       mode: g.gameOver ? 'gameover' : 'game',
+      ...(ui?.soloEncounter && { encounter: { id: ui.soloEncounter.id, title: ui.soloEncounter.title,
+        book: ui.soloEncounter.book, level: ui.soloEncounter.level,
+        goal: ui.soloEncounter.goal, bonus: ui.soloEncounter.bonus, cleared: ui.soloResult?.cleared } }),
       ...(ui?.standardMatch && { format: 'standard', match: U.StandardMatch.summary(ui.standardMatch) }),
       audio: MTG.audio?.status() || null,
       account: {

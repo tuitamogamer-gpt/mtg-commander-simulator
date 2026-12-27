@@ -1447,6 +1447,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       if (this.fatalError) root.appendChild(this.renderFatalRecovery(g));
       this.renderCommandTable?.(g, root);
+      U.renderSoloInsignia?.(this, g, root);
       U.localizeTree(root);
       U.iconizeLead?.(root, '.promptbar .ptext, .promptbar .pbtn, .actionstagetarget, .stackpoptargetsummary, .sitargets, .stackinlinegoal, .threattargets, .sidetitle');
       // Entrance motion belongs
@@ -3296,6 +3297,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       action('Table information', 'Stack, damage and threat', () => this.openUtility('table'));
       action('Game log', `${g.log.length} events`, () => this.openUtility('log'));
       action('Match timeline', 'Life, creatures and lands by turn', () => U.openMatchTimeline(this));
+      if (this.soloAdventure && !this.accountReplay)
+        action('Solo journal', this.soloEncounter?.title || 'Quests & cosmetics', () => U.openSoloAdventure(this, 'quests'));
       const account = globalThis.MTGAccount;
       const soloSaveAvailable = !!MTG.activeAccountMatch?.setup;
       if (soloSaveAvailable && account?.user) {
@@ -5629,6 +5632,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         m.classList.add(q.free ? 'opening-first' : 'opening-redraw-' + (q.mulls || 0));
         const keep = Math.max(0, q.player.hand.length - (q.mulls || 0));
         m.appendChild(el('div', 'mtitle', 'Opening hand'));
+        if (this.soloEncounter) {
+          const { title, goal, bonus } = this.soloEncounter;
+          m.appendChild(el('div', 'sa-opening', esc(title + ' · ' + (bonus ? 'Bonus · ' + bonus : goal))));
+        }
         if (this.standardMatch) m.appendChild(el('div', 'std-opening', U.StandardMatch.label(this.standardMatch)
           + (this.standardMatch.first ? ' · You draw first' : ' · You play first')));
         m.appendChild(el('div', 'opening-choice', q.free ? 'Your first mulligan is free.' :
@@ -6999,6 +7006,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }).join('') : '<div class="cdnone">None yet.</div>';
       const heading = el('header', 'playeroverviewhead');
       heading.innerHTML = `<div><small>${p === this.me ? 'YOUR SEAT' : 'OPPONENT'}${g.turnPlayer === p ? ' · ACTIVE TURN' : ''}${p.lost ? ' · ELIMINATED' : ''}</small><h2 class="mtitle">${esc(p.name)}</h2><p>${esc(p.deckName)}</p></div>`;
+      const style = !this.standardMatch && p.isAI && MTG.AI_STYLES[p.aiStyle];
+      if (style) {
+        const badge = style.portrait ? `<img src="${escAttr(style.portrait)}" alt="">` : esc(style.icon);
+        const line = el('p', 'playeroverviewstyle', `${badge}<span>${esc(style.label)}</span>`);
+        line.title = style.description || style.name || style.label;
+        heading.firstElementChild.appendChild(line);
+      }
       heading.appendChild(el('div', 'playeroverviewlife', `${U.icon('life')}<b>${p.life}</b><small>life</small>`));
       const dismiss = el('button', 'playeroverviewclose', '×');
       dismiss.type = 'button'; dismiss.setAttribute('aria-label', 'Close player overview');
@@ -7617,6 +7631,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         <div class="gameover">You are out of this game.</div>
         <p>${g.turnNo} turns · ${alive.length} player${alive.length === 1 ? '' : 's'} still at the table</p>
         ${cause ? `<p>${esc(cause.msg)}</p>` : ''}`));
+      if (this.soloResult) m.appendChild(U.soloAdventureRecap(this));
       const standings = el('div', 'recapstandings');
       [...g.players].sort((a, b) => Number(a.lost) - Number(b.lost) || b.life - a.life).forEach((player, index) => {
         standings.appendChild(el('div', player.lost ? 'eliminated' : '',
@@ -7693,6 +7708,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         <div class="gameover">${won ? 'You held the table.' : `${g.winner ? esc(g.winner.name) + ' wins.' : 'Game over.'}`}</div>
         <p>${g.turnNo} turns · ${g.players.length} players · ${alive.length} survivor${alive.length === 1 ? '' : 's'}</p>`));
       m.appendChild(head);
+      if (this.soloResult) m.appendChild(U.soloAdventureRecap(this));
       if (this.soloRewards && !this.liveSession && !this.diagnosticReplay && !g.onlinePresentation) {
         m.appendChild(U.renderSoloRewardSummary(this));
       }
@@ -7713,7 +7729,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       m.appendChild(standings);
       const highlights = el('section', 'recaphighlights');
       highlights.innerHTML = `<small>PUBLIC MATCH HIGHLIGHTS</small>${moments.length
-        ? `<ol>${moments.map(entry => `<li${['lose', 'win'].includes(entry.cls) ? ` class="${entry.cls}"` : ''}><span>T${entry.t}</span>${esc(entry.msg)}</li>`).join('')}</ol>`
+        ? `<ol>${moments.map(entry => `<li${['lose', 'win'].includes(entry.cls) ? ` class="${entry.cls}"` : ''}><span>T${entry.t}</span><div>${esc(entry.msg)}</div></li>`).join('')}</ol>`
         : '<p>The complete public sequence is available in the game log.</p>'}`;
       m.appendChild(highlights);
       const actions = el('div', 'recapactions');
@@ -7808,7 +7824,7 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         const portrait = el('div', 'personareactionportrait');
         const image = document.createElement('img');
         image.src = reaction.portrait;
-        image.alt = `${reaction.personaName} portrait`;
+        image.alt = reaction.personaName;
         image.onerror = event => MTG.imgFail(event.currentTarget);
         portrait.appendChild(image);
         portrait.appendChild(el('span', '', esc(reaction.archetype || 'Signature AI')));

@@ -4,11 +4,26 @@
 
 Choose **Play Standard** for a Solo duel against one local bot. Pick from 22 ready lists, build or import a deck, and play a single game or a match with sideboarding. [Standard guide and card coverage](docs/standard.md)
 
+Choose **Solo adventure** for the Commander campaigns, challenges, quests and collection. Use **Play solo** to build a custom table. Both count toward the same device progress.
+
 Choose a ready-to-play precon, [build or draft a Solo deck](#build-or-draft-a-solo-deck), or import a list. Build a pod, pick opponent personalities, and play through casting, priority, the stack, combat, and triggered abilities at your own pace. Solo AI runs on your device and needs no model API key or AI subscription.
 
 **[Play now](https://mtgpod.xyz/)** · [Import a deck](docs/deck-import.md) · [Card catalog](docs/card-catalog.md) · [Report a bug](https://github.com/tuitamogamer-gpt/mtg-commander-simulator/issues)
 
 **Daily pod** gives everyone the same four decks, AI styles and opening deal for a UTC date. Select a recent day, copy a challenge link or try to win in fewer turns. Results stay on this browser. Starting a challenge uses the normal solo save slot.
+
+## Solo adventure
+
+- **The Lost Lights** follows the missing lights of the Lantern Coast through 12 encounters in three illustrated chapters. Win each encounter to open the next. Each chapter ends with a boss.
+- **The Ember Crown** starts independently. Each of its three chapters has an opening encounter, two routes and a boss. Win either route to unlock the boss. Nine wins finish the story, with three optional missions left to explore. Your latest winning route in each chapter determines the epilogue. Open **Endings** to see a path to an undiscovered ending. Defeat the regent again to add it to the chronicle. You can keep all eight.
+- **Story**, **Classic** and **Veteran** each have their own opening deals and best winning turns. Story uses easy opponents, Classic follows the chapter difficulty and Veteran uses hard opponents. Switch before a match without losing any story progress. **Battle plan** shows deck tips, opponents and your last attempt on that difficulty.
+- **Challenges** offers six independent trials with fixed decks, rivals and opening deals. Each requires a win and a specific goal. For example, finish The Shipwright with at least six artifacts in play.
+- **Quests** gives you three daily goals at 00:00 UTC and two weekly goals each Monday at 00:00 UTC. Finish a Solo Commander game to bank progress, including on a loss. During play, open **Settings → Table → Solo journal** to check the current board and pending credit. Live games, Standard and diagnostic replays are separate.
+- **Collection** lets you equip one of 16 insignias and titles or change your sleeve, playmat and hand foil. Finishes earn 5 renown, wins earn another 5, and quests, first clears and first bonuses add more. First clears and bonuses pay once across all difficulties. Renown and achievements only change your appearance. All decks, cards, AI settings and rules remain available in custom play from the start.
+
+Both campaigns use the normal Solo save slot. **Continue** in the adventure opens a saved encounter. The journal, endings, best turns, streaks and cosmetics stay in this browser, including when signed in. A match ID can earn credit once. A game spanning midnight counts on the UTC date it finishes.
+
+## More ways to play
 
 **[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck, draw a random unused deck or swap two seats. The lightning button on a featured deck puts it in your seat and keeps your last difficulty and table size. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview and waits for Start match. Starting a game uses your Solo save slot.
 
@@ -490,7 +505,9 @@ For example, you can give the same deck to an Aggressive and a Defensive opponen
 
 ### Command Zone signature styles
 
-The **Command Zone signatures** group offers five more detailed personalities inspired by public Commander play. Each has its own development priorities, situational behavior, and preferences for political deals. These are implemented game policies, not exact recreations of real people or an affiliation with The Command Zone. Their portraits and short reactions identify the chosen style; the reactions are game-written flavor text.
+The **Command Zone signatures** group offers **23 named opponents**. Open **How this opponent plays** to see the strategy behind a selection. For example, Murph prefers flyers, Karina prioritizes Equipment and Manson looks for ways to reuse small creatures. The [complete roster and play styles](docs/ai-archetypes.md#signature-styles) includes the team, former contributors and guests.
+
+The simulator interprets public decks and card choices as gameplay preferences. The profiles are unofficial and their reactions are original flavor text. The five original profiles also have individual research notes.
 
 | Signature style | Game plan | Political preference |
 | --- | --- | --- |
@@ -500,7 +517,7 @@ The **Command Zone signatures** group offers five more detailed personalities in
 | **[Olivia — Saboteur Instigator](docs/olivia-saboteur-instigator-research.md)** | Probe safe attacks, misdirect pressure, disrupt the public leader, and exploit an opening with a calculated ambush. | Favor precise short deals, pressure the shared threat, and look for ways to weaken opposing cooperation. |
 | **[Josh — Defensive Value](docs/josh-value-engine-research.md)** | Develop mana and repeatable card advantage, preserve interaction, put shields up under threat, and convert a stronger resource position into a win. | Favor exact, short exchanges and cooperation against a shared threat. |
 
-These preferences rank **legal actions available in the current game**. An aggressive bot still has survival checks; a theft-focused style cannot steal a permanent without a suitable card; a political style cannot force another player to accept an offer. All five operate within the same agreement rules when [Diplomacy & Politics](#diplomacy--politics) is enabled. They can also be used with Politics off. In Commander Live the host can fill empty seats with local AI bots, which always use the balanced style, so the other opponent styles are Solo features.
+These preferences rank **legal actions available in the current game**. Survival checks still apply. A theft-focused style needs a suitable card and a political style needs another player to accept an offer. All styles follow the same agreement rules when [Diplomacy & Politics](#diplomacy--politics) is enabled. They can also be used with Politics off. In Commander Live the host can fill empty seats with local AI bots, which always use the balanced style, so the other opponent styles are Solo features.
 
 ### Add your own AI skill
 

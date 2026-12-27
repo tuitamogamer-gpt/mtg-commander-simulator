@@ -20,8 +20,9 @@ function table(style = 'josh') {
   return { game, human, bot };
 }
 
-test('all five Command Zone signatures carry varied comments for every supported good-play moment', () => {
-  const keys = ['jimmy', 'rachel', 'post', 'olivia', 'josh'];
+test('all Command Zone signatures carry varied comments for every supported good-play moment', () => {
+  const keys = Object.keys(MTG.AI_STYLES).filter(key => MTG.AI_STYLES[key].signature);
+  assert.equal(keys.length, 23);
   for (const key of keys) {
     const style = MTG.AI_STYLES[key];
     assert.equal(style.signature, true);

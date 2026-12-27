@@ -71,7 +71,7 @@ test('setup exposes Post as an explicit Opportunist signature style and preserve
 
   const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
   assert.match(main, /post: 'Post Malone-inspired Opportunist showstopper:/);
-  assert.match(main, /k === 'post' \? 'opportunist'/);
+  assert.equal(MTG.getAICoreStyle('post'), 'opportunist');
 });
 
 test('Post mode machine lays low, gambles, hunts a visible lethal, and otherwise enters heist mode', () => {

@@ -69,7 +69,7 @@ test('an Aggressive seat attacks into a board the Defensive seat stays home agai
   assert.ok(aggressive.length > passive.length, 'aggressive commits more attackers than defensive in the same spot');
 });
 
-test('an Opportunist seat hunts the wounded opponent while an Aggressive seat goes for the leader', async () => {
+test('Opportunist sends more attackers at the wounded opponent than Aggressive', async () => {
   const { game, bot } = setup(303);
   put(game, bot, bear); put(game, bot, bear); put(game, bot, bear);
   const [leader, wounded, third] = bot.opponents(game);
@@ -77,10 +77,34 @@ test('an Opportunist seat hunts the wounded opponent while an Aggressive seat go
   put(game, leader, wall); put(game, leader, wall); put(game, leader, wall, { tapped: true });
   wounded.life = 9; leader.life = 40; third.life = 40;
   const opportunist = await attackDecision(game, bot, 'opportunist');
+  const aggressive = await attackDecision(game, bot, 'aggressive');
   const woundedHits = opportunist.filter(item => item.target === wounded).length;
   const leaderHits = opportunist.filter(item => item.target === leader).length;
-  assert.ok(woundedHits > 0, 'opportunist sends attackers at the wounded player');
+  assert.ok(woundedHits > aggressive.filter(item => item.target === wounded).length);
   assert.ok(woundedHits >= leaderHits, 'opportunist does not prefer the leader over the wounded player');
+});
+
+test('Saboteur favors goading the table over the damage spell Aggressive casts', async () => {
+  const { game, bot } = setup(305);
+  game.phase = 'main1'; game.step = 'main';
+  for (let i = 0; i < 5; i++) put(game, bot, MTG.DEFS.Mountain);
+  for (const rival of bot.opponents(game)) put(game, rival, bear);
+  for (const name of ['Disrupt Decorum', "Prisoner's Dilemma"]) {
+    const card = new MTG.CardInst(MTG.DEFS[name], bot);
+    card.zone = 'hand'; bot.hand.push(card);
+  }
+  game.recalc();
+  const casts = game.castableList(bot).filter(entry => entry.from === 'hand');
+  assert.equal(casts.length, 2);
+  const choose = async style => {
+    bot.aiStyle = style;
+    const result = await MTG.chooseBotAction({ gameState: game, botPlayerId: bot.idx, difficulty: 'hard', seed: 4, forceSearch: false,
+      actionWindow: { type: 'main', player: bot, casts, acts: [], lands: [] } });
+    assert.equal(result.action.kind, 'cast');
+    return result.action.card.name;
+  };
+  assert.equal(await choose('aggressive'), "Prisoner's Dilemma");
+  assert.equal(await choose('teaser'), 'Disrupt Decorum');
 });
 
 test('a custom skill built on a core archetype inherits its policy', async () => {

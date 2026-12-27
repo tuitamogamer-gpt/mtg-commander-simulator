@@ -76,11 +76,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     Object.freeze(doc.profileMultipliers); Object.freeze(doc.roleBonuses); Object.freeze(doc);
     const base = MTG.AI_STYLES[doc.baseStyle];
     const baseSkill = MTG.AI_STYLE_SKILLS[doc.baseStyle];
+    const baseMultipliers = baseSkill?.profileMultipliers ?? MTG.CORE_PROFILE_MULTIPLIERS[doc.baseStyle];
     const runtimeSkill = Object.freeze({
       ...(baseSkill || {}), id: key, label: doc.name, baseStyle: doc.baseStyle,
       reserveMana: doc.reserveMana ?? baseSkill?.reserveMana ?? 0,
       profileMultipliers: Object.freeze(Object.fromEntries(WEIGHTS.map(weight => [weight,
-        (baseSkill?.profileMultipliers[weight] ?? 1) * (doc.profileMultipliers[weight] ?? 1)]))),
+        (baseMultipliers?.[weight] ?? 1) * (doc.profileMultipliers[weight] ?? 1)]))),
       roleBonuses: doc.roleBonuses,
     });
     MTG.AI_STYLES[key] = Object.freeze({
@@ -150,7 +151,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   MTG.aiSkillPrompt = () => `Create a local Commander Simulator opponent skill for this play style: [DESCRIBE YOUR STYLE HERE].
 Return only one valid JSON object, without Markdown fences, comments or additional fields. I will save it as my-skill.json and import it through Solo → Pod → Custom AI skills.
 Use schema "${SCHEMA}". Required: id (3–40 lowercase letters/digits/hyphens, starting with a letter), name (1–60 characters), description (1–400 characters, one line), baseStyle (${BASES.join(', ')}).
-Base styles: aggressive = pressure, opportunist = wounded-player hunting, passive = defense, teaser = sabotage, balanced = generalist; jimmy = aggressive commander pressure, rachel = balanced tablecraft, post = opportunistic setup and finish, olivia = sabotage and misdirection, josh = defensive value engine. These are game policies inspired by public play, not replicas of real people.
+Base styles: ${BASES.map(key => key + ' = ' + MTG.AI_STYLES[key].label).join(', ')}. These are game policies inspired by public play, not replicas of real people.
 Optional profileMultipliers: an object with any of these keys: ${WEIGHTS.join(', ')}. Every value must be a number from 0.5 to 2; 1 preserves the base style, below 1 reduces a priority and above 1 increases it. These multiply the base policy's evaluation weights.
 Optional roleBonuses: at most four keys chosen from ${MTG.AI_CARD_ROLES.join(', ')}. Each value is a number from -6 to 6, added to the score for casting a card in that role; bonuses add if roles overlap.
 Optional reserveMana: integer 0–4, a soft preference to hold mana while interaction is in hand, not a guaranteed amount.

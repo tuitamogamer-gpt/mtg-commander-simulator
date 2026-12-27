@@ -1516,6 +1516,7 @@ MTG.buildDebugBundle = function (game, state, createdAt) {
       humanDeck: opts.humanDeck || human?.deckName || null,
       humanCommanders: (human?.commanders || []).map(card => card.name),
       aiRandomCommanders: !!opts.aiRandomCommanders,
+      aiStylePoolVersion: opts.aiStylePoolVersion ?? 2,
       aiCustomSkills: MTG.snapshotAISkills(bots.map(player => player.aiStyle)),
       bots: bots.map(player => ({
         seat: player.name,
@@ -1618,6 +1619,7 @@ MTG.parseDebugBundle = function (input) {
     ai: normalizedBots.length,
     aiDecks: normalizedBots.map(bot => bot.deck),
     aiStyles: normalizedBots.map(bot => bot.style),
+    aiStylePoolVersion: reproduction.aiStylePoolVersion ?? 1,
     aiCustomSkills,
     aiRandomCommanders: !!reproduction.aiRandomCommanders,
     difficulty,

@@ -72,7 +72,7 @@ test('setup exposes Olivia as a separate Saboteur signature style and preserves 
 
   const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
   assert.match(main, /olivia: 'Olivia-inspired Saboteur instigator:/);
-  assert.match(main, /k === 'olivia' \? 'teaser'/);
+  assert.equal(MTG.getAICoreStyle('olivia'), 'teaser');
 });
 
 test('Olivia mode machine infiltrates, misdirects, disrupts a runaway board, and springs a visible ambush', () => {

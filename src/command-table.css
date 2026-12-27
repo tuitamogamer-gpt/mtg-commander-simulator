@@ -1029,6 +1029,8 @@ body.game-active #game.command-table .opphead { background: var(--ds-panel) !imp
 #game .playeroverviewhead small { color: var(--ds-accent-bright); font: 650 10px/1.5 var(--ds-font-body); letter-spacing: .07em; }
 #game .playeroverviewhead .mtitle { margin: 3px 0; font: 650 26px/1.2 var(--ds-font-display); }
 #game .playeroverviewhead p { color: var(--ds-muted); margin: 4px 0 0; font-size: 13px; }
+#game .playeroverviewhead .playeroverviewstyle { display: flex; align-items: center; gap: 6px; color: var(--ds-accent-bright); font-size: 12px; overflow-wrap: anywhere; }
+#game .playeroverviewstyle img { width: 22px; height: 22px; border-radius: 50%; flex: none; object-fit: cover; }
 #game .playeroverviewlife { display: flex; align-items: center; gap: 7px; }
 #game .playeroverviewlife .gameicon { width: 22px; height: 22px; color: #d49b9d; }
 #game .playeroverviewlife b { font: 650 32px var(--ds-font-mono); }

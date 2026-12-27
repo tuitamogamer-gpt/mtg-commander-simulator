@@ -71,7 +71,7 @@ test('setup exposes an explicit Jimmy Aggressive pressure style and new games pr
 
   const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
   assert.match(main, /jimmy: 'Jimmy-inspired Aggressive pressure:/);
-  assert.match(main, /k === 'jimmy' \? 'aggressive'/);
+  assert.equal(MTG.getAICoreStyle('jimmy'), 'aggressive');
 });
 
 test('Jimmy mode machine moves through build, pressure, race and alpha using only visible state', () => {

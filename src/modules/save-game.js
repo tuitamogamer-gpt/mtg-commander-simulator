@@ -301,6 +301,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         ai: setup.ai,
         aiDecks: (setup.aiDecks || []).slice(0, 3),
         aiStyles: (setup.aiStyles || []).slice(0, 3),
+        aiStylePoolVersion: game.opts?.aiStylePoolVersion ?? setup.aiStylePoolVersion ?? 2,
         aiCustomSkills: MTG.snapshotAISkills(setup.aiStyles),
         aiRandomCommanders: !!setup.aiRandomCommanders,
         sumPartnerDamage: !!setup.sumPartnerDamage,

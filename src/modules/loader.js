@@ -1053,6 +1053,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       format: opts.format, startingPlayerIndex: opts.startingPlayerIndex,
       seed: opts.seed, onEvent: opts.onEvent, maxTurns: opts.maxTurns, paced: opts.paced,
       difficulty: opts.difficulty || 'normal', humanDeck: opts.humanDeck,
+      aiStylePoolVersion: opts.aiStylePoolVersion === 1 ? 1 : 2,
       aiRandomCommanders: !!opts.aiRandomCommanders,
       houseRules: Object.assign({}, opts.houseRules,
         opts.sumPartnerDamage !== undefined ? { sumPartnerDamage: !!opts.sumPartnerDamage } : {}),
@@ -1079,7 +1080,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       players.push(player);
       return player;
     });
-    const styleKeys = Object.keys(MTG.AI_STYLES || {}).filter(k => k !== 'balanced' && !MTG.AI_STYLES[k].custom);
+    // A save replays the seeded draw, including its position in the RNG
+    // stream. Pre-crew saves must draw from the original ordered pool.
+    const styleKeys = MTG.AI_SKILL_FORMAT.bases.filter(key =>
+      key !== 'balanced' && (g.opts.aiStylePoolVersion !== 1 || !MTG.COMMAND_ZONE_CREW[key]));
     const styles = [];
     for (let botIndex = 0; botIndex < opts.aiDecks.length; botIndex++) {
       const dk = opts.aiDecks[botIndex];

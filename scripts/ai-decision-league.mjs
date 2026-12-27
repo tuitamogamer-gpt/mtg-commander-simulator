@@ -8,12 +8,11 @@ import { assertGameStateInvariants } from '../tests/helpers/game-state-invariant
 
 const arg = (key, fallback) => process.argv.find(a=>a.startsWith('--'+key+'='))?.split('=').slice(1).join('=') ?? fallback;
 const base = Number(arg('seed',268030));
-const styles = ['balanced','aggressive','passive','teaser','opportunist','jimmy','rachel','post','olivia','josh'];
 const levels = ['normal','easy','normal','hard','normal'];
 const sum = (rows,fn) => rows.reduce((n,row)=>n+fn(row),0);
 const percentile = (values,q) => values.length ? values.sort((a,b)=>a-b)[Math.ceil(values.length*q)-1] : 0;
 
-function scenario(id, deckNames) {
+function scenario(id, deckNames, styles) {
   const size = Math.ceil(deckNames.length/4);
   const rotation = Math.floor(id/size);
   const decks = [0,1,2,3].map(k=>deckNames[(id%size + k*size + rotation*(1+7*k))%deckNames.length]);
@@ -23,8 +22,8 @@ function scenario(id, deckNames) {
   return {id,seed,difficulty,decks,aiStyles};
 }
 
-async function play(M, id, deckNames) {
-  const row = scenario(id, deckNames);
+async function play(M, id, deckNames, styles) {
+  const row = scenario(id, deckNames, styles);
   const {decks,aiStyles,seed,difficulty} = row;
   const times = [];
   const metrics = {decisions:0, fallbacks:0, mulligans:0, lands:0, spells:0, commanderCasts:0,
@@ -120,8 +119,9 @@ function summarize(rows) {
 if (!isMainThread) {
   const M=loadStartupEngine().MTG;
   const decks=Object.keys(M.DECKS).filter(name=>!M.DECKS[name].custom).sort();
-  parentPort.on('message',async id=>parentPort.postMessage({result:await play(M,id,decks)}));
-  parentPort.postMessage({ready:true, decks});
+  const styles = ['balanced', ...M.AI_SKILL_FORMAT.bases.filter(key => key !== 'balanced')];
+  parentPort.on('message',async id=>parentPort.postMessage({result:await play(M,id,decks,styles)}));
+  parentPort.postMessage({ready:true, decks, styles});
 } else {
   const workers = Number(arg('workers',3));
   const rounds = Number(arg('rounds',1));
@@ -134,7 +134,7 @@ if (!isMainThread) {
   let queue;
   // Only opt in to resume an interrupted rotation on the same engine.
   // A failed game is always replayed, never counted as a pass.
-  function pending(decks) {
+  function pending(decks, styles) {
     const total = Math.ceil(decks.length/4)*rounds;
     const only = arg('only','');
     const ids = only ? [...new Set(only.split(',').map(Number))] : Array.from({length:total},(_,i)=>i);
@@ -145,7 +145,7 @@ if (!isMainThread) {
       if (!fs.existsSync(file)) return true;
       const row = JSON.parse(fs.readFileSync(file,'utf8'));
       if (row.error || !row.metrics?.checkpoints) return true;
-      const expected = scenario(id,decks);
+      const expected = scenario(id,decks,styles);
       if (Object.keys(expected).some(key=>JSON.stringify(row[key])!==JSON.stringify(expected[key]))) return true;
       rows.push(row);
       return false;
@@ -180,7 +180,7 @@ if (!isMainThread) {
         if (message.trace) {
           console.log(...message.trace);
         } else if (message.ready) {
-          queue ||= pending(message.decks);
+          queue ||= pending(message.decks,message.styles);
           next();
         } else if (message.result) {
           clearTimeout(timer);

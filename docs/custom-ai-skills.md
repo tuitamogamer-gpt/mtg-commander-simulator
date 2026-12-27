@@ -24,9 +24,9 @@ An editable example is in [patient-engine.json](examples/patient-engine.json). T
 | `roleBonuses` | Optional scores for casting cards. At most four roles, each from −6 to 6. Overlapping roles add together. |
 | `reserveMana` | Optional integer 0–4. Soft preference to keep mana while holding interaction during main phase 1. Not a guarantee to keep that much mana untapped. |
 
-Base keys: `aggressive`, `opportunist`, `passive`, `teaser`, `balanced`, `jimmy`, `rachel`, `post`, `olivia`, `josh`. The named styles are existing public-play-inspired game policies, not exact replicas or endorsements by their namesakes. A custom skill uses its own name and icon; it does not impersonate its base's portrait or reactions.
+Choose any of the [five core archetypes and 23 signature styles](ai-archetypes.md#core-archetypes). The **JSON base key** column gives the exact value of `baseStyle`. For example, use `murph` for flying attackers or `karina` for Equipment. Each custom skill uses its own name and icon and omits the base's reactions.
 
-Every base key is a real game policy in the local AI, not only a label: the four core archetypes carry their own appetite for attacking, blocking, hunting wounded seats or the table leader, and casting creatures, damage, defence, politics, board wipes and counterspells; the five signature styles add their dedicated modes on top. A custom skill inherits the full policy of its base and then tunes it.
+The custom skill inherits the base's evaluation weights, spell and combat preferences, situational modes and approach to deals. Leaving the optional settings empty preserves those preferences.
 
 Evaluation priorities: `lifeSafety`, `boardPresence`, `cardAdvantage`, `manaDevelopment`, `interaction`, `commanderProgress`, `synergyProgress`, `graveyardValue`, `comboProgress`, `recoveryPotential`. Multipliers apply on top of both the deck profile and base policy, so `cardAdvantage: 1.3` means 30% more than the selected base's card-advantage weight.
 

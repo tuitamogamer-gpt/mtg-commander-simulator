@@ -71,7 +71,7 @@ test('setup exposes Rachel as an explicit Balanced style and new games preserve 
 
   const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
   assert.match(main, /rachel: 'Rachel-inspired Balanced tablecraft:/);
-  assert.match(main, /k === 'rachel' \? 'balanced'/);
+  assert.equal(MTG.getAICoreStyle('rachel'), 'balanced');
 });
 
 test('Rachel mode machine develops, comes back, reads the table, and finishes only the closable table', () => {

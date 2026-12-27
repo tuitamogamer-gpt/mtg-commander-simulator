@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 96 96">
+  <title>Craig Blanchette · CB</title>
+  <radialGradient id="enamel" cx=".44" cy=".28" r=".76">
+    <stop stop-color="#557382"/><stop offset="1" stop-color="#141836"/>
+  </radialGradient>
+  <circle cx="48" cy="48" r="48" fill="url(#enamel)"/>
+  <circle cx="48" cy="48" r="45" fill="none" stroke="#e1d8c9" stroke-width="3"/>
+  <path fill="#e1d8c9" fill-rule="evenodd" d="M34 12 45 17 48 13 51 17 62 12 58 19 51 21 48 26 45 21 38 19Z"/>
+  <g fill="#fff6de" fill-rule="evenodd">
+    <path transform="translate(15 30)" d="M31 13H22Q21 8 16 8Q10 8 10 19T16 30Q21 30 22 25H31Q30 38 16 38Q1 38 1 19T16 0Q30 0 31 13Z"/>
+    <path transform="translate(50 30)" d="M1 0H17Q29 0 29 10Q29 16 24 18Q30 20 30 27Q30 38 17 38H1ZM10 8V15H17Q20 15 20 11.5T17 8ZM10 22V30H17Q21 30 21 26T17 22Z"/>
+  </g>
+  <path fill="#ffda98" d="M26 75 43 77 48 73 53 77 70 75 53 80 48 84 43 80Z"/>
+</svg>
