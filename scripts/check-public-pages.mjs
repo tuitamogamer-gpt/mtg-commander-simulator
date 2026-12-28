@@ -107,10 +107,15 @@ for (const file of ['handbook','player-sheet']) {
     if (live) assert.match(pdf.headers.get('x-robots-tag') || '',/\bnoindex\b/);
   });
 }
-await check('missing path is an actual 404',async () => {
-  const text = await (await get('/missing-mtg-pod-guide-probe/',404,/^text\/html/i)).text();
-  assert.match(text,/<meta name="robots" content="noindex/);
-});
+for (const path of ['/missing-mtg-pod-guide-probe/', '/guides/missing-lesson/', '/missing-mtg-pod-asset.js', '/promotion/launch.html']) {
+  await check('404 ' + path, async () => {
+    const response = await get(path,404,/^text\/html/i);
+    const text = await response.text();
+    assert.match(text,/<meta name="robots" content="noindex/);
+    assert.match(text,/<h1>Page not found<\/h1>/);
+    if (live) assert.match(response.headers.get('x-robots-tag') || '', /\bnoindex\b/i);
+  });
+}
 if (live) {
   await check('room preview headers', async () => {
     // Static document only. No browser, socket connection or room is opened.

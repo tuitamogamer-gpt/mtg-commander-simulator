@@ -11,6 +11,16 @@ const guides = readdirSync(new URL('guides', root), {recursive:true})
   .map(path => '/guides/' + path.replaceAll('\\', '/').replace(/index\.html$/, ''));
 const pages = ['/', ...guides];
 const html = path => read(path.slice(1) + 'index.html');
+const { routes } = JSON.parse(read('vercel.json'));
+const files = routes.findIndex(rule => rule.handle === 'filesystem');
+// A static file or an API function ends routing at the filesystem check.
+function responseHeaders(path) {
+  const url = new URL(path, origin);
+  const matching = routes.slice(0, files).filter(rule =>
+    new RegExp(rule.src).test(url.pathname) &&
+    (!rule.has || rule.has.every(h => h.type === 'query' && url.searchParams.has(h.key))));
+  return Object.assign({}, ...matching.map(rule => rule.headers));
+}
 const find = (source, regexp) => {
   const value = source.match(regexp)?.[1];
   assert.ok(value, `Expected ${regexp}`);
@@ -23,11 +33,41 @@ test('the public sitemap has exactly one clean URL per public entry and guide', 
   assert.deepEqual(locs.sort(), pages.map(path => origin + path).sort());
   assert.match(read('robots.txt'), /User-agent: \*[\s\S]+Allow: \/[\s\S]+Sitemap: https:\/\/www\.mtgpod\.xyz\/sitemap\.xml/);
   assert.match(meta(read('404.html'), 'robots'), /noindex/);
-  const headers = JSON.parse(read('vercel.json')).headers;
-  const protectedRoutes = headers.filter(route => route.headers.some(h => h.key === 'X-Robots-Tag' && h.value.includes('noindex')));
-  assert.ok(protectedRoutes.some(route => route.source === '/api/(.*)'));
-  assert.ok(protectedRoutes.some(route => route.source === '/' && route.has?.some(h => h.type === 'query' && h.key === 'room')));
-  assert.ok(protectedRoutes.every(route => route.source.startsWith('/api/') || route.source === '/guides/print/(.*)' || route.has?.length));
+  for (const path of [...pages, '/?open=solo', '/?utm_source=guide', '/robots.txt', '/sitemap.xml']) {
+    assert.doesNotMatch(responseHeaders(path)['X-Robots-Tag'] || '', /noindex|none/i, path);
+  }
+  const room = responseHeaders('/?open=live&room=example');
+  assert.equal(room['X-Robots-Tag'], 'noindex, nofollow');
+  assert.equal(room['Referrer-Policy'], 'no-referrer');
+  for (const path of ['/api/ws', '/api/account?action=session']) {
+    assert.equal(responseHeaders(path)['X-Robots-Tag'], 'noindex, nofollow');
+    assert.equal(responseHeaders(path)['Cache-Control'], 'no-store');
+  }
+});
+
+test('Vercel serves existing files and functions before the static 404, ahead of framework fallbacks', () => {
+  assert.ok(files > 0);
+  for (const rule of routes.slice(0, files)) {
+    assert.equal(rule.continue, true, rule.src);
+    assert.ok(rule.headers && !rule.dest && !rule.status);
+  }
+  const fallback = routes[files + 1];
+  assert.equal(fallback.status, 404);
+  assert.equal(fallback.dest, '/404.html');
+  assert.ok(!fallback.continue);
+  assert.equal(fallback.headers['X-Robots-Tag'], 'noindex');
+  assert.equal(fallback.headers['Cache-Control'], 'no-store');
+  const missing = new RegExp(fallback.src);
+  for (const path of ['/missing/', '/guides/unknown/', '/promotion/launch.html', '/bad.js', '/apiculture/']) {
+    assert.match(path, missing);
+  }
+  for (const path of ['/api', '/api/account', '/api/ws', '/api/unknown']) {
+    assert.doesNotMatch(path, missing);
+  }
+  for (const path of ['/bundle/app.js', '/assets/cards/example.jpg']) {
+    assert.match(responseHeaders(path)['Cache-Control'], /max-age=31536000, immutable/);
+  }
+  assert.equal(responseHeaders('/404.html')['X-Robots-Tag'], 'noindex');
 });
 
 test('titles, descriptions, social previews and structured data identify the visible page', () => {
@@ -164,10 +204,9 @@ test('release packaging includes the learning library and keeps marketing files 
 });
 
 test('both printable guides are readable PDFs linked from a public lesson', () => {
-  const printRoute = JSON.parse(read('vercel.json')).headers.find(row => row.source === '/guides/print/(.*)');
-  assert.ok(printRoute?.headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
   for (const name of ['handbook','player-sheet']) {
     const file = 'guides/print/'+name+'.pdf';
+    assert.equal(responseHeaders('/'+file)['X-Robots-Tag'], 'noindex');
     const bytes = readFileSync(new URL(file, root));
     assert.equal(bytes.toString('ascii',0,5), '%PDF-');
     assert.ok(bytes.subarray(-24).toString('ascii').includes('%%EOF'));

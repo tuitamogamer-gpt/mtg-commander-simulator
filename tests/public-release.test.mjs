@@ -187,7 +187,8 @@ test('Arena exits return to the new main menu instead of bypassing it', () => {
 test('public backend response and hosting headers are safe for an audience build', () => {
   assert.match(api, /response\.set\('Cache-Control', 'no-store'\)/);
   assert.match(api, /Live room storage is unavailable\./);
-  const headers = vercel.headers.flatMap(rule => rule.headers).map(header => `${header.key}:${header.value}`);
+  const headers = vercel.routes.slice(0, vercel.routes.findIndex(rule => rule.handle === 'filesystem'))
+    .flatMap(rule => Object.entries(rule.headers)).map(([key, value]) => key + ':' + value);
   assert.ok(headers.some(value => value.startsWith('X-Content-Type-Options:nosniff')));
   assert.ok(headers.some(value => value.startsWith('Referrer-Policy:strict-origin-when-cross-origin')));
   assert.ok(headers.some(value => value.startsWith('Permissions-Policy:')));
