@@ -259,6 +259,24 @@
   #game.command-table.ct-phone .ct-hero .ct-hero-hand > .zonecounter { display: contents; color: inherit; }
   #game.command-table.ct-phone .ct-hero .ct-hero-hand:focus-visible { outline: 2px solid var(--ds-accent-bright); outline-offset: 2px; }
 
+  body.game-active #game.command-table.ct-phone .ct-hero:has(.ct-counter-line) {
+    flex-wrap:wrap; column-gap:5px; row-gap:2px;
+  }
+  #game.command-table.ct-phone .ct-counter-line {
+    order:-2; flex:0 0 100%; min-width:0; display:flex; align-items:center;
+    gap:4px; overflow-x:auto; overscroll-behavior-inline:contain; scrollbar-width:thin;
+  }
+  #game.command-table.ct-phone .ct-counter-line .ct-player-status {margin-left:auto; flex:none; flex-wrap:nowrap}
+  #game.command-table.ct-phone .ct-counter-line .poisonbadge {flex:none}
+  #game.command-table.ct-phone .ct-hero .ct-player-name {
+    container-type:inline-size;
+  }
+  @container (width < 79px) {
+    #game.command-table.ct-phone .ct-hero .ct-player-name > small {display:none}
+  }
+  @container (width < 43px) {
+    #game.command-table.ct-phone .ct-hero .ct-player-name > b {display:none}
+  }
   /* ── The prompt: one line, the action at the thumb. ── */
   #game.command-table.ct-phone .ct-decision-rail { padding: 7px var(--ph-edge) 8px; border-bottom: 0; background: rgba(8, 11, 14, .55); }
   body.game-active #game.command-table.ct-phone .ct-decision-rail .promptbar.ct-one-action {
@@ -574,6 +592,11 @@
   body.game-active #game.command-table.ct-phone .ct-hero:has(.manapool:not(:empty)) { flex-wrap: wrap; row-gap: 0; }
   #game.command-table.ct-phone .ct-hero .ct-player-name:has(.manapool:not(:empty)) { order: -1; flex: 0 0 100%; flex-direction: row; align-items: center; min-height: 24px; }
   #game.command-table.ct-phone .ct-hero .ct-player-name:not(:has(.manapool:not(:empty))) { display: none; }
+  #game.command-table.ct-phone .ct-counter-line .poisonbadge {padding-inline:2px; gap:2px}
+  #game.command-table.ct-phone .ct-hero .zbtns {margin-left:auto; gap:2px}
+  body.game-active #game.command-table.ct-phone .ct-hero .zbtns > :is(.zonecounter, .ct-hero-hand) {
+    width:44px; min-width:44px;
+  }
   #game.command-table.ct-phone .opphead .oppname { font-size: 13px; }
   /* A seat above opens the same board: the name keeps the room. */
   #game.command-table.ct-phone .ct-player-zones .ct-focus-board { display: none; }

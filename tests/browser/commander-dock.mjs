@@ -2,15 +2,13 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {readFileSync, mkdirSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import express from 'express';
+import {projectRoot as root, soloApp} from './helpers/solo-app.mjs';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = readFileSync(new URL('./fixtures/populated-resource-board.js', import.meta.url), 'utf8');
 const output = process.env.COMMANDER_DOCK_OUTPUT || `${root}output/web-game/commander-dock`;
 mkdirSync(output, {recursive: true});
-const server = express().use(express.static(root)).listen(0, '127.0.0.1');
+const server = soloApp(process.env.GAME_BUILD ? root + 'dist/web' : root).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const browser = await chromium.launch({headless: true,
   ...(process.env.BROWSER_EXECUTABLE ? {executablePath: process.env.BROWSER_EXECUTABLE} : {})});
@@ -133,10 +131,15 @@ try {
     assert.equal(await page.evaluate(() => _ui.sheet?.card === _ui.me.hand.at(-1)), true);
     await closeSheet();
     const beforeEmpty = await page.locator('.handwrap').boundingBox();
+    const dockBefore = await page.locator('.ct-commander-dock').boundingBox();
     await page.evaluate(() => { _ui.me.hand.length = 0; _ui.me.exile.length = 0; _ui.render(); });
     await geometry(`${width}x${height} empty hand`);
     const afterEmpty = await page.locator('.handwrap').boundingBox();
     assert.equal(afterEmpty.height, beforeEmpty.height, 'empty hand keeps the commander panel stable');
+    if (width > 900) {
+      assert.deepEqual(await page.locator('.ct-commander-dock').boundingBox(), dockBefore,
+        'playing the last card leaves the commander controls in place');
+    }
     await page.evaluate(() => { _ui.handSize = 'large'; _ui.render(); });
     await geometry(`${width}x${height} large-card preference`);
     console.log(`PASS commander dock, partners, Ring, empty/long hand and controls ${width}x${height}`);
@@ -187,7 +190,11 @@ try {
   assert.equal(await page.locator('.ct-commander-card').getAttribute('data-command-state'), 'command');
   assert.match(await page.locator('.ct-commander-card .tax').innerText(), /tax \+2/);
   await settle();
-  assert.notEqual(await page.locator('.ct-commander-card > img').evaluate(el => getComputedStyle(el).transform), 'none');
+  const lift = await page.locator('.ct-commander-card > img').evaluate(el => {
+    const matrix = new DOMMatrix(getComputedStyle(el).transform);
+    return {vertical: matrix.m42, flat: matrix.is2D && matrix.b === 0 && matrix.c === 0};
+  });
+  assert.ok(lift.flat && lift.vertical < 0, 'returning commander is lifted without tilting its artwork');
   await page.emulateMedia({reducedMotion: 'reduce'});
   assert.equal(await page.locator('.ct-commander-card > img').evaluate(el => getComputedStyle(el).transform), 'none');
   assert.equal(await page.locator('.ct-commander-card').evaluate(el => getComputedStyle(el, '::before').animationName), 'none');

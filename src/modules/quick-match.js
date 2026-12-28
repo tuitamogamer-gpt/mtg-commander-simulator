@@ -4,6 +4,7 @@
 (() => {
   const U = globalThis.MTG;
   const decks = U.DAILY_DECKS;
+  const leaders = i => U.DECK_COMPASS?.[decks[i][0]]?.leaders || decks[i][1];
   const levels = ['easy', 'normal', 'hard'];
   const strategies = ['balanced', 'aggressive', 'opportunist'];
   const validIndex = n => Number.isInteger(n) && n >= 0 && n < decks.length;
@@ -37,7 +38,7 @@
   };
   const icon = name => `<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${icons[name]}</svg>`;
 
-  function open(start, shared, featuredDeck) {
+  function open(start, shared, featuredDeck, origin = '') {
     if (document.querySelector('.quickmatch')) return;
     const cached = U.readPreference('mtgQuickSeats.v1', '');
     const chosen = shared || (U.decodeQuickMatch(cached) && cached);
@@ -65,7 +66,7 @@
     shell.setAttribute('aria-labelledby','qm-title');
     const get = s => shell.querySelector(s);
     shell.innerHTML = `
-      <header><div><small>SOLO · ${shared ? 'SHARED MATCH' : 'COMMANDER'}</small><h2 id="qm-title">Quick match</h2></div>
+      <header><div><small>SOLO · ${origin === 'replay' ? 'REPLAY LINEUP' : origin === 'atlas' ? 'DECK ATLAS' : shared ? 'SHARED MATCH' : 'COMMANDER'}</small><h2 id="qm-title">Quick match</h2></div>
         <button class="qm-dismiss" aria-label="Close quick match">×</button></header>
       <section class="qm-table">
         <div class="qm-tools">
@@ -133,7 +134,7 @@
         const art = picture(i,false);
         const chip = create('small', '', n ? `AI ${n} · ${strategies[n-1]}` : 'You');
         const copy = create('span','qm-name');
-        copy.append(create('b','',name), create('span','',decks[i][1]));
+        copy.append(create('b','',name), create('span','',leaders(i)));
         const edit = create('span','qm-edit'); edit.innerHTML = icon('edit');
         row.append(art, chip, copy, edit);
         row.onclick = () => choose(n);
@@ -161,13 +162,13 @@
         observer?.disconnect();
         list.replaceChildren();
         const search = simplify(input.value);
-        const ids = decks.map((_,i)=>i).filter(i => simplify(decks[i][0]+' '+decks[i][1]).includes(search));
+        const ids = decks.map((_,i)=>i).filter(i => simplify(decks[i][0]+' '+decks[i][1]+' '+leaders(i)).includes(search));
         ids.sort((a,b) => decks[a][0].localeCompare(decks[b][0],'en'));
         for (const i of ids) {
           const item = create('button','qm-pick');
           const slot = seats.slice(0,count).indexOf(i);
           const copy = create('span','');
-          copy.append(create('b','',decks[i][0]),create('small','',decks[i][1]));
+          copy.append(create('b','',decks[i][0]),create('small','',leaders(i)));
           item.append(picture(i,true),copy);
           if (slot !== -1) item.append(create('em','',slot === n ? 'Selected' : 'Swap · ' + label(slot)));
           item.onclick = () => pick(i);
@@ -220,17 +221,55 @@
     document.body.append(shell); shell.showModal(); get('.qm-dismiss').focus({preventScroll:true});
   }
 
+  // A deck can also be watched from the full setup gallery when a
+  // visitor skipped the landing page. Keep the same lineup confirmation.
+  U.previewReplayPod = code => open(code=>U.startQuickMatch(code), code, null, 'replay');
+  U.previewAtlasPod = code => open(code=>U.startQuickMatch(code), code, null, 'atlas');
   U.bindQuickMatch = (page, start, prepare) => {
     const button = page.querySelector('.qm-open');
     if (!button) return;
-    button.onclick = () => { prepare?.(); open(start); };
+    U.previewReplayPod = code => { prepare?.(); open(start,code,null,'replay'); };
+    U.previewAtlasPod = code => { prepare?.(); open(start,code,null,'atlas'); };
+    const preview = name => { prepare?.(); open(start, null, name); };
+    button.onclick = () => preview();
     page.querySelectorAll('[data-quick-deck]').forEach(action => {
-      action.onclick = () => { prepare?.(); open(start, null, action.dataset.quickDeck); };
+      action.onclick = () => preview(action.dataset.quickDeck);
     });
+    const demo = page.querySelector('.tc-demo-open');
+    let requestedTurn=null;
+    if (demo) demo.onclick = async () => {
+      if (demo.getAttribute('aria-busy') === 'true' || document.querySelector('dialog[open]')) return;
+      const message = page.querySelector('.tc-demo-message');
+      const report = text => { message.hidden = !text; message.textContent = text; };
+      demo.setAttribute('aria-busy','true');
+      report('Loading replay…');
+      try {
+        await U.loadReplayView?.();
+        const replay = requestedTurn ? await U.loadReplayLink(requestedTurn) : await U.loadTableReplay();
+        report('');
+        if (!demo.isConnected || !demo.getClientRects().length || document.querySelector('dialog[open]')) return;
+        U.openTableReplay(replay, seat => U.previewReplayPod(replay.pod ? U.exhibitionCode(replay,seat) : replay.code));
+      } catch {
+        report('Replay unavailable. Select the replay again to retry.');
+      } finally {
+        requestedTurn=null;
+        demo.removeAttribute('aria-busy');
+      }
+    };
     const url = new URL(location.href);
     const code = url.searchParams.get('match');
-    if (!code || ['room','daily','practice','smokeDeck','onlineSmoke','view'].some(k => url.searchParams.has(k))) return;
-    url.searchParams.delete('match'); history.replaceState(null,'',url);
-    if (U.decodeQuickMatch(code)) open(start,code);
+    const param = url.searchParams.get('replay') || '';
+    const replay = param === '1' || param.startsWith('1.');
+    if ((code || replay) && !['room','daily','practice','smokeDeck','onlineSmoke','view'].some(k => url.searchParams.has(k))) {
+      url.searchParams.delete('match');
+      url.searchParams.delete('replay');
+      history.replaceState(null,'',url);
+      if (U.decodeQuickMatch(code)) open(start,code);
+      else if (replay && !url.searchParams.has('compass')) {
+        requestedTurn=param==='1' ? null : param;
+        demo?.click();
+      }
+    }
+    return preview;
   };
 })();

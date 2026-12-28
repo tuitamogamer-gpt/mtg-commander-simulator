@@ -5,8 +5,7 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -17,8 +16,7 @@ function writeReport() {
   const report=JSON.stringify({viewport:{width:390,height:844},results,browserErrors:errors,fullMatches:0},null,2)+'\n';
   writeFileSync(`${output}/result.json`,report);writeFileSync(`${output}/run-${runId}.json`,report);
 }
-const server = express().use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }))
-  .use(express.static(root)).listen(0, '127.0.0.1');
+const server = soloApp(root).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const browser = await chromium.launch({ headless: true,
   ...(process.env.CHROMIUM_EXECUTABLE ? { executablePath: process.env.CHROMIUM_EXECUTABLE } : {}),

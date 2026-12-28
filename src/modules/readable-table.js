@@ -93,7 +93,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const plans = [];
       for (const strip of host.querySelectorAll('.ct-resource-dock :is(.landstrip, .oppresourcecards)')) {
         const board = strip.closest('.opprow, .myboard');
-        if (board && strip.clientHeight) plans.push([board, U.fitLandColumn(strip.childElementCount, strip.clientHeight - 6)]);
+        if (!board || !strip.clientHeight) continue;
+        // Use the actual gutter (which differs across browsers), and reserve
+        // more space for permanents on a narrow split-screen battlefield.
+        const compact = board.clientWidth < 745;
+        // Both edges have 3px padding. Allow a pixel for rounding at
+        // fractional zoom and don't count a gap after the final row.
+        const chrome = strip.closest('.ct-resource-dock').offsetWidth - strip.clientWidth + 6 + 1;
+        const height = strip.clientHeight - 6 + 5;
+        const good = compact ? (height>=180 ? 30 : 28) : 40;
+        plans.push([board, U.fitLandColumn(strip.childElementCount, height, {chrome, docks:[124,130,156,184], good})]);
       }
       for (const [board, plan] of plans) {
         board.style.setProperty('--ct-dock', `${plan.dock}px`);

@@ -3,12 +3,11 @@ import { openCombatOverview } from './combat-test-controls.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {once} from 'node:events';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {projectRoot, soloApp} from './helpers/solo-app.mjs';
 import {precons} from '../../scripts/import-c19-c20-znc-precons.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=new URL('../../',import.meta.url).pathname,out=root+'output/precon-c19-c20-znc-2026-09-08/abilities';fs.mkdirSync(out,{recursive:true});
-const server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');await once(server,'listening');
+const root=projectRoot,out=root+'output/precon-c19-c20-znc-2026-09-08/abilities';fs.mkdirSync(out,{recursive:true});
+const server=soloApp(root).listen(0,'127.0.0.1');await once(server,'listening');
 const browser=await chromium.launch({headless:true,channel:'chrome'}),results=[],errors=[];
 try{for(const width of [1440,390])for(const deck of precons){
  const page=await browser.newPage({viewport:{width,height:width===390?844:1000},reducedMotion:'reduce'});page.setDefaultTimeout(10000);page.on('pageerror',e=>errors.push({deck:deck.name,width,error:e.message}));page.on('response',r=>{if(r.status()>=400)errors.push({deck:deck.name,width,url:r.url(),status:r.status()});});

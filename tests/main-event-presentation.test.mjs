@@ -16,7 +16,7 @@ function soloTable(uiEffects) {
   ui.me = g.addPlayer('You', { name: 'Human deck' }, null, false);
   const bot = g.addPlayer('Bot', { name: 'Bot deck' }, null, true);
   g.turnPlayer = ui.me;
-  const start = source.indexOf('      onEvent: (e) => {', source.indexOf('    const g = MTG.newGame({'));
+  const start = source.indexOf('      onEvent: (e) => {', source.indexOf('  function startGame(state) {'));
   const end = source.indexOf('    });\n    gameRef = g;', start);
   assert.ok(start >= 0 && end > start);
   g.onEvent = vm.runInNewContext('({' + source.slice(start, end) + '}).onEvent', {

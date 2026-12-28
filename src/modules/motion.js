@@ -257,6 +257,14 @@ function turnSleeve(lift, front, owner, direction, travel, delay) {
 const SHOWN = 62;
 function fly(ui, key, from, to, {delay = 0, appear = false, face = null, owner = null} = {}) {
   const t = design(), host = layer(), z = zoomOf(ui, host);
+  // A desktop hand shows only the upper part of each card. Deal a full
+  // sleeve out of the pile, then crop its lower edge as it settles into
+  // that shorter slot. Scaling to the slot's aspect ratio widens the deck.
+  let crop = 0;
+  if (from.pile && to.node.classList.contains('hcard')) {
+    crop = Math.max(0, to.w * from.h / from.w - to.h);
+    if (crop) to = {...to, y:to.y + crop*z/2, h:to.h + crop};
+  }
   const distance = Math.hypot(to.x - from.x, to.y - from.y);
   const large = from.w * from.h >= to.w * to.h ? from : to;
   const forward = large.w < SHOWN ? SHOWN / large.w : 1;
@@ -275,6 +283,10 @@ function fly(ui, key, from, to, {delay = 0, appear = false, face = null, owner =
   host.append(ghost);
   const pose = box => `translate(${(box.x - large.x) / z}px, ${(box.y - large.y) / z}px) ${linear(matrix(box.transform)) || 'matrix(1, 0, 0, 1, 0, 0)'} scale(${box.h / height})`;
   ghost.animate([{transform: pose(from)}, {transform: pose(to)}], {duration: travel, delay, easing: t.travel, fill: 'both'});
+  if (crop) lift.animate([
+    {clipPath:'inset(-50%)',offset:.58},
+    {clipPath:`inset(0 0 ${crop}px 0)`},
+  ], {duration:travel, delay, fill:'both'});
   // The real card appears under the copy as it lands; the copy then fades.
   const fade = ghost.animate([{opacity: appear ? 0 : 1}, {opacity: 1, offset: appear ? .16 : 0}, {opacity: 1, offset: (travel + 40) / total}, {opacity: 0}],
     {duration: total, delay, easing: 'linear', fill: 'both'});
@@ -551,8 +563,9 @@ function arrive(ui, before, now, key, next, order) {
     // The card grows out of the mark and travels to its place.
     note('fly', key, resolved ? 'stack' : came.zone);
     const owner = came?.zone === 'hand' || came?.zone === 'library' ? came.player : null;
-    const scale = source.pile ? source.h / next.h : owner ? .5 : .36;
-    const from = {x: source.x, y: source.y, w: face ? 22 : next.w * scale, h: face ? 31 : next.h * scale, transform: 'none', node: next.node};
+    const scale = owner ? .5 : .36;
+    const from = {x: source.x, y: source.y, w: face ? 22 : source.pile ? source.w : next.w * scale,
+      h: face ? 31 : source.pile ? source.h : next.h * scale, pile:source.pile, transform:'none', node:next.node};
     fly(ui, key, from, face ? {...next, w: 36, h: 50} : next, {delay, appear: !source.pile, face, owner});
     return;
   }

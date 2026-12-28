@@ -403,7 +403,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         (!controllerConditionV10||genericCondition(game,source,controllerConditionV10,object.ctrl))};
     }
     const stackCopySpec=MTG.OracleV8StackCopy?.targetSpec(target,effects,index,{target:genericTargetSpec});if(stackCopySpec)return stackCopySpec;
-    if(JSON.stringify(target).includes('"explicit-source-stat"')&&!eventData?.oracleSourceCapture&&!eventData?.oracleSourcePreflight){
+    // Revalidate using the incarnation that paid the cost. A source sacrificed
+    // on activation keeps its last known counter count for this ability.
+    if((target.threshold?.kind==='source-counters'||JSON.stringify(target).includes('"explicit-source-stat"'))&&!eventData?.oracleSourceCapture&&!eventData?.oracleSourcePreflight){
       const spec=genericTargetSpec(target,effects,index,{...eventData,oracleSourcePreflight:true});
       spec.bindOracleContext=ctx=>genericTargetSpec(target,effects,index,{...eventData,oracleX:ctx.so?.x??ctx.x??eventData?.oracleX,oracleSourceCapture:ctx.oracleSourceCapture||{zoneVersion:ctx.sourceZoneVersion??ctx.src.zoneVersion}});
       return spec;
@@ -1054,7 +1056,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const owners=game.players.filter(p=>node.controller==='all'||(node.controller==='opponents'?p!==player:p===player));
     const cards=node.zone==='battlefield'?game.bf().filter(card=>owners.includes(card.ctrl)):owners.flatMap(p=>p[node.zone]||[]);
     if(!Array.isArray(cards)) throw new Error('Unknown Oracle count zone: '+node.zone);
-    const filtered=cards.filter(card=>(!node.other || card!==source) && (!node.name||card.name===node.name) && genericSearchMatches(card,node.what)&&(!node.filters||node.filters.some(target=>genericTargetSpec(target,[],0).filter(game,card,player,source)))).filter(card=>{
+    // Firecat and Farmhand count for their respective Burst only while
+    // that spell computes its effect. Other name checks see the printed card.
+    const burst=node.zone==='graveyard'&&node.name&&source?.name===node.name;
+    const filtered=cards.filter(card=>(!node.other || card!==source) &&
+      (!node.name||card.name===node.name||(burst&&card.def?.oracleBurstAliasV88===node.name)) && genericSearchMatches(card,node.what)&&(!node.filters||node.filters.some(target=>genericTargetSpec(target,[],0).filter(game,card,player,source)))).filter(card=>{
       if(!node.color)return true;
       const colors={white:'W',blue:'U',black:'B',red:'R',green:'G'};
       if(colors[node.color])return card.colors.includes(colors[node.color]);
@@ -2348,28 +2354,25 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return;
     }
     if (effect.action === 'search-library') {
+      // Resolve legacy selectors through the common search lifecycle, including
+      // search control, replacement of found cards and version-locked placement.
       const type = effect.what.toLowerCase();
-      const candidates=(ctx.g.searchableLibrary?ctx.g.searchableLibrary(ctx.you):(ctx.g.canSearchLibrary?.(ctx.you)===false?[]:ctx.you.library)).filter(card => {
+      const spec=effect.filter&&genericResolutionTargetSpec(ctx,effect.filter,[],0);
+      const filter=(game,card)=>{
         if(effect.name&&card.name!==effect.name)return false;
-        if(effect.filter&&!genericResolutionTargetSpec(ctx,effect.filter,[],0).filter(ctx.g,card,ctx.you,ctx.src))return false;
-        if (effect.maxMv !== null && card.mv > effect.maxMv) return false;
-        if (type === 'basic land') return card.is('Land') && (card.def.super || []).includes('Basic');
+        if(spec&&!spec.filter(game,card,ctx.you,ctx.src))return false;
+        if(effect.maxMv!=null&&card.mv>effect.maxMv)return false;
+        if(type==='basic land')return card.is('Land')&&(card.def.super||[]).includes('Basic');
         return genericSearchMatches(card,effect.what);
-      });
+      };
       // CR 701.23d: a structural card selector adds no stated quality.
-      // Searching simply for a quantity of cards cannot fail to find.
-      const unqualifiedFilter=!effect.filter||effect.filter.what==='card'&&Object.keys(effect.filter).every(key=>['what','zone','controller','min','max'].includes(key));
-      const mandatory=type==='card'&&!effect.name&&effect.maxMv==null&&unqualifiedFilter;
-      const picked=await ctx.you.controller.decide(ctx.g, {type:'chooseCards',from:candidates,min:mandatory?Math.min(n,candidates.length):0,max:n,
-        search:true,prompt:'Search your library',aiHint:{kind:type.includes('land')?'searchBasic':'recur'}});
-      const selected=Array.isArray(picked) ? [...new Set(picked)].filter(card=>candidates.includes(card)).slice(0,n):[];
-      if(effect.reveal && selected.length) await ctx.g.revealToHuman({cards:selected,ctrl:ctx.you,kind:'reveal'});
-      if(effect.destination==='battlefield')await ctx.g.withBattlefieldEntryBatch(async()=>{
-        for(const card of selected)await ctx.g.putPermanentOntoBattlefield(card,ctx.you,{tapped:!!effect.tapped});
-      });else for(const card of selected)if(effect.destination==='library-top')ctx.you.library.splice(ctx.you.library.indexOf(card),1);else await ctx.g.move(card,effect.destination);
-      MTG.shuffle(ctx.you.library,ctx.g.rnd);
-      if(effect.destination==='library-top')ctx.you.library.push(...selected);
-      return;
+      const structural=!effect.filter||effect.filter.what==='card'&&Object.keys(effect.filter).every(key=>['what','zone','controller','min','max'].includes(key));
+      const unrestricted=type==='card'&&!effect.name&&effect.maxMv==null&&structural;
+      return MTG.OracleV8Library.search(ctx,{
+        n,reveal:effect.reveal,
+        ...(unrestricted?{unrestricted:true}:{filter:{what:type.includes('land')?'land':type}}),
+        placements:[{destination:effect.destination==='library-top'?'top':effect.destination,n:'all',tapped:effect.tapped}],
+      },{amount:value=>value,target:()=>({filter})},ctx.you,ctx.you,{promptEmpty:true});
     }
     if (effect.action === 'return-source-to-hand') {
       if (ctx.src && (ctx.src.zone === 'stack'&&ctx.so?.card===ctx.src&&!ctx.so.isCopy||
@@ -2510,7 +2513,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const previous = ctx._oracleCreatedTokens;
     const previousControllers=ctx._oracleTargetControllers;
     const previousAttachedHost=ctx._oracleAttachedHost;
-    if(JSON.stringify(effects||[]).includes('"attached-host-controller"')||(effects||[]).some(effect=>effect.source==='attached-host'))ctx._oracleAttachedHost=captureAttachedHost(ctx);
+    // Reflexive effects can carry live cards and stack objects. Only inspect
+    // the subject fields of this resolution, never serialize the game graph.
+    if(effects?.some(e=>e.source==='attached-host'||e.target==='attached-host-controller'||e.who==='attached-host-controller')){
+      ctx._oracleAttachedHost=captureAttachedHost(ctx);
+    }
     if(!previousControllers)ctx._oracleTargetControllers=(ctx.targets||[]).map(selected=>[selected].flat().filter(Boolean).map(subject=>({subject,controller:subject.ctrl,zoneVersion:subject.zoneVersion,stats:{power:subject.power,toughness:subject.toughness,mv:subject.kind==='spell'?ctx.g.stackSpellManaValue(subject):subject.mv},snapshotV10:subject instanceof MTG.CardInst?ctx.g.snapshot(subject):subject?.kind==='spell'?{...ctx.g.snapshot(subject.card),mv:ctx.g.stackSpellManaValue(subject)}:null})));
     if(!inheritCreated)ctx._oracleCreatedTokens = [];
     try {
@@ -2740,6 +2747,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         else await runGenericEffects(ctx, operation.effects);
       },
     };
+    // Earlier sets also have backup. Preserve its identity when compiling
+    // the ability so that later cards can observe it targeting a creature.
+    if ((operation.effects || []).some(e => e.action === 'backup' ||
+      e.action === 'common-effects-v65' && e.mode === 'backup-static')) trigger.backupV82 = true;
     if ((operation.targets || []).length) {
       trigger.targets = dynamicTargets
         ? (game, source, data) => genericTargetSpecs(operation.targets, operation.effects, {...data,defender:capturedSource(source,data)?.defender,oracleEventPlayer:capturedSource(source,data)?.eventPlayer,oracleSourceCapture:capturedSource(source,data),oracleX:capturedSource(source,data)?.castX})
@@ -4113,7 +4124,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if(operation.kind==='adventure-face'){
         const targets=genericTargetSpecs(operation.targets,operation.effects);
         const additional=operation.additionalCosts?MTG.compileOracleAdditionalCosts(operation.additionalCosts):null;
-        script.adventure={name:operation.name,cost:operation.cost,altCostStr:operation.cost,types:operation.types.join(' '),speed:operation.types.includes('Instant')?'instant':'sorcery',xCost:operation.cost.includes('{X}'),targets,...(operation.omen?{omen:true}:{}),
+        // raw.oracle describes only the permanent. Keep the printed spell
+        // from this same catalog record for target alerts and stack details.
+        const label=operation.name+':';
+        const prefixes=[label,(operation.omen?'Omen':'Adventure')+' — '+label];
+        const lines=(entry.rulesCore||'').split('\n');
+        const faceStart=lines.findIndex(line=>prefixes.some(prefix=>line.startsWith(prefix)));
+        const displayOracle=faceStart<0?'':lines.slice(faceStart).join('\n')
+          .slice(lines[faceStart].indexOf(label)+label.length).trim();
+        script.adventure={name:operation.name,displayOracle,cost:operation.cost,altCostStr:operation.cost,types:operation.types.join(' '),speed:operation.types.includes('Instant')?'instant':'sorcery',xCost:operation.cost.includes('{X}'),targets,...(operation.omen?{omen:true}:{}),
           ...(additional?{castCond:additional.castCond}:{}),
           ...(additional||hasGenericDivision(operation.effects)?{prepareTargets:async ctx=>{if(hasGenericDivision(operation.effects)&&await prepareGenericDivisions(ctx,operation.effects)===false)return false;return additional?additional.prepareTargets({...ctx,strictCostChoices:true}):true;}}:{}),
           resolve:async ctx=>{await runGenericEffects(ctx,operation.effects);}};
@@ -4744,7 +4763,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (abilities.length) script.abilities = [...(script.abilities || []), ...abilities];
     if (attachmentGrants.length) {
       script.oracleAttachmentGrants=attachmentGrants;
+      // Equipment can grant activated abilities alongside a separate stat bonus.
+      const previousGrant=script.attachGrant;
       script.attachGrant = (game, self, host) => {
+        previousGrant?.(game,self,host);
         for (const grant of self.def.oracleAttachmentGrants||attachmentGrants) {
           if(grant.condition&&!genericCondition(game,grant.conditionSubject==='affected'?host:self,grant.condition,self.ctrl))continue;
           const multiplier=grant.multiplier?.kind==='host-colors'?host.colors.length:grant.multiplier?genericCount(game,grant.multiplierSubject==='affected'?host:self,self.ctrl,grant.multiplier):1;
@@ -4993,16 +5015,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // their raw data, definitions and catalog rows. Definitions that already
   // exist keep their identity: cards in play point at them.
   const completionOrder = [];
-  // Keys of `object` in the order of `names`; keys that are not named keep
-  // their relative order after them. The object keeps its identity.
-  const reorderKeys = (object, names) => {
-    const values = new Map(Object.entries(object));
-    for (const key of values.keys()) delete object[key];
-    for (const name of names) if (values.has(name)) { object[name] = values.get(name); values.delete(name); }
-    for (const [key, value] of values) object[key] = value;
+  const publish = (destination, ordered) => {
+    for (const name of Object.keys(destination)) delete destination[name];
+    Object.assign(destination, ordered);
   };
   MTG.beginOracleCatalogCompletion = function () { completingCatalog = true; completionOrder.length = 0; };
-  MTG.finishOracleCatalogCompletion = function () {
+  // The web client can yield between slices. Keep the active table's raw
+  // cards, definitions and index in sync until the final, synchronous swap.
+  function* completeCatalog(incremental) {
     completingCatalog = false;
     const waiting = batches.filter(batch => batch.startupSubset).map(batch => batch.id);
     if (waiting.length) throw new Error(`The complete card catalog is missing ${waiting.length} batch${waiting.length === 1 ? '' : 'es'}: ${waiting.slice(0, 3).join(', ')}.`);
@@ -5014,44 +5034,76 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     batches.sort((a, b) => (arrival.get(a.id) ?? -1) - (arrival.get(b.id) ?? -1));
     const rawDB = MTG.DB;
     if (rawDB && MTG.DEFS) {
-      MTG.applyOracleBatches(rawDB);
-      const names = Object.keys(rawDB.cards).filter(name => !rawDB.cards[name]._oracleBatch);
+      const staged = MTG.applyOracleBatches({ ...rawDB, cards:{...rawDB.cards} });
+      const names = Object.keys(staged.cards).filter(name => !staged.cards[name]._oracleBatch);
       for (const batch of batches) {
-        for (const entry of batch.cards) if (rawDB.cards[entry.raw.name]?._oracleBatch === batch.id) names.push(entry.raw.name);
+        for (const entry of batch.cards) if (staged.cards[entry.raw.name]?._oracleBatch === batch.id) names.push(entry.raw.name);
       }
-      reorderKeys(rawDB.cards, names);
-      const added = {};
-      for (const [name, raw] of Object.entries(rawDB.cards)) {
-        if (!Object.prototype.hasOwnProperty.call(MTG.DEFS, name)) added[name] = raw;
+      const cards = {}, defs = {};
+      const total = names.length;
+      if (incremental) yield ['definitions', 0, total];
+      const size = incremental ? 256 : total || 1;
+      for (let start = 0; start < total; start += size) {
+        const end = Math.min(total, start + size);
+        const added = {};
+        for (let i = start; i < end; i++) {
+          const name = names[i];
+          cards[name] = staged.cards[name];
+          // Reserve this slot even for a new definition. The order of the
+          // dictionaries drives the choices in many interactive card effects.
+          defs[name] = MTG.DEFS[name];
+          if (!Object.hasOwn(MTG.DEFS, name)) added[name] = cards[name];
+        }
+        Object.assign(defs, MTG.buildDefs(added, MTG.SCRIPTS, {
+          registerTypes:start === 0, registerTokens:end === total
+        }));
+        if (incremental) yield ['definitions', end, total];
       }
-      Object.assign(MTG.DEFS, MTG.buildDefs(added, MTG.SCRIPTS));
-      reorderKeys(MTG.DEFS, names);
-      MTG.buildCardCatalog(rawDB, MTG.DEFS);
+      const catalog = yield* buildCatalogRows(cards, defs, incremental);
+      publish(rawDB.cards, cards);
+      rawDB.oracleBatches = staged.oracleBatches;
+      publish(MTG.DEFS, defs);
+      MTG.CARD_CATALOG = catalog;
     }
     catalogComplete = true;
-  };
+  }
+  MTG.finishOracleCatalogCompletion = function () { completeCatalog(false).next(); };
 
-  // The one place that asks for the rest of the catalog. Resolves at once when
-  // nothing was deferred. The page loads the complete batches as modules; a
-  // failed module import cannot be retried in the same document.
+  // All consumers wait for one load. Source modules register on evaluation.
+  // A web build imports a manifest and downloads data before registration;
+  // only a failure at that earlier, uncommitted stage is safe to retry.
   let catalogCompletion = null;
+  const announceCatalog = (event, detail) => {
+    if (typeof window !== 'undefined' && typeof CustomEvent === 'function') {
+      window.dispatchEvent(new CustomEvent('mtg:card-catalog-' + event, {detail}));
+    }
+  };
+  const progress = (phase, completed, total) => announceCatalog('progress', {phase, completed, total});
   MTG.ensureFullCatalog = function () {
     if (catalogComplete) return Promise.resolve(false);
-    if (!catalogCompletion) {
-      const announce = name => {
-        if (typeof window !== 'undefined' && typeof CustomEvent === 'function') window.dispatchEvent(new CustomEvent(name));
-      };
-      catalogCompletion = (async () => {
-        MTG.beginOracleCatalogCompletion();
-        announce('mtg:card-catalog-loading');
-        try {
-          await (MTG.loadFullOracleCatalog ? MTG.loadFullOracleCatalog() : import('../oracle-catalog-full.js'));
+    if (catalogCompletion) return catalogCompletion;
+    catalogCompletion = Promise.resolve().then(async () => {
+      MTG.beginOracleCatalogCompletion();
+      announceCatalog('loading');
+      try {
+        const manifest = await (MTG.loadFullOracleCatalog ? MTG.loadFullOracleCatalog() : import('../oracle-catalog-full.js'));
+        if (manifest?.packs) {
+          const rows = await MTG.CatalogTransfer.download(manifest, progress);
+          await MTG.CatalogTransfer.compile(rows, progress);
+          await MTG.CatalogTransfer.finish(completeCatalog(true), progress);
+        } else {
           MTG.finishOracleCatalogCompletion();
-        } finally { completingCatalog = false; }
-        announce('mtg:card-catalog-complete');
-        return true;
-      })();
-    }
+        }
+      } catch (error) {
+        if (error.catalogRetry) catalogCompletion = null;
+        announceCatalog('error', {retry:!!error.catalogRetry});
+        throw error;
+      } finally {
+        completingCatalog = false;
+      }
+      announceCatalog('complete');
+      return true;
+    });
     return catalogCompletion;
   };
 
@@ -5083,7 +5135,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return `${left}${(raw.subtypes || []).length ? ` — ${raw.subtypes.join(' ')}` : ''}`;
   }
 
-  MTG.buildCardCatalog = function (rawDB, defs) {
+  function* buildCatalogRows(cards, defs, incremental) {
+    const total = incremental ? Object.keys(cards).length : 0;
+    if (incremental) yield ['index', 0, total];
     const imported = new Map();
     for (const batch of batches) {
       for (const entry of batch.cards) imported.set(entry.raw.name, { batch, entry });
@@ -5107,7 +5161,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     const catalog = {};
-    for (const [name, raw] of Object.entries(rawDB.cards || {})) {
+    let count = 0;
+    for (const [name, raw] of Object.entries(cards)) {
       const found = imported.get(name);
       const def = defs && defs[name];
       const reviewed = MTG.REVIEWED_LEGACY_IMPORTS?.[name];
@@ -5140,7 +5195,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         oracleContracts: found ? (found.entry.oracleContracts || []).slice() : [],
         implementationKinds: found ? (found.entry.implementation || []).map(operation => operation.kind) : [],
       }, metadata);
+      if (incremental && ++count % 1024 === 0) yield ['index', count, total];
     }
+    if (incremental) yield ['index', total, total];
+    return catalog;
+  }
+  MTG.buildCardCatalog = function (rawDB, defs) {
+    const catalog = buildCatalogRows(rawDB.cards || {}, defs, false).next().value;
     MTG.CARD_CATALOG = catalog;
     return catalog;
   };
@@ -5157,9 +5218,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   MTG.Game.prototype.canBlock=function(blocker,attacker){
     const player=attacker.attacking instanceof MTG.Player?attacker.attacking:attacker.attacking?.ctrl;
     const walk=keyword=>MTG.oracleLandwalkActiveV15(attacker,blocker,keyword);
-    if(player&&this.lands(player).some(land=>
-      walk('desertwalk')&&land.hasSub('Desert')||walk('artifact landwalk')&&land.is('Artifact')||
-      land.cur?.super?.includes('Snow')&&(walk('snow landwalk')||['Plains','Island','Swamp','Mountain','Forest'].some(type=>land.hasSub(type)&&walk('snow '+type.toLowerCase()+'walk')))))return false;
+    // A pair's landwalk permissions do not depend on which land is checked.
+    // Most attackers have none, so avoid scanning the defender's whole board.
+    if(player){
+      const desert=walk('desertwalk'),artifact=walk('artifact landwalk'),snow=walk('snow landwalk');
+      const types=['Plains','Island','Swamp','Mountain','Forest'].filter(type=>walk('snow '+type.toLowerCase()+'walk'));
+      if((desert||artifact||snow||types.length)&&this.lands(player).some(land=>
+        desert&&land.hasSub('Desert')||artifact&&land.is('Artifact')||
+        land.cur?.super?.includes('Snow')&&(snow||types.some(type=>land.hasSub(type)))))return false;
+    }
     return previousCanBlockV12.call(this,blocker,attacker);
   };
 })();

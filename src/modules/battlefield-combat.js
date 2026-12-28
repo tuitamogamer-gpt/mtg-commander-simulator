@@ -1,5 +1,6 @@
 // Desktop battlefield and mobile Combat share the same declaration drafts.
 // Only explicit confirmation hands a declaration back to the rules engine.
+import { defenseControl, syncDefenseSheet } from './defense-plans.js';
 import { createMobileCombat, finishMobileCombat } from './mobile-combat.js';
 const node = (tag, cls, text) => {
   const item = document.createElement(tag);
@@ -294,6 +295,7 @@ function combatTray(ui, game, root, pd) {
 }
 
 export function renderBattlefieldCombat(ui, game, root) {
+  syncDefenseSheet(ui);
   const pd = ui.pending, active = combatDecision(pd) && pd.boardPeek;
   const undo = combatUndo(ui, pd);
   const mobile = window.matchMedia('(max-width: 900px)').matches;
@@ -441,6 +443,11 @@ export function renderBattlefieldCombat(ui, game, root) {
     title = `${open.length} of ${pd.q.attackers.length} unblocked · ${openPower} power`;
     statState = open.length ? 'open' : 'covered';
     const legal = game.blockDeclarationLegal(pd.q.attackers, blocks);
+    const forecast = defenseControl(ui, game, pd, legal, blocks);
+    if (forecast) {
+      if (pane) pane.querySelector('.ct-mobile-combat-life').after(forecast);
+      else heading.append(forecast);
+    }
     if (!legal) {
       title = `${blocks.length} block${blocks.length === 1 ? '' : 's'} assigned`;
       statState = 'pending';

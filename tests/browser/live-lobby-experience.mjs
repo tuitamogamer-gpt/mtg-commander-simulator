@@ -20,7 +20,8 @@ app.get('/_live-fixture', (_request, response) => response.type('html').send(`<!
 <link rel="stylesheet" href="/src/client-v3.css"><link rel="stylesheet" href="/src/frontend-overhaul.css">
 <link rel="stylesheet" href="/src/setup-experience.css">
 <link rel="stylesheet" href="/src/live-experience.css"></head><body><main id="lobby-root"></main>
-<script src="/src/modules/player-tools.js"></script><script src="/src/modules/deck-explorer.js"></script><script src="/src/modules/multiplayer-ui.js"></script></body></html>`));
+<script src="/src/modules/player-tools.js"></script><script src="/src/modules/deck-explorer.js"></script>
+<script src="/src/modules/public-tables.js"></script><script src="/src/modules/multiplayer-ui.js"></script></body></html>`));
 app.use(express.static(root));
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');

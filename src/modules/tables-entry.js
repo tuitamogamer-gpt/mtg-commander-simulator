@@ -19,7 +19,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (response.status === 404 || !/json/.test(response.headers.get('content-type') || '')) return null;
     if (!response.ok) throw new Error('The room server did not answer.');
     const body = await response.json();
-    return body?.ok && Array.isArray(body.tables) ? body : null;
+    return body?.ok && body.serverTables !== false && Array.isArray(body.tables) ? body : null;
   };
 
   // Seats a newcomer may take: empty ones before the start, a bot's after it.

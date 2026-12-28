@@ -23,7 +23,7 @@
 <meta name="twitter:image" content="https://www.mtgpod.xyz/assets/menu/dragonfall.webp">
 <title>MTG Pod | Play Commander online</title>
 <link rel="icon" href="./assets/menu/pod-mark.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="./assets/menu/dragonfall.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" href="./assets/menu/harbor.webp" type="image/webp" fetchpriority="high">
 <link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-normal.woff2">
 <link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-italic.woff2">
 <link rel="stylesheet" href="./src/public-menu.css">
@@ -80,7 +80,17 @@
 <link rel="stylesheet" href="./src/readable-table.css">
 <link rel="stylesheet" href="./src/public-tables.css">
 <link rel="stylesheet" href="./src/standard.css">
+<link rel="stylesheet" href="./src/standard-gauntlet.css">
+<link rel="stylesheet" href="./src/standard-hands.css">
 <link rel="stylesheet" href="./src/solo-adventure.css">
+<link rel="stylesheet" href="./src/deck-compass.css">
+<link rel="stylesheet" href="./src/deck-atlas.css">
+<link rel="stylesheet" href="./src/table-compass.css">
+<link rel="stylesheet" href="./src/replay-practice.css">
+<link rel="stylesheet" href="./src/turn-trials.css">
+<link rel="stylesheet" href="./src/combat-formations.css">
+<link rel="stylesheet" href="./src/defense-plans.css">
+<link rel="stylesheet" href="./src/table-studio.css">
 <noscript>
 
   <link rel="stylesheet" href="./src/styles.css">
@@ -110,20 +120,18 @@
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
-      <div class="lobby-scene" aria-hidden="true"><img src="./assets/menu/dragonfall.webp" alt="" fetchpriority="high"></div>
+      <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></div>
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker" aria-hidden="true">
-          <img src="./assets/mana/W.svg" alt=""><img src="./assets/mana/U.svg" alt=""><img src="./assets/mana/B.svg" alt=""><img src="./assets/mana/R.svg" alt=""><img src="./assets/mana/G.svg" alt="">
-        </span>
+        <span class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i> 2–4 players</span>
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
-        <p>Play with friends or face up to three AI opponents. Pick from <span data-catalog-decks>180</span> decks or bring your own.</p>
+        <p>Choose a deck or bring your own. Face up to three AI opponents or invite friends to your table.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
           <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
         <div class="solo-formats">
           <button class="adventure-entry" type="button" data-menu-action="adventure" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-crown"></use></svg><b>Solo adventure</b><span>Campaigns &amp; quests</span></button>
-          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>1v1 against AI</span><strong aria-hidden="true">→</strong></button>
+          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>AI duel or Gauntlet</span><strong aria-hidden="true">→</strong></button>
         </div>
         <div class="mainmenu-trust"><span>No account required</span></div>
       </div>

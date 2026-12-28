@@ -182,12 +182,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         resolve: async c2 => { c2.you.channelUntilTurn = c2.g.turnNo; c2.you.channelSource = c2.src; } }); } }] };
   SC['Zimone, All-Questioning'] = { triggers: [{ on: 'endStep', desc: 'Prime Primo', filter: (g, self, d) => d.player === self.ctrl && self.ctrl.turnState.landsEntered > 0 && [2,3,5,7,11,13,17,19,23,29,31].includes(g.lands(self.ctrl).length),
     run: async ctx => { await fractal(ctx.g, ctx.you, ctx.g.lands(ctx.you).length, true); } }] };
-  SC['Altered Ego'] = { xCost: true, uncounterable: true, asEnters: async (g, card) => {
+  SC['Altered Ego'] = { xCost: true, uncounterable: true, asEnters: async (g, card, copyBonus) => {
     const pool = g.creatures().filter(c => c !== card), pick = pool.length ? await card.ctrl.controller.decide(g, { type: 'chooseCards', from: pool, min: 0, max: 1, prompt: 'Altered Ego: copy', aiHint: { kind: 'mirrorCopy' } }) : [];
     const target = pick[0] && pool.includes(pick[0]) ? pick[0] : null, x = card.castMeta?.x || 0;
-    if (!target) { card.def = Object.assign({}, card.def, { etbCounters: { kind: '+1/+1', n: x } }); return; }
-    const base = target.isCopyOf || target.def, baseN = base.etbCounters?.kind === '+1/+1' ? (typeof base.etbCounters.n === 'function' ? base.etbCounters.n(g, card) : base.etbCounters.n || 0) : 0;
-    card.isCopyOf = base; card.def = Object.assign({}, base, { etbCounters: { kind: '+1/+1', n: baseN + x } }); if (base.asEnters) await base.asEnters(g, card);
+    if (!target) return;
+    MTG.OracleV8Copies.copyOnEntry(g, card, target);
+    copyBonus.epoch = card.copyEpoch;
+    copyBonus.plus = x;
+    copyBonus.loyalty = 0;
   } };
   SC['Forgotten Ancient'] = { triggers: [
     { on: 'cast', opt: true, desc: '+1/+1', filter: () => true, run: async ctx => { if (ctx.src.zone === 'battlefield') ctx.g.addCounters(ctx.src, '+1/+1', 1, false, ctx.you); } },

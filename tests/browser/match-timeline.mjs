@@ -43,6 +43,38 @@ try {
   await panel.locator('input').focus();
   await p.keyboard.press('Home');assert.equal(await panel.locator('input').inputValue(),'0');
   await p.keyboard.press('End');assert.equal(await mine.innerText(),'1');
+  // The public board opens at the selected point, and leaves the chart,
+  // its measure, the input decision, and the underlying game intact.
+  const replay=p.getByRole('dialog',{name:'Board replay'});
+  const inspect=panel.locator('.trends-review');
+  const state=()=>p.evaluate(()=>JSON.parse(render_game_to_text()).tableCompass);
+  await inspect.click();
+  await replay.waitFor();
+  assert.equal(await replay.locator('.tr-share').count(),0,'session replays stay private');
+  assert.equal((await state()).session,true);
+  assert.equal((await state()).metric,'lands');
+  assert.equal((await state()).turn,turn);
+  assert.equal((await state()).seats[(await state()).viewer].lands,1);
+  await replay.locator('.tr-prev').click();
+  assert.equal((await state()).turn,turn-1);
+  assert.equal((await state()).seats[(await state()).viewer].lands,0);
+  assert.equal((await state()).winner,null);
+  assert.equal(await replay.locator('[data-permanent]').count(),0);
+  await p.screenshot({path:out+'/board-replay.png'});
+  await p.keyboard.press('Escape');
+  await replay.waitFor({state:'detached'});
+  assert.equal(await panel.evaluate(n=>n.open),true);
+  assert.equal(await inspect.evaluate(n=>n===document.activeElement),true);
+  assert.equal(await mine.innerText(),'1');
+  await panel.locator('input').press('Home');
+  await inspect.click();
+  await replay.waitFor();
+  assert.equal((await state()).turn,1);
+  await replay.locator('input').press('End');
+  assert.equal((await state()).turn,turn);
+  await replay.getByRole('button',{name:'Back to chart'}).click();
+  assert.equal(await panel.locator('input').inputValue(),'0');
+  await panel.locator('input').press('End');
   for(const [width,height] of [[1440,900],[390,844],[320,568],[844,390]]){
     await p.setViewportSize({width,height});await p.waitForTimeout(150);
     assert.equal(await panel.evaluate(n=>[n,n.querySelector('section')].every(el=>el.scrollWidth<=el.clientWidth+1)),true);

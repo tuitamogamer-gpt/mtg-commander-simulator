@@ -7,6 +7,7 @@ import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import express from 'express';
+import {privateTables} from './helpers/solo-app.mjs';
 import {createAccountHandler, MemoryAccountStore} from '../../api/account.js';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -17,7 +18,7 @@ let server, base = process.env.GAME_URL;
 assert.ok(!base || !baseline, 'Public checks must use deployed code');
 mkdirSync(output, {recursive: true});
 if (!base) {
-  const app = express().use('/api/account', createAccountHandler({store: new MemoryAccountStore(), limiter: null}));
+  const app = express().get('/api/ws', privateTables).use('/api/account', createAccountHandler({store: new MemoryAccountStore(), limiter: null}));
   if (baseline) for (const name of ['save-state', 'scripts-pom-objects', 'pom-integration']) {
     app.get(`/src/modules/${name}.js`, (_request, response) => response.sendFile(join(dirname(baseline), `${name}-baseline.js`)));
   }

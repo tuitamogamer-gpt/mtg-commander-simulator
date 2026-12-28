@@ -27,6 +27,16 @@ test('offline bundle contains runtime modules and assets, without server or work
   for (const path of ['index.html', 'logic.js', 'src/app.js', 'src/build-info.js', 'src/data.js', 'mobile/offline.js', 'assets/audio/manifest.json']) {
     await access(join(root, path));
   }
+  // Every public recording has an optional, offline Jump in archive.
+  const practice = join('assets', 'practice');
+  const pods = await readdir(join(repository, 'assets/menu/pods'));
+  const archives = ['00.json', ...pods.filter(name => /^\d{2}\.json$/.test(name))].map(name => name + '.gz').sort();
+  const bundled = await readdir(join(root, practice));
+  assert.deepEqual(bundled.filter(name => name.endsWith('.gz')).sort(), archives);
+  for (const name of archives) {
+    const path = join(practice, name);
+    assert.deepEqual(await readFile(join(root, path)), await readFile(join(repository, path)), path);
+  }
   const metadata = {};
   vm.runInNewContext(await readFile(join(root, 'src/build-info.js'), 'utf8'), metadata);
   assert.equal(Object.isFrozen(metadata.MTG.BUILD_INFO), true);

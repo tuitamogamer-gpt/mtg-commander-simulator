@@ -59,11 +59,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function summary(match) {
     const {bestOf, scores, games, phase, first, chooser, difficulty} = match;
     return {bestOf, scores: scores.slice(), games: games.length, phase, first, chooser, difficulty,
+      ...(match.gauntletId && {gauntletRound:match.round}),
       decks: match.original.map(deck => deck.name)};
   }
   function label(match) {
     const number = match.games.length + Number(['playing','ready'].includes(match.phase));
-    return 'Standard · ' + (match.bestOf === 1 ? 'Bo1' : `G${number} · ${match.scores.join('–')}`);
+    const format = match.gauntletId ? 'Gauntlet ' + match.round + '/5' : 'Standard';
+    return format + ' · ' + (match.bestOf === 1 ? 'Bo1' : `G${number} · ${match.scores.join('–')}`);
   }
   function record(match) {
     if (match.phase !== 'complete') return null;

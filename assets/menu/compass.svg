@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 360 360" fill="none">
+  <defs>
+    <linearGradient id="gold" x2=".74" y2="1">
+      <stop stop-color="#a7743b"/><stop offset=".23" stop-color="#fff0bf"/>
+      <stop offset=".48" stop-color="#dda861"/><stop offset=".75" stop-color="#ffdfa0"/>
+      <stop offset="1" stop-color="#95603a"/>
+    </linearGradient>
+    <radialGradient id="glass">
+      <stop offset=".66" stop-color="#0b1930"/><stop offset=".8" stop-color="#0f263e" stop-opacity=".9"/>
+      <stop offset=".96" stop-color="#071323" stop-opacity=".8"/><stop offset="1" stop-color="#0c172c"/>
+    </radialGradient>
+    <g id="point" stroke="#f9d290">
+      <path d="M180 5l5 20-5 23-5-23z" fill="#142438"/>
+      <path d="M180 5v43l-5-23Z" fill="#ffe0a3" stroke="none"/>
+      <path d="M168 29l12-16 12 16-12 13Z" opacity=".75"/>
+      <path d="M169 53l11 9 11-9" opacity=".7"/>
+      <circle cx="180" cy="53" r="2.25" fill="#ffe3a3"/>
+    </g>
+    <g id="mark">
+      <use xlink:href="#point"/>
+      <path d="M180 18V4m0 0-1 6h2z" stroke="#ffe8b1" transform="rotate(18 180 180)" opacity=".75"/>
+      <path d="M180 24V12l3 5-3 9-3-9 3-5" stroke="#dbc290" transform="rotate(9 180 180)"/>
+      <path d="M180 24V12l3 5-3 9-3-9 3-5" stroke="#dbc290" transform="rotate(-9 180 180)"/>
+      <path d="M180 68l16-12h-32Z" fill="#facd89" opacity=".44"/>
+    </g>
+    <g id="arc">
+      <use xlink:href="#mark"/>
+      <use xlink:href="#mark" transform="rotate(36 180 180)"/>
+      <path d="M180 52l25 23-25-14-25 14Z" stroke="#f8d49a" transform="rotate(18 180 180)"/>
+    </g>
+  </defs>
+  <circle cx="180" cy="180" r="152" fill="url(#glass)" stroke="#916438" stroke-width="4"/>
+  <g stroke="url(#gold)">
+    <circle cx="180" cy="180" r="163" opacity=".55"/>
+    <circle cx="180" cy="180" r="152" stroke-width="2"/>
+    <circle cx="180" cy="180" r="147"/>
+    <circle cx="180" cy="180" r="142" stroke-dasharray=".9 4.0567" stroke-width="5"/>
+    <circle cx="180" cy="180" r="138" stroke-dasharray=".8 16.5416" stroke-width="8"/>
+    <circle cx="180" cy="180" r="132"/>
+    <circle cx="180" cy="180" r="122" opacity=".8"/>
+    <circle cx="180" cy="180" r="113" stroke-width="3"/>
+  </g>
+  <g stroke-width=".86">
+    <use xlink:href="#arc"/>
+    <use xlink:href="#arc" transform="rotate(72 180 180)"/>
+    <use xlink:href="#arc" transform="rotate(144 180 180)"/>
+    <use xlink:href="#arc" transform="rotate(216 180 180)"/>
+    <use xlink:href="#arc" transform="rotate(288 180 180)"/>
+  </g>
+</svg>

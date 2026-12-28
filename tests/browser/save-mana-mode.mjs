@@ -2,15 +2,13 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import express from 'express';
-import {createAccountHandler, MemoryAccountStore} from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = `${root}output/four-hour-2026-10-11/persistence/${process.env.AUDIT_LABEL || 'save-mana-mode'}`;
 mkdirSync(output, {recursive:true});
-const server = express().use('/api/account', createAccountHandler({store:new MemoryAccountStore(),limiter:null}))
-  .use(express.static(root)).listen(0,'127.0.0.1');
+const server = soloApp(root).listen(0,'127.0.0.1');
 await once(server,'listening');
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE ? {executablePath:process.env.CHROMIUM_EXECUTABLE} : {})});

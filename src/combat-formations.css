@@ -1,0 +1,268 @@
+/* Combat Lab shares the harbor palette, with a distinct color for each
+   blocker's path. The letters and numbers carry the same information. */
+.combat-lab {
+  --lab-gold:var(--ds-accent-bright);
+  --lab-line:var(--ds-line-soft);
+  background:var(--ds-table); color:var(--ds-text); border-color:var(--ds-line);
+  box-shadow:0 26px 100px #000c,0 0 0 4px #24314a24;
+}
+.combat-lab header {background:var(--ds-panel); border-bottom:1px solid var(--lab-line)}
+.combat-lab header small {color:var(--ds-muted)}
+.combat-lab .lab-close,.combat-lab .lab-sound {min-width:42px; min-height:42px}
+.combat-lab .lab-close {background:var(--ds-panel-raised); border-color:var(--ds-line)}
+.combat-lab .lab-close:hover {border-color:var(--lab-gold)}
+.combat-lab .lab-modes {display:flex; align-items:stretch; gap:3px; background:var(--ds-panel); padding:5px 6px; border-bottom:1px solid var(--lab-line)}
+.combat-lab .lab-modes button {flex:1; min-height:42px; padding:3px 5px; font-size:13px; color:var(--ds-copy); border:1px solid transparent; border-radius:7px; background:transparent}
+.combat-lab .lab-modes button[aria-pressed=true] {border-color:#e4b77388; color:var(--lab-gold); background:linear-gradient(110deg,#e6c58816,#ffce730c)}
+.combat-lab .lab-modes span {border:1px solid var(--ds-line); padding:1px 6px; margin-left:3px; font-size:11px; border-radius:14px}
+.combat-lab:not(.formation-mode) .formation-host,.combat-lab.formation-mode > :is(.lab-progress,section,.lab-end),
+.combat-lab.formation-mode header small {display:none}
+.combat-lab.formation-mode header > div {margin-right:auto}
+.combat-lab :is(.lab-select,.lab-next) {background:linear-gradient(115deg,var(--lab-gold),var(--ds-accent)); color:var(--ds-accent-ink)}
+.combat-lab .lab-target {background:var(--ds-panel); border-color:var(--ds-line)}
+.combat-lab .lab-target:is(:enabled:hover,.lab-chosen) {background:#232736; border-color:var(--ds-accent)}
+.combat-lab.formation-mode {width:min(976px,calc(100vw - 24px))}
+.formation-host > :is(p,button) {margin:20px}
+.formation-host > button {background:var(--ds-panel); border:1px solid var(--ds-line); padding:10px 16px; border-radius:7px}
+.formation-host [hidden] {display:none!important}
+.fm-top,.fm-counters,.fm-tools,.fm-row,.fm-rank,.fm-gap,.fm-step {display:flex; align-items:center}
+.fm-top {padding:14px 23px 12px; justify-content:space-between; gap:12px; line-height:1.16}
+.fm-top h2 {font-size:clamp(26px,3.1vw,36px); margin-top:2px}
+.fm-counters {gap:8px; flex:none}
+.fm-counters > div {padding:6px 12px; display:grid; place-items:center; gap:1px; min-width:68px; border:1px solid var(--ds-line); border-radius:9px; background:linear-gradient(#1e2d43,#111a2b)}
+.fm-counters span {color:var(--ds-copy); font-size:11px}
+.fm-counters b {font:750 23px/1.16 var(--ds-font-body); font-variant-numeric:tabular-nums}
+.fm-counters i {font:650 14px var(--ds-font-body); opacity:.83}
+.fm-counters .fm-poison {color:#b7eca4}
+.fm-counters .fm-damage {color:#ffb6a6}
+.formation-host :is(small,.fm-rank) {font:700 11px/1.25 var(--ds-font-mono,monospace); color:var(--lab-gold); letter-spacing:.12em; text-transform:uppercase}
+.fm-route {display:flex; align-items:center; justify-content:center; gap:5px; padding:0 22px 14px}
+.formation-host .fm-stage {flex:1; padding:0; min-height:36px; background:var(--ds-panel); border-radius:6px; border:1px solid var(--ds-line-soft); color:var(--ds-copy); font-size:13px}
+.formation-host .fm-stage.solved {color:var(--lab-ice)}
+.fm-stage.solved::after {content:"✓"; padding-left:.35em; font-size:.9em}
+.formation-host .fm-stage[aria-pressed=true] {color:var(--lab-gold); border-color:var(--ds-accent); background:#332c28}
+.fm-scene {display:grid; grid-template-columns:minmax(0,1.82fr) minmax(292px,1fr); align-items:stretch; border-top:1px solid var(--lab-line)}
+.fm-board {
+  --spacing:clamp(10px,1.3vw,16px);
+  --rose:#ffafa1; --first:#8be1d9; --second:#ffcf7c; --third:#c9b3ff;
+  position:relative; display:flex; flex-flow:column; justify-content:center; padding:8px 22px;
+  background:linear-gradient(175deg,#060916cd,#101a2aad 56%,#080d19f5),url(../assets/menu/harbor.webp) center/cover;
+  isolation:isolate; overflow:hidden;
+}
+.fm-board::before {content:""; position:absolute; inset:6% 0; z-index:-1; background:url(../assets/menu/compass.svg) center/contain no-repeat; opacity:.24}
+.fm-row {align-items:stretch; justify-content:center; gap:var(--spacing)}
+.formation-host .fm-rank {height:30px; justify-content:center; gap:13px; color:var(--lab-ice); text-shadow:0 1px 4px #000}
+.formation-host .fm-incoming {color:var(--rose)}
+.fm-rank::before,.fm-rank::after {content:""; height:1px; flex:auto; background:linear-gradient(90deg,transparent,currentColor); opacity:.32}
+.fm-rank::after {transform:rotate(180deg)}
+.fm-gap {justify-content:center; font-size:12px; color:var(--ds-copy); text-shadow:0 1px 3px black; height:clamp(44px,7dvh,68px)}
+.fm-lines {position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:1}
+.fm-wire {stroke:currentColor; stroke-width:2.8; fill:none}
+.fm-wire circle {fill:currentColor; stroke-width:1.5; stroke:#081121}
+.fm-wire .fm-shade {stroke:#070d1be3; stroke-width:7}
+.fm-wire-0 {color:var(--first)}
+.fm-wire-1 {color:var(--second)}
+.fm-wire-2 {color:var(--third)}
+.formation-host .fm-piece {
+  --tone:var(--rose);
+  position:relative; flex:0 0 calc((100% - var(--spacing)*2)/3); min-width:0; padding:0;
+  display:flex; flex-flow:column; align-items:stretch; gap:0; border-radius:11px; overflow:hidden;
+  border:1px solid #5d6980; background:linear-gradient(160deg,#26324a,#0e1726 80%); box-shadow:0 4px 12px #04091288;
+  text-align:center; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent;
+  transition:box-shadow .14s,border-color .14s;
+}
+.formation-host .fm-guard {cursor:grab; touch-action:none}
+.formation-host .fm-guard:active {cursor:grabbing}
+.formation-host .fm-guard[data-i="0"] {--tone:var(--first)}
+.formation-host .fm-guard[data-i="1"] {--tone:var(--second)}
+.formation-host .fm-guard[data-i="2"] {--tone:var(--third)}
+.fm-portrait {position:relative; display:block; overflow:hidden; height:clamp(58px,10dvh,96px); background:var(--ds-panel)}
+.fm-portrait img {position:absolute; top:0; left:-10%; width:120%; height:100%; object-fit:cover; object-position:center 25%; pointer-events:none; max-width:none}
+.fm-portrait::after {content:""; position:absolute; inset:0; background:linear-gradient(transparent 55%,#101827b8); pointer-events:none}
+.fm-portrait :is(strong,.fm-number,.fm-crown) {position:absolute; z-index:1; border-radius:6px; background:#070f1eed; box-shadow:0 1px 5px #0009; border:1px solid var(--tone); font-weight:800; line-height:1.25; font-variant-numeric:tabular-nums}
+.fm-portrait strong {bottom:4px; right:5px; font-size:17px; padding:1px 6px; color:var(--ds-text)}
+.fm-portrait .fm-number {display:grid; place-items:center; left:5px; top:5px; width:24px; height:24px; font-size:13px; background:var(--tone); color:#101321; border-radius:50%}
+.fm-portrait .fm-crown {top:5px; right:5px; font-size:10px; padding:2px 5px; color:var(--lab-gold); border-color:currentColor}
+.fm-name {font-size:13px; line-height:1.2; font-weight:800; padding:7px 5px 0}
+.fm-tags {padding:4px 6px 6px; font-weight:550; line-height:1.25; font-size:11px; color:var(--ds-copy)}
+.fm-tags:empty {padding-top:0}
+.fm-tags::first-letter {text-transform:uppercase}
+.fm-marker {display:block; margin-top:auto; padding:5px 3px; background:#101929; border-top:1px solid #cedcf221; color:var(--tone); font-size:11px}
+.fm-target.restricted:not(.assigned) .fm-marker {color:var(--ds-muted)}
+.fm-target.restricted:not(.assigned) .fm-portrait img {opacity:.64}
+.formation-host .fm-piece.assigned {border-color:var(--tone)}
+.formation-host .fm-piece:is([aria-pressed=true],.over) {border-color:var(--tone); box-shadow:0 0 0 2px var(--tone),0 0 22px #98f0e63b}
+.formation-host .fm-piece.needs-pair .fm-marker {background:#572a2e}
+.fm-piece:is([aria-pressed=true],.over) .fm-marker {background:var(--tone); color:#091327}
+.formation-host .fm-piece:focus-visible {outline-offset:4px}
+
+.fm-controls {display:flex; flex-flow:column; justify-content:center; gap:18px; padding:24px; border-left:1px solid var(--lab-line); background:linear-gradient(162deg,#161f32,#090f1a)}
+.fm-brief h3 {font:600 26px/1.2 Spectral,Georgia,serif; margin:4px 0 8px; letter-spacing:-.03em}
+.fm-controls p {font-size:13px; line-height:1.5; margin:0; color:var(--ds-copy)}
+.fm-feedback {padding:14px; background:#070e19b8; border:1px solid var(--ds-line-soft); border-radius:11px}
+.formation-host .fm-feedback small,.fm-feedback strong {color:var(--lab-ice)}
+.formation-host .fm-feedback[data-tone=warning] small {color:var(--lab-gold)}
+.fm-feedback[data-tone=loss] strong {color:#ffb7a3}
+.fm-feedback strong {display:block; font-size:17px; letter-spacing:-.025em}
+.fm-feedback p {margin-top:6px; font-size:13px}
+.fm-feedback .fm-clue {margin-top:10px; border-top:1px solid var(--ds-line); padding-top:10px; color:var(--lab-gold)}
+.fm-step {justify-content:space-between; gap:6px; margin:8px 0; font-size:12px; font-variant-numeric:tabular-nums}
+.fm-step span {color:var(--ds-muted)}
+.fm-step b {text-align:right; color:var(--ds-text)}
+.fm-buttons {margin-top:auto}
+.fm-tools {gap:6px; margin-bottom:10px}
+.fm-tools button {padding:6px 14px; min-height:40px; background:var(--ds-panel-raised); border:1px solid var(--ds-line); border-radius:7px; font-size:13px}
+.fm-tools [aria-pressed=true] {border-color:var(--ds-accent); color:var(--lab-gold)}
+.fm-progress {color:var(--ds-muted); margin-left:auto; font-size:12px; font-variant-numeric:tabular-nums}
+.formation-host .fm-commit {width:100%; min-height:46px; padding:10px; border:0; border-radius:8px; background:linear-gradient(105deg,var(--lab-gold),var(--ds-accent)); color:var(--ds-accent-ink); font-weight:800; box-shadow:0 2px 12px #efb86615}
+@media(hover:hover) {
+  .combat-lab :is(.fm-stage,.fm-tools button,.lab-modes button):hover {border-color:var(--ds-accent); color:var(--lab-gold)}
+  .formation-host .fm-piece:hover {border-color:var(--tone)}
+  .formation-host .fm-commit:hover {filter:brightness(1.08)}
+}
+@media(min-width:761px) and (max-height:810px), (min-width:761px) and (max-width:890px) {
+  .fm-controls {padding:14px; gap:13px}
+  .fm-top {padding-block:9px}
+  .fm-top h2 {font-size:26px}
+  .fm-route {padding-bottom:8px}
+  .fm-board {padding:4px 14px}
+  .fm-portrait {height:clamp(49px,8.5dvh,78px)}
+  .fm-gap {height:42px}
+  .fm-rank {height:26px}
+  .fm-name {font-size:12px}
+  .fm-feedback {padding:11px}
+  .fm-tools {margin-bottom:8px}
+}
+@media(max-width:760px) {
+  .combat-lab.formation-mode {width:min(550px,calc(100vw - 12px)); max-height:calc(100dvh - 12px)}
+  .combat-lab.formation-mode header {padding:4px 10px}
+  .combat-lab .lab-modes {padding:3px 4px}
+  .combat-lab .lab-modes button {min-height:39px; font-size:12px}
+  .fm-top {padding:9px 12px; gap:8px}
+  .fm-top h2 {font-size:clamp(19px,5.55vw,25px); line-height:1.05}
+  .fm-counters {gap:5px}
+  .fm-counters > div {min-width:48px; padding:3px 6px}
+  .fm-counters span {font-size:10px}
+  .fm-counters b {font-size:18px}
+  .fm-counters i {font-size:12px}
+  .fm-route {gap:4px; padding:0 9px 9px}
+  .formation-host .fm-stage {font-size:12px; min-height:34px}
+  .fm-stage.solved::after {padding-left:1px}
+  .fm-scene {display:flex; flex-direction:column}
+  .fm-board {--spacing:8px; padding:1px 10px}
+  .formation-host :is(small,.fm-rank) {font-size:10px}
+  .formation-host .fm-rank {height:26px}
+  .fm-portrait {height:clamp(50px,8.3dvh,80px)}
+  .fm-portrait strong {font-size:14px; bottom:2px; right:3px; padding:1px 4px}
+  .fm-portrait .fm-number {top:3px; left:3px; width:20px; height:20px; font-size:11px}
+  .fm-portrait .fm-crown {top:3px; right:3px; padding:1px 4px}
+  .fm-name {font-size:clamp(11px,2.9vw,13px); padding:5px 3px 0}
+  .fm-tags {font-size:clamp(10px,2.7vw,12px); padding:3px 3px 5px}
+  .fm-marker {padding:4px 1px; font-size:clamp(10px,2.7vw,12px)}
+  .fm-gap {height:38px; font-size:11px}
+  .fm-controls {display:contents}
+  .fm-brief {display:none}
+  .fm-feedback {padding:10px 14px; background:var(--ds-panel); border-radius:0; border-inline:0}
+  .fm-feedback p {font-size:12px; margin-top:3px; line-height:1.4}
+  .fm-feedback strong {font-size:15px}
+  .fm-step {margin:4px 0}
+  .fm-buttons {position:sticky; bottom:0; display:flex; align-items:center; gap:6px; background:var(--ds-table); border-top:1px solid var(--ds-line-soft); padding:8px 10px; z-index:2}
+  .fm-tools {margin:0; flex:auto}
+  .fm-tools button {min-height:44px; padding-inline:10px; font-size:12px}
+  .fm-progress {font-size:11px; margin-inline:auto}
+  .formation-host .fm-commit {min-height:44px; font-size:13px; width:auto; min-width:34%; padding:8px}
+  .fm-board .fm-piece,.fm-route {scroll-margin-bottom:70px}
+}
+@media(max-width:370px) {
+  .fm-board {--spacing:6px; padding-inline:7px}
+  .fm-tools button {padding-inline:8px}
+  .fm-progress {font-size:10px; line-height:1.2; max-width:38px; text-align:center}
+  .fm-buttons {padding-inline:7px}
+  .fm-top {padding-inline:8px}
+  .fm-name,.fm-tags {overflow-wrap:anywhere}
+}
+@media(max-width:760px) and (max-height:740px) {
+  .fm-portrait {height:44px}
+  .fm-gap {height:34px}
+  .formation-host .fm-rank {height:22px}
+  .fm-top {padding-block:6px}
+  .fm-route {padding-bottom:5px}
+}
+body.reduced-motion .formation-host .fm-piece {transition:none}
+
+/* Keep the field, the currently selected guard and the submit button in
+   view together. The dialog can still scroll for a long explanation. */
+@media(min-width:761px), (max-height:690px) {
+  .combat-lab.formation-mode .lab-modes {position:absolute; inset:0 0 auto; margin:auto; width:min(40%,400px); border:0; padding:0; top:10px; border-radius:8px; outline:1px solid var(--lab-line); gap:2px}
+}
+@media(min-width:761px) and (max-height:770px) {
+  .combat-lab.formation-mode .lab-modes {top:7px}
+}
+@media(max-width:760px) and (max-height:690px) {
+  .combat-lab.formation-mode header > div {display:none}
+  .combat-lab.formation-mode header {justify-content:flex-end; gap:3px; padding:3px 5px}
+  .combat-lab.formation-mode .lab-modes {top:4px; left:5px; right:auto; width:calc(100% - 104px); max-width:345px; margin:0}
+  .combat-lab.formation-mode .lab-modes button {font-size:11px; padding-inline:1px}
+  .combat-lab.formation-mode .lab-modes span {display:none}
+  .fm-top {padding-block:5px}
+  .fm-route {padding-bottom:4px}
+  .formation-host .fm-stage {min-height:30px}
+  .fm-gap {height:30px}
+  .formation-host .fm-rank {height:18px; font-size:9px}
+  .fm-feedback {padding:6px 9px}
+  .fm-buttons {padding-block:5px}
+}
+@media(max-width:760px) and (max-height:600px) {
+  .fm-counters > div {padding-block:1px}
+  .fm-portrait {height:37px}
+  .fm-marker {padding-block:3px}
+  .fm-tags {padding-block:2px 3px; line-height:1.17}
+  .fm-name {padding-top:3px}
+}
+@media(min-width:580px) and (max-height:520px) {
+  .combat-lab.formation-mode {width:min(910px,calc(100vw - 10px)); max-height:calc(100dvh - 10px)}
+  .combat-lab.formation-mode header {padding:3px 8px}
+  .combat-lab.formation-mode .lab-modes {top:3px}
+  .formation-host {display:grid; grid-template-columns:1.45fr minmax(244px,1fr); grid-template-rows:auto auto 1fr}
+  .formation-host > :is(p,button) {grid-column:1/-1}
+  .formation-host .fm-top {grid-column:2; gap:5px; padding:6px 8px}
+  .formation-host .fm-top small,.formation-host .fm-brief {display:none}
+  .formation-host .fm-top h2 {font-size:18px}
+  .fm-counters {gap:3px}
+  .fm-counters > div {padding:2px; min-width:42px}
+  .fm-counters span {font-size:9px}
+  .fm-counters b {font-size:16px}
+  .fm-counters i {font-size:12px}
+  .fm-route {grid-column:2; padding:0 6px 5px; gap:3px}
+  .formation-host .fm-stage {min-height:29px; font-size:11px}
+  .fm-stage.solved::after {padding:0}
+  .fm-scene {display:contents}
+  .formation-host .fm-board {grid-area:1/1/4/2; padding:0 8px; --spacing:7px}
+  .formation-host .fm-rank {height:17px; font-size:9px}
+  .fm-portrait {height:clamp(28px,10dvh,45px)}
+  .fm-portrait .fm-number {left:2px; top:2px; width:16px; height:16px; font-size:10px}
+  .fm-portrait strong {bottom:2px; right:2px; padding:0 3px; font-size:13px}
+  .fm-portrait .fm-crown {border:0; padding:1px 3px; left:22px; top:3px; right:auto; font-size:9px}
+  .fm-name {font-size:11px; padding:4px 2px 0; line-height:1.13; overflow-wrap:anywhere}
+  .fm-tags {font-size:10px; padding:2px 2px 3px; line-height:1.15; overflow-wrap:anywhere}
+  .fm-marker {font-size:10px; padding:3px 0}
+  .fm-gap {height:32px; font-size:11px}
+  .fm-controls {grid-column:2; display:flex; padding:0; gap:4px; justify-content:flex-start}
+  .fm-feedback {margin:0; padding:7px; border-radius:0}
+  .fm-feedback strong {font-size:13px}
+  .fm-feedback p,.fm-step {font-size:11px; line-height:1.35; margin:3px 0 0}
+  .fm-buttons {position:sticky; bottom:0; margin-top:auto; background:var(--ds-table); padding:5px; display:grid; gap:5px}
+  .fm-tools {margin:0}
+  .fm-tools button,.formation-host .fm-commit {min-height:36px; padding:6px 10px; font-size:12px}
+}
+
+@media(max-width:579px) and (max-height:600px) {
+  .fm-portrait .fm-crown {top:4px; right:auto; left:25px; font-size:9px; padding:1px 3px; border:0}
+}
+@media(min-width:580px) and (max-height:354px) {
+  .formation-host .fm-rank {height:14px}
+  .fm-marker {padding:1px 0}
+  .fm-gap {height:25px}
+  .fm-portrait {height:29px}
+  .fm-name {padding-top:3px}
+}

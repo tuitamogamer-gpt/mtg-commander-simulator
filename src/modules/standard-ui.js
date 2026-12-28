@@ -5,6 +5,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 (function (U) {
   if (typeof document === 'undefined') return;
   const M = U.StandardMatch;
+  const G = U.StandardGauntlet, store = U.StandardGauntletStore;
   const root = () => document.querySelector('#setup');
   const get = selector => root().querySelector(selector);
   const owner = () => globalThis.MTGAccount?.user?.id || 'guest';
@@ -78,6 +79,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   U.standardViewState = () => ({
     mode: 'standard', view: state?.view, seats: state?.selection, bestOf: state?.bestOf,
     match: state?.match ? M.summary(state.match) : null, saved: state?.lists?.length,
+    practice: U.StandardHands.view(),
+    ...(state?.view === 'gauntlet' && {gauntlet: runSummary()}),
     modal: get('dialog[open] h2')?.textContent, errors: get('[role=alert]')?.textContent || '',
   });
 
@@ -93,7 +96,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     target.removeAttribute('aria-busy');
     target.innerHTML = '<div class="std-wait">Loading Standard decks…</div>';
     try {
-      await U.ensureFullCatalog();
+      await U.CatalogTransfer.withProgress(get('.std-wait'));
       U.installStandardCards();
       // A browser with storage disabled can still play all the built-in decks.
       await U.StandardImages.load(owner()).catch(() => {});
@@ -108,33 +111,50 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       state = { owner: owner(), presets, lists, selection, filter: '', style: '', color: '', source: '', seat: 0,
         bestOf: preferences.bestOf === 3 ? 3 : 1,
         difficulty: difficulty.some(([d]) => d === preferences.difficulty) ? preferences.difficulty : 'normal' };
-      lobby();
+      if (new URLSearchParams(location.search).get('gauntlet') === '1') gauntlet();
+      else lobby();
     } catch (error) {
-      target.innerHTML = `<div class="std-wait" role="alert">${esc(error.message)} ${btn('home','Main menu')}</div>`;
-      get('button').onclick = goHome;
-      console.error(error);
+      target.innerHTML = `<div class="std-wait" role="alert"><p>${esc(error.message)}</p>
+        ${error.catalogRetry ? btn('retry','Try again') : ''} ${btn('home','Main menu')}</div>`;
+      get('[data-std="home"]').onclick = goHome;
+      if (error.catalogRetry) {
+        const retry = get('[data-std="retry"]');
+        retry.onclick = () => U.showStandard();
+        retry.focus();
+      } else console.error(error);
     }
   };
   function goHome() {
     U.StandardImages.release();
     const url = new URL(location.href);
     url.searchParams.delete('format');
+    url.searchParams.delete('gauntlet');
     history.replaceState(null, '', url);
     U.showMainMenu();
   }
   function view(name, body) {
     state.view = name;
+    const url = new URL(location.href);
+    if (name === 'gauntlet' || (name === 'board' && state.match?.gauntletId)) {
+      url.searchParams.set('format','standard');
+      url.searchParams.set('gauntlet','1');
+    } else url.searchParams.delete('gauntlet');
+    if (url.href !== location.href) history.replaceState(history.state,'',url);
+    const boardingRun = name === 'board' && state.match?.gauntletId;
+    const back = name === 'play' ? 'home' : boardingRun ? 'gauntlet' : 'back';
     const target = root();
     target.innerHTML = `<main class="std-shell">
       <header class="std-nav">
-        ${btn(name === 'play' ? 'home' : 'back', '<img src="./assets/menu/pod-mark.svg" alt="" width="32" height="36">MTG <em>Pod</em>', 'std-brand')}
-        ${name === 'board' ? '<span>Sideboard between games</span>' :
-           `<nav aria-label="Standard">${btn('back','Play',name==='play'?'on':'')}${btn('build','Deck builder',name==='edit'?'on':'')}${btn('stats','Matchups',name==='stats'?'on':'')}</nav>`}
-        ${btn(name === 'play' ? 'home' : 'back', name === 'play' ? '← Main menu' : '← Standard', 'std-back')}
+        ${btn(back, '<img src="./assets/menu/pod-mark.svg" alt="" width="32" height="36">MTG <em>Pod</em>', 'std-brand')}
+        ${name === 'board' ? `<span>${boardingRun ? 'Gauntlet · Round ' + state.match.round + ' of 5' : 'Sideboard between games'}</span>` :
+           `<nav aria-label="Standard">${btn('back','Play',name==='play'?'on':'')}${btn('gauntlet','Gauntlet',name==='gauntlet'?'on':'')}${btn('build','Deck builder',name==='edit'?'on':'')}${btn('stats','Matchups',name==='stats'?'on':'')}</nav>`}
+        ${btn(back, name === 'play' ? '← Main menu' : boardingRun ? '← Gauntlet' : '← Standard', 'std-back')}
       </header>
       <div class="std-notice" role="alert"></div>
       ${body}
     </main>`;
+    get('.std-nav .on')?.setAttribute('aria-current','page');
+    get('.std-brand').setAttribute('aria-label',name === 'play' ? 'Main menu' : boardingRun ? 'Back to Gauntlet' : 'Back to Standard');
     get('.std-shell').onclick = event => {
       const control = event.target.closest('[data-std]');
       if (!control || !target.contains(control)) return;
@@ -163,8 +183,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return d;
   }
   function preference(key, options) {
-    return `<div class="std-options">${options.map(([value,label]) => btn(key + ':' + value, label,
-      value === state[key] ? 'on' : '')).join('')}</div>`;
+    return `<div class="std-options">${options.map(([value,label]) =>
+      `<button type="button" data-std="${key}:${value}" class="${value===state[key]?'on':''}" aria-pressed="${value===state[key]}">${label}</button>`
+    ).join('')}</div>`;
   }
   function seatView(id) {
     const deck = pick(id);
@@ -184,12 +205,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   function lobby() {
     state.match = null;
     state.editor = null;
+    const saved = store.read(state.owner).run;
+    const ongoing = saved?.phase === 'active';
     view('play', `<section class="std-title"><div><small>SOLO &nbsp; / &nbsp; 1 VS 1</small><h1>Standard</h1></div>
         <div class="std-tools">${btn('images','Card images') + btn('import','Import list') + btn('build','+ New deck')}</div></section>
       <div class="std-duel" id="std-duel"></div>
       <section class="std-settings"><div><small>Match</small>${preference('bestOf',modes)}</div>
         <div><small>AI difficulty</small>${preference('difficulty',difficulty)}</div>
         ${btn('start','Start match &nbsp; →','std-primary')}</section>
+      ${btn('gauntlet', U.icon('crown') + (ongoing
+        ? `<b>Continue Gauntlet</b><span>Round ${saved.wins+1} of 5 · ${esc(saved.human.name)}${saved.checkpoint?' · Sideboard':''}</span>`
+        : '<b>Gauntlet</b><span>Beat five rival decks before your second loss.</span>') + U.icon('arrow'),'std-run-link')}
       <div class="std-list-head"><div><h2 id="std-pick"></h2><small id="std-count" role="status"></small></div>
         <div class="std-tools"><input id="std-search" type="search" aria-label="Search decks or cards" placeholder="Deck or card" value="${esc(state.filter)}">
         <select id="std-source" aria-label="Deck source">${opts([['','All decks'],['preset','Precons'],['saved','My decks']],state.source)}</select>
@@ -269,14 +295,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return `<h3>${title} · ${count(cards)}</h3>` + ordered.map(c =>
         btn('card:'+c.name, `<b>${c.n}</b><span>${esc(c.name)}</span><span class="std-cost">${U.manaCostHTML(cost(c))}</span>`,'std-line')).join('');
     };
-    const actions = errors.length ? '' : btn('use-list:'+seat,seat ? 'Use for AI' : 'Use this deck','std-primary');
+    const readOnly = state.view === 'gauntlet';
+    const round = readOnly ? state.run.opponents.indexOf(d) + 1 : 0;
+    const results = round ? state.run.results.filter(row=>row.round===round) : [];
+    const actions = errors.length ? '' : (readOnly ? '' : btn('use-list:'+seat,seat ? 'Use for AI' : 'Use this deck','std-primary')) +
+      btn('practice:list','Practice hand');
     const dialog = modal(d.name,`<div class="std-tools">${mana(d.colors)} ${esc(descriptor(d))}</div>
+      ${results.length ? '<h3>Your results against this rival</h3>' + results.map(row=>
+        `<p>${cap(row.result)} · ${row.wins}–${row.losses}${row.draws ? '–'+row.draws : ''} · ${row.turns} ${row.turns===1?'turn':'turns'}</p>`).join('') : ''}
       ${errors.length?`<p class="std-errors">${esc(errors.join(' '))}</p>`:''}
       <div class="std-plan"><div>${d.description?`<p>${esc(d.description)}</p>`:''}
         ${d.opening?`<p><b>Opening hand</b> ${esc(d.opening)}</p>`:''}</div>
         <div class="std-analysis"><b>Mana curve</b><div class="std-curve">${curve}</div>
           <small>${lands} lands · ${average.toFixed(2)} average mana value</small></div></div>
-      <div class="std-tools">${actions + btn('copy','Copy list') + btn('customize','Open in builder')}</div>
+      <div class="std-tools">${actions + btn('copy','Copy list') + (readOnly ? '' : btn('customize','Open in builder'))}</div>
       <div class="std-piles"><div>${pile('Creatures',creatures) + pile('Other spells',spells)}</div>
         <div>${pile('Lands',landRows) + pile('Sideboard',d.sideboard)}</div></div>`);
     dialog.classList.add('std-decklist');
@@ -379,7 +411,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     state.editor = { d, boarding, dirty: false, page: 0 };
     view(boarding ? 'board' : 'edit', `<section class="std-title"><div><small>${boarding ? 'YOU ' + m.scores.join(' – ') + ' AI' : 'STANDARD'}</small>
       <h1>${boarding?'Sideboard':'Deck builder'}</h1></div>
-      <div class="std-tools">${boarding ? btn('reset','Undo swaps') + btn('next','Continue to game '+(m.games.length+1),'std-primary')
+      <div class="std-tools">${btn('practice:editor','Practice hand')}${boarding ? btn('suggest','Suggest swaps') + btn('reset','Undo swaps') + btn('next','Continue to game '+(m.games.length+1),'std-primary')
         : btn('export','Export') + btn('save','Save deck','std-primary')}</div></section>
       ${boarding?`<p>${esc(d.name)} against ${esc(m.original[1].name)} · Move cards between the two lists. The AI also adjusts its deck.</p>`:
         `<div class="std-fields"><label>Deck name<input id="std-name" maxlength="80" value="${esc(d.name)}" placeholder="My Standard deck"></label>
@@ -401,6 +433,43 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       };
       showResults();
     }
+    renderPiles();
+  }
+  function suggestSwaps() {
+    const [original, rival] = state.match.original;
+    const {standardArchetype,colors} = rival;
+    const proposal = U.StandardDecks.sideboard(original,{standardArchetype,colors});
+    const editor = state.editor;
+    const current = editor.d;
+    // Show the exact difference from the editable list, including manual
+    // swaps. Repeated previews always start from the registered deck.
+    const changes = (a,b) => {
+      const quantities = new Map(b.cards.map(c=>[c.name,c.n]));
+      return a.cards.map(({name,n})=>({name,n:n-(quantities.get(name)||0)})).filter(c=>c.n>0);
+    };
+    const incoming = changes(proposal,current), outgoing = changes(current,proposal);
+    const group = (name,rows) => rows.length ? `<div><h3>${name} · ${count(rows)}</h3>${rows.map(c=>
+      btn('card:'+c.name,`<b>${c.n}</b><span>${esc(c.name)}</span><span class="std-cost">${U.manaCostHTML(U.DEFS[c.name].cost || '')}</span>`,'std-line')
+    ).join('')}</div>` : '';
+    const different = incoming.length || outgoing.length;
+    const preview = modal('Suggested swaps', `
+      <div class="std-tools">${mana(colors)} <b>${esc(rival.name)} · ${cap(standardArchetype)}</b></div>
+      <p>${scoutTips[standardArchetype]}</p>
+      ${different ? `<p>This plan uses the rival’s colors and strategy. Swaps last for this match only.</p>
+        <div class="std-piles">${group('Into main deck',incoming)}${group('Into sideboard',outgoing)}</div>
+        <p>${descriptor(proposal)}</p>` : '<p>No changes suggested for this lineup.</p>'}
+      <div class="std-tools">${different ? btn('apply-swaps','Apply swaps','std-primary') : ''}${btn('close','Keep current list')}</div>`);
+    preview.classList.add('std-decklist','std-suggestion');
+    editor.proposal = proposal;
+  }
+  function applySwaps() {
+    const editor = state.editor;
+    editor.beforeProposal = {d:editor.d,dirty:editor.dirty};
+    editor.d = editor.proposal;
+    editor.dirty = true;
+    get('dialog[open]').close();
+    get('[data-std="reset"]').textContent = 'Undo suggestion';
+    get('.std-notice').textContent = '';
     renderPiles();
   }
   function showResults() {
@@ -442,6 +511,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     get('.std-validation').classList.toggle('valid', v.ok);
     get('.std-validation').textContent = v.ok ? '✓ Legal in Standard · ' + descriptor(v.deck) : v.errors.join(' ');
     get(boarding?'[data-std="next"]':'[data-std="save"]').disabled = !v.ok;
+    get('[data-std="practice:editor"]').disabled = !v.ok;
   }
   function updatePile(action,value) {
     const e = state.editor;
@@ -462,6 +532,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     get('.std-notice').textContent = '';
     e.dirty = true;
+    if (e.beforeProposal) {
+      delete e.beforeProposal;
+      get('[data-std="reset"]').textContent = 'Undo swaps';
+    }
     const offsets = [...root().querySelectorAll('.std-edit>section .std-rows')].map(n=>n.scrollTop);
     renderPiles();
     root().querySelectorAll('.std-edit>section .std-rows').forEach((n,i)=>n.scrollTop=offsets[i]);
@@ -478,6 +552,108 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     state.seat = 1;
     state.filter = state.style = state.color = state.source = '';
     lobby();
+  }
+
+  const scoutTips = {
+    aggro: 'Look for an early blocker or cheap removal. Protect your life total before spending mana on a bigger threat.',
+    tempo: 'Leave mana for a second play if your first spell gets countered or a creature returns to your hand.',
+    midrange: 'Plan for a long game. Trade early and keep an answer for the threat that can take over the board.',
+    ramp: 'Pressure them before their big spells come online. Removing an early mana creature can buy an extra turn.',
+    combo: 'Save interaction for the pieces that work together. Keep attacking while they assemble their combo.',
+    control: 'Make them answer one threat at a time. Keep a creature in hand to rebuild after a board wipe.',
+  };
+  function runSummary() {
+    const r = state.run;
+    return {phase:state.preview ? 'preview' : r.phase, deck:r.human.name, bestOf:r.bestOf, difficulty:r.difficulty,
+      wins:r.wins, losses:r.losses, draws:r.draws, opponents:r.opponents.map(d=>d.name),
+      checkpoint:r.checkpoint ? M.summary(r.checkpoint) : null};
+  }
+  function gauntlet(newRun = false, keepRivals = []) {
+    const {run,history,invalid} = store.read(state.owner);
+    state.preview = !run || (newRun && run.phase !== 'active');
+    state.match = state.editor = null;
+    state.run = state.preview ? G.create({human:pick(0), presets:state.presets, keepRivals,
+      bestOf:state.bestOf, difficulty:state.difficulty}) : run;
+    const r = state.run;
+    const ready = state.preview;
+    const done = r.phase !== 'active';
+    const rival = r.opponents[r.wins];
+    const checkpoint = r.checkpoint;
+    const retry = r.results.at(-1)?.round === r.wins + 1;
+    const heading = ready ? 'Gauntlet' : done ? (r.phase === 'won' ? 'Cup won' : 'Run over') : esc(rival.name);
+    const action = ready ? 'Start run' : done ? 'New run' : checkpoint
+      ? 'Sideboard for game ' + (checkpoint.games.length + 1) : (retry ? 'Retry' : 'Play') + ' round ' + (r.wins+1);
+    const label = ready ? 'Standard &nbsp; / &nbsp; Solo' : 'Gauntlet &nbsp; / &nbsp; ' +
+      (done ? 'Final result' : 'Round ' + (r.wins+1) + ' of 5') + ' &nbsp; / &nbsp; ' + cap(r.difficulty) + ' · Bo' + r.bestOf;
+    const tip = ready ? 'Beat five rivals with one deck to win the cup. Your second match loss ends the run.'
+      : done ? esc(r.human.name) + (r.phase === 'won'
+        ? r.losses ? ' took the cup on the last chance.' : ' beat all five rivals without a loss.'
+        : ' fell to ' + esc(rival.name) + ' in round ' + (r.wins+1) + '.')
+      : (checkpoint ? 'Match score ' + checkpoint.scores.join('–') + '. ' : '') + scoutTips[rival.standardArchetype];
+    const score = ready ? '' : `<div class="std-run-score">
+        <b>${r.wins} / 5</b> won <i></i> <b>${r.losses} / 2</b> lost
+        ${r.draws ? '<i></i><b>' + r.draws + '</b> drawn' : ''}</div>`;
+    const player = ready ? `<label>Your deck<select id="std-run-deck">${opts(decks().filter(d=>U.StandardDecks.validate(d).ok)
+      .map(d=>[d.id,d.name]),r.human.id)}</select></label>`
+      : `<div><small>Registered deck</small><strong>${mana(r.human.colors)}${esc(r.human.name)}</strong></div>`;
+    const field = r.opponents.map((d,i) => {
+      const [art] = previews(d);
+      const current = !ready && !done && i === r.wins;
+      const results = r.results.filter(x=>x.round===i+1);
+      const status = i < r.wins ? 'Won' : current ? (checkpoint ? 'Sideboard' : retry ? 'Retry' : 'Up next') :
+        r.phase==='lost' && i===r.wins ? 'Lost' : 'View list';
+      const scores = results.slice(-2).map(x=>x.result==='draw'?'Draw':x.wins+'–'+x.losses).join(' / ');
+      return `<li><button type="button" data-std="scout:${i}" class="art-${skin(d)} ${i<r.wins?'cleared':''}"
+          ${current?'aria-current="step"':''}>
+          <span class="std-run-art">${art?`<img alt="" src="${esc(art)}">`:''}<b>0${i+1}</b></span>
+          <span class="std-run-deck"><small>${mana(d.colors)}${esc(cap(d.standardArchetype))}</small>
+            <strong>${esc(d.name)}</strong></span>
+          <span class="std-run-status">${status} ${scores ? '<b>'+scores+'</b>' : U.icon('arrow')}</span>
+        </button></li>`;
+    }).join('');
+    const archive = history.length ? `<details class="std-run-archive"><summary>Recent runs · ${history.filter(x=>x.wins===5).length} of ${history.length} won</summary>
+      <div class="std-scroll"><table><thead><tr><th>Deck</th><th>Result</th><th>Match</th><th>Finished</th></tr></thead>
+      <tbody>${history.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.wins===5?U.icon('crown')+' ':''}${x.wins}–${x.losses}</td>
+        <td>${cap(x.difficulty)} · Bo${x.bestOf}</td><td>${esc(new Date(x.finishedAt).toLocaleDateString())}</td></tr>`).join('')}</tbody></table></div></details>` : '';
+    view('gauntlet', `<section class="std-run-hero ${r.phase}">
+        <small>${U.icon('crown')}${label}</small><h1>${heading}</h1>
+        <p>${tip}</p>${score}
+        ${btn(done?'new-run':'run-play', action + ' &nbsp; →','std-primary')}
+      </section>
+      <section class="std-run-registration">
+        ${player}
+        <div class="std-tools">${btn('registered','View list') + btn('practice:run','Practice hand')}</div>
+        ${ready ? `<div><small>Match</small>${preference('bestOf',modes)}</div>
+        <div><small>AI difficulty</small>${preference('difficulty',difficulty)}</div>` :
+        done ? btn('stats','Matchups') : btn('abandon','Abandon run','std-abandon')}
+      </section>
+      <div class="std-run-heading"><h2 id="std-rival-title">Your rivals</h2>
+        ${ready ? btn('shuffle-rivals','Shuffle rivals') : '<small>Select a deck to scout it</small>'}</div>
+      <ol class="std-rivals" aria-labelledby="std-rival-title">${field}</ol>
+      <p class="std-run-note">${done ? 'Select a rival for scores and turns. Matchups includes every completed match.' :
+        (ready ? 'Your deck and settings lock when you start. ' : '') + 'Retry the same rival after a draw or your first loss. This browser saves each finished game. Leaving mid-game restarts that game.'}</p>
+      ${archive}`);
+    if (ready) get('#std-run-deck').onchange = event => {
+      state.selection[0] = event.target.value;
+      gauntlet(true,r.opponents);
+      get('#std-run-deck')?.focus({preventScroll:true});
+    };
+    if (invalid) notify('The last run could not be restored. Its data or decks are no longer valid. Starting a run will replace it.');
+  }
+
+  function playRound() {
+    const r = state.run;
+    if (state.preview) {
+      r.startedAt = Date.now();
+      store.enter(state.owner,r);
+      const {selection,bestOf,difficulty} = state;
+      U.writePreference(local('setup',state.owner), {selection,bestOf,difficulty});
+      gauntlet();
+    } else store.current(state.owner,r);
+    const m = state.match = G.match(r);
+    m.owner = state.owner;
+    if (m.phase === 'sideboard') return edit(m.decks[0],true);
+    chooseFirst();
   }
 
   function matchups() {
@@ -527,6 +703,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
   function begin(play) {
     const match = state.match;
+    if (match.gauntletId) {
+      try {
+        store.current(state.owner,state.run);
+        match.gauntletSeed = G.gameSeed(state.run);
+      } catch (error) {
+        gauntlet();
+        return notify(error.message);
+      }
+    }
     const first = M.begin(match,play);
     get('dialog[open]')?.close();
     try {
@@ -540,15 +725,26 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       throw error;
     }
   }
-  U.finishStandardGame = function (ui) {
-    const m = ui.standardMatch;
-    const winner = ui.game.winner;
-    if (!M.finish(m, winner ? Number(winner !== ui.me) : null, ui.game.turnNo)) return;
+  function saveResult(m) {
+    if (m.gauntletId) {
+      try {
+        state.run = store.record(m);
+        m.saveError = '';
+      } catch (error) {
+        m.saveError = error.message;
+        return;
+      }
+    }
     const entry = M.record(m);
     if (entry) {
       const history = [entry,...rows('matches',m.owner).filter(x=>x.id!==entry.id)].slice(0,1000);
       m.saved = U.writePreference(local('matches',m.owner),history);
     }
+  }
+  U.finishStandardGame = function (ui) {
+    const m = ui.standardMatch;
+    const winner = ui.game.winner;
+    if (M.finish(m, winner ? Number(winner !== ui.me) : null, ui.game.turnNo)) saveResult(m);
   };
   U.concedeStandardGame = async ui => {
     if (!ui.standardMatch || ui.game.gameOver || window._ui !== ui) return;
@@ -564,26 +760,41 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (m.phase === 'playing') U.finishStandardGame(ui);
     const done = m.phase === 'complete';
     const [a,b] = m.scores;
-    head.querySelector('.recaptitle span').textContent = 'STANDARD · GAME ' + m.games.length + ' · YOU ' + a + ' – ' + b + ' AI';
+    const run = m.gauntletId && state.run;
+    const title = run ? 'GAUNTLET ' + m.round + '/5' : 'STANDARD';
+    head.querySelector('.recaptitle span').textContent = title + ' · GAME ' + m.games.length + ' · YOU ' + a + ' – ' + b + ' AI';
     head.querySelector('.gameover').textContent = done
       ? a === b ? 'Match drawn' : a > b ? 'You won the match' : 'AI won the match'
       : !ui.game.winner ? 'Game drawn' : ui.game.winner === ui.me ? 'You won this game' : 'AI won this game';
-    head.querySelector('.recaptitle p').textContent = m.games.map((g,i) =>
+    const progress = run && done ? (run.phase === 'won' ? 'Cup won' : run.phase === 'lost' ? 'Run over'
+      : (a>b?'Next':'Retry') + ' · ' + run.opponents[run.wins].name) + ' · ' + run.wins + '–' + run.losses : '';
+    head.querySelector('.recaptitle p').textContent = m.saveError || (progress ? progress + '   /   ' : '') + m.games.map((g,i) =>
       'G' + (i+1) + ' ' + (g.winner === null ? 'Draw' : g.winner ? 'Loss' : 'Win') + ' · ' + g.turns + (g.turns===1 ? ' turn' : ' turns')).join('   /   ')
-      + (m.saved === false ? ' · Could not save this result' : '');
-    const action = (title,callback) => {
+      + (m.saved === false ? ' · Could not save to Matchups' : '');
+    const action = (title,callback,leaveTable = true) => {
       const button = document.createElement('button');
       button.className = actions.children.length ? 'pbtn' : 'pbtn primary';
       button.textContent = title;
       button.onclick = () => {
         if (ui !== window._ui) return;
+        if (!leaveTable) return callback();
         retireTable();
         if (active()) callback();
         else void U.showStandard();
       };
       actions.append(button);
     };
-    if (done) {
+    if (m.saveError) {
+      action('Retry save', () => {
+        if (!m.saveError) return;
+        saveResult(m);
+        ui.render();
+      }, false);
+      action('Back to Gauntlet', () => gauntlet());
+    } else if (run) {
+      if (!done) action('Sideboard for game '+(m.games.length+1), () => edit(m.decks[0],true));
+      action(done && run.phase !== 'active' ? 'Run results' : 'Back to Gauntlet', () => gauntlet());
+    } else if (done) {
       action('Rematch', () => { lobby(); start(); });
       action('Matchups',matchups);
     } else action('Sideboard for game '+(m.games.length+1), () => edit(m.decks[0],true));
@@ -594,14 +805,30 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const [act,...rest] = code.split(':');
     const arg = rest.join(':'), id = Number(arg);
     const e = state.editor;
-    if (['back','home','build','stats'].includes(act)) {
-      if (e?.boarding && !confirm('Leave this unfinished match? It will not count in your results.')) return;
+    if (['back','home','build','stats','gauntlet'].includes(act)) {
+      if (e?.boarding && state.match?.gauntletId) {
+        if (e.dirty && !confirm('Discard these swaps? You can resume at the sideboard.')) return;
+      } else if (e?.boarding && !confirm('Leave this unfinished match? It will not count in your results.')) return;
       if (!e?.boarding && e?.dirty && !confirm('Discard unsaved changes?')) return;
       state.editor = null;
     }
     switch (act) {
       case 'home': return goHome();
       case 'back': return lobby();
+      case 'gauntlet': return gauntlet();
+      case 'new-run': return gauntlet(true);
+      case 'shuffle-rivals':
+        gauntlet(true);
+        return get('[data-std="shuffle-rivals"]')?.focus({preventScroll:true});
+      case 'abandon':
+        if (!confirm('Abandon this Gauntlet? You will lose this run. Completed matches stay in Matchups.')) return;
+        store.abandon(state.owner,state.run);
+        return gauntlet();
+      case 'registered': return showList(state.run.human);
+      case 'scout': return showList(state.run.opponents[id]);
+      case 'run-play': return playRound();
+      case 'practice':
+        return U.StandardHands.open(arg === 'editor' ? e.d : arg === 'run' ? state.run.human : state.inspected, {esc});
       case 'stats': return matchups();
       case 'build': return edit();
       case 'edit': return edit(decks()[id]);
@@ -645,7 +872,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       case 'bestOf':
       case 'difficulty': {
         state[act] = act === 'difficulty' ? arg : id;
-        for (const option of root().querySelectorAll('[data-std^="'+act+':"]')) option.classList.toggle('on',option.dataset.std===code);
+        if (state.view === 'gauntlet' && state.preview) state.run[act] = state[act];
+        for (const option of root().querySelectorAll('[data-std^="'+act+':"]')) {
+          option.classList.toggle('on',option.dataset.std===code);
+          option.setAttribute('aria-pressed',String(option.dataset.std===code));
+        }
         return;
       }
       case 'start': return start();
@@ -659,7 +890,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       case 'more':
       case 'prev': e.page += act === 'more' ? 1 : -1; return showResults();
       case 'add': case 'side': case 'sub-main': case 'sub-side': case 'move-main': case 'move-side': return updatePile(act,arg);
-      case 'reset': return edit(state.match.decks[0],true);
+      case 'suggest': return suggestSwaps();
+      case 'apply-swaps': return applySwaps();
+      case 'reset':
+        if (!e.beforeProposal) return edit(state.match.decks[0],true);
+        Object.assign(e,e.beforeProposal);
+        delete e.beforeProposal;
+        get('[data-std="reset"]').textContent = 'Undo swaps';
+        return renderPiles();
       case 'next': M.board(state.match,e.d); return chooseFirst();
     }
   }

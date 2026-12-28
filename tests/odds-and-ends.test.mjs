@@ -5,7 +5,11 @@ import {buildIntake} from '../scripts/import-odds-and-ends.mjs';
 
 test('Odds and Ends preserves all three independent source lists and passes runtime import checks',()=>{
   const {deck,validation}=buildIntake(M);
-  assert.deepEqual(JSON.parse(JSON.stringify(M.DECKS[deck.name])),JSON.parse(JSON.stringify(deck)));
+  // The archived intake stays unchanged. initData adds release metadata
+  // only to the live deck selector (including Secret Lair order dates).
+  const plain=value=>JSON.parse(JSON.stringify(value));
+  assert.deepEqual(plain(M.RAW_DATA.decks.find(d=>d.name===deck.name)),plain(deck));
+  assert.deepEqual(plain(M.DECKS[deck.name]),{...plain(deck),releaseDate:'2026-09-28',preview:false});
   assert.equal(validation.summary.inputCards,100);
   assert.equal(validation.summary.engineCertified,91);
   assert.equal(validation.interactions.unsupported.length,0);

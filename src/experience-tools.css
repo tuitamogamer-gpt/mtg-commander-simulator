@@ -191,3 +191,14 @@ body.reduced-motion :is(.modal, .quickmenu, .commandpalette) .pbtn:not(:disabled
   .commandresultcopy small { font-size: 12px; }
   .commandfooter { padding: 12px 16px; }
 }
+
+/* Seven free sleeves and the unlockable eighth fit in two desktop rows. */
+@media(min-width:801px) {
+  .cardbackpicker .cardbackgrid {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .cardbackpicker .cardbackchoice b {font-size:15px; text-wrap:balance; line-height:1.18}
+  .cardbackpicker .cardbackchoice {gap:6px; justify-content:space-between}
+  .cardbackpicker .cardbackpreview {width:min(66px,85%)}
+}
+@media(min-width:611px) {
+  #game .playmatpicker .arenabackgroundlabel {font-size:12px; white-space:normal}
+}

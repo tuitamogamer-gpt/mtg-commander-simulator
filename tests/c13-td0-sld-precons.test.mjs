@@ -116,7 +116,19 @@ for(const role of ['human','ai']){
   const f=setup(role);card(f,'Genesis','graveyard');const b=card(f,'Grizzly Bears','graveyard');aim(f,b);fuel(f.a);await event(f,'upkeep',{player:f.a});assert.equal(b.zone,'hand');
  });
  test(role+': Jeleva reanimation exiles zero cards and cannot use a previous incarnation’s cards',async()=>{
-  const f=setup(role),s=await play(f,"Jeleva, Nephalia's Scourge");const n=f.a.exile.length;await f.game.move(s,'graveyard');await f.game.putPermanentOntoBattlefield(s,f.a);await settle(f.game);assert.equal(f.a.exile.length,n);assert.equal(s.meta.c13Jeleva.length,0);assert.equal(f.a.library.length,26);
+  const f=setup(role),bolt=card(f,'Lightning Bolt','library',f.b);
+  const s=await play(f,"Jeleva, Nephalia's Scourge"),n=f.a.exile.length;
+  assert.ok(M.OracleV24Permanents.linked(f.game,s,'jeleva-spells').includes(bolt));
+  await f.game.move(s,'graveyard');
+  await f.game.putPermanentOntoBattlefield(s,f.a);
+  await settle(f.game);
+  assert.equal(f.a.exile.length,n);
+  assert.equal(M.OracleV24Permanents.linked(f.game,s,'jeleva-spells').length,0);
+  assert.equal(f.a.library.length,26);
+  aim(f,f.b);
+  await event(f,'attacks',{card:s,player:f.a,target:f.b});
+  assert.equal(bolt.zone,'exile');
+  assert.equal(f.b.life,40);
  });
  test(role+': Serene Master sets exchanged power only until the end of combat',async()=>{
   const f=setup(role),s=card(f,'Serene Master'),a=card(f,'Rootbreaker Wurm','battlefield',f.b);aim(f,a);f.game.combat={attackers:[a]};a.blockedBy=[s];s.blocking=a;await event(f,'blocks',{blocker:s,attacker:a});assert.equal(s.power,6);assert.equal(a.power,0);await f.game.endCombatStep(f.b);assert.equal(s.power,0);assert.equal(a.power,6);

@@ -217,6 +217,15 @@
     }
   }
 
+  // Native and compiled copies must establish the same layer and remember
+  // the same printed identity. Game.handleETB follows any new entry ability.
+  function copyOnEntry(game, card, model, modifications = {}, helpers) {
+    const def = modifiedDefinition(model.isCopyOf || model.def, modifications, helpers);
+    const layer = applyCopy(game, card, def);
+    game.recalc();
+    return layer.definition;
+  }
+
   async function asEnters(game, card, operation, helpers) {
     const pool = operation.filter.zone === 'graveyard' ? game.players.flatMap(player => player.graveyard) : game._battlefieldEntryReplacementSnapshot || game.bf();
     const filter = helpers.target(operation.filter, [], 0).filter;
@@ -226,13 +235,11 @@
       prompt: 'Choose a permanent or card to copy as this enters', aiHint: {kind: 'bestCard'}, source: card, player: card.ctrl});
     if (!Array.isArray(chosen) || chosen.length > 1 || chosen.some(candidate => !from.includes(candidate))) throw new Error('Invalid entry-copy choice');
     if (!chosen.length) return;
-    const def = modifiedDefinition(chosen[0].isCopyOf || chosen[0].def, operation.modifications || {}, helpers);
-    const layer = applyCopy(game, card, def);
-    game.recalc();
+    const definition = copyOnEntry(game, card, chosen[0], operation.modifications || {}, helpers);
     // Tapped entry is an additional event instruction, not a copiable value.
     // A further as-enters copy overwrites this temporary definition too.
-    if (operation.tapped) card.def = {...layer.definition, entersTapped: true};
+    if (operation.tapped) card.def = {...definition, entersTapped: true};
   }
 
-  M.OracleV8Copies = {artifactTypes,actions, run, asEnters, applyCopy, recalculate, modifiedDefinition};
+  M.OracleV8Copies = {artifactTypes,actions, run, asEnters, applyCopy, copyOnEntry, recalculate, modifiedDefinition};
 })(globalThis.MTG ||= {});

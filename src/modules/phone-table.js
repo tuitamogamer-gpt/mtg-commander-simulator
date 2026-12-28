@@ -111,6 +111,17 @@ U.UI.prototype.renderCommandTable = function (game, root) {
   if (hero) {
     hero.classList.add('ct-hero');
     hero.classList.toggle('is-active', game.turnPlayer === this.me);
+    // Several counters can coexist. Keep life beside the portrait and give
+    // the badges one horizontal line instead of stacking them over the hand.
+    const badges = hero.querySelectorAll('.playerlifetotals > .poisonbadge');
+    if (badges.length) {
+      const counters = document.createElement('div');
+      counters.className = 'ct-counter-line';
+      counters.append(...badges);
+      const status = hero.querySelector('.ct-player-status');
+      if (status) counters.append(status);
+      hero.append(counters);
+    }
     // The Hand counter opens the whole hand: the hand row has no heading.
     const counter = hero.querySelector('.zbtns > .zone-hand'), expand = root.querySelector('.handwrap .handexpand');
     if (counter && expand && this.mobileView === 'mine') {

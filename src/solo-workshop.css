@@ -15,6 +15,7 @@
   font: 650 13px/1.35 var(--ds-font-body); text-align: left; letter-spacing: normal;
 }
 #setup .wk-actions button, #setup .wk-edit, :is(.wk-root,.wk-sheet) button { cursor: pointer; touch-action: manipulation; }
+#setup .wk-bracket :is(button,select), #setup .wk-actions button { min-height:var(--ds-touch); }
 #setup .wk-bracket button { cursor:pointer; }
 #setup .wk-bracket button[hidden],.wk-root [hidden] { display:none; }
 #setup .wk-bracket button:hover { border-color:var(--ds-accent); }

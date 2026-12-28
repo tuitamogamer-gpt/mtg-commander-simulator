@@ -141,6 +141,38 @@ try {
     const proceed = page.getByRole('button', { name: /^(Proceed|Continue)/ }).filter({ visible: true });
     if (await proceed.count()) await proceed.last().click(); else await page.waitForTimeout(250);
   }
+  const recap = page.locator('.matchrecap');
+  await recap.locator('.recap-replay').waitFor({timeout:15000});
+  assert.ok(await recap.locator('.reel-moments button').count()>0);
+  const outcome=await page.evaluate(()=>[_game.turnNo,_game.players.indexOf(_game.winner)]);
+  const replay=page.getByRole('dialog',{name:'Board replay'});
+  const state=()=>page.evaluate(()=>JSON.parse(render_game_to_text()).tableCompass);
+  for (const [width,height] of [[1440,900],[390,844],[320,568]]) {
+    await page.setViewportSize({width,height});
+    await recap.locator('.recap-replay').scrollIntoViewIfNeeded();
+    const problems=await recap.evaluate(el=>[el,...el.querySelectorAll('.reel-moments,.reel-moments button,.recapactions,.recap-reel')].filter(n=>n.scrollWidth>n.clientWidth+1).map(n=>n.className));
+    assert.deepEqual(problems,[],'no clipped recap at '+width);
+    await page.screenshot({path:out+'/key-turns-'+width+'.png'});
+  }
+  await page.setViewportSize({width:1440,height:900});
+  const moment=recap.locator('.reel-moments button').first();
+  const turn=Number((await moment.locator('small').innerText()).match(/\d+/)[0]);
+  await moment.click();
+  await replay.waitFor();
+  assert.equal((await state()).turn,turn);
+  await replay.locator('input').press('End');
+  assert.equal((await state()).turn,outcome[0]);
+  assert.equal((await state()).winner,outcome[1]);
+  await replay.getByRole('button',{name:'Back to results'}).click();
+  await replay.waitFor({state:'detached'});
+  assert.ok(await moment.evaluate(n=>n===document.activeElement));
+  await recap.locator('.recap-replay').click();
+  await replay.waitFor();
+  assert.equal((await state()).turn,1);
+  await page.keyboard.press('Escape');
+  await replay.waitFor({state:'detached'});
+  assert.deepEqual(await page.evaluate(()=>[_game.turnNo,_game.players.indexOf(_game.winner)]),outcome);
+  console.log('PASS key turns, postgame replay and return to unchanged results.');
   await page.getByRole('button', { name: /Rematch same pod/i }).click();
   await page.waitForFunction(() => _ui.pending?.q.type === 'mulligan');
   assert.deepEqual(await page.evaluate(() => _game.players.map(player => player.deckName).sort()), finishedPod);

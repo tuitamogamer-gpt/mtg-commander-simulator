@@ -4,16 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
-import express from 'express';
-import {createAccountHandler, MemoryAccountStore} from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const {chromium, webkit} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = process.env.PW_QA_OUTPUT || `${root}output/planeswalker-2026-09-06/browser/${engine}`;
 fs.mkdirSync(out, {recursive: true});
-const server = express().use('/api/account', createAccountHandler({store: new MemoryAccountStore(), limiter: null}))
-  .use(express.static(root)).listen(0, '127.0.0.1');
+const server = soloApp(root).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${server.address().port}`;
 const browser = await ({chromium, webkit})[engine].launch({headless: true});

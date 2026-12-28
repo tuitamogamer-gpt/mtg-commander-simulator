@@ -238,8 +238,11 @@ export function createCommanderLiveServer({
     // The public tables share this address, so nothing in front of the server
     // needs a second route.
     if (request.query.tables !== undefined) {
-      if (!tables) return response.status(404).json({ ok: false, error: 'Public tables are not available on this server.' });
-      return response.json({ ok: true, tables: tables.tables(), ...tables.capacity() });
+      // Discovery runs on every visit to a configured room server. Private
+      // rooms can be healthy without a public host. Omit the list in that
+      // case so older clients also keep the public-table entry hidden.
+      if (!tables) return response.json({ ok: true, serverTables: false });
+      return response.json({ ok: true, serverTables: true, tables: tables.tables(), ...tables.capacity() });
     }
     try {
       await store.ping();

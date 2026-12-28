@@ -33,6 +33,42 @@ const shot = async name => {
     .every(image => image.complete && image.naturalWidth > 0));
   await page.screenshot({ path: `${output}/${name}.png` });
 };
+async function compareDefense(label) {
+  const open = page.locator('.ct-defense-open:visible');
+  await open.click();
+  const modal = page.locator('dialog.defense-sheet[open]');
+  await page.keyboard.press('v');
+  assert.equal(await page.locator('dialog[open]').count(),1,'table shortcuts do not compete with defense review');
+  await modal.locator('.df-art').last().click();
+  assert.ok(await page.evaluate(()=>_ui.pending.mode===_ui.pending.q.attackers.at(-1)));
+  assert.equal(await page.evaluate(()=>_ui.blockAssignments().length),2);
+  await open.click();
+  assert.equal(await modal.locator('.df-lane').count(),2);
+  assert.match(await modal.locator('.df-summary').textContent(),/32 → 28/);
+  await shot('forecast-' + label);
+  await page.keyboard.press('Escape');
+  assert.equal(await modal.count(),0);
+  assert.ok(await open.evaluate(button => button === document.activeElement));
+  await open.click();
+  await modal.locator('.df-pin').click();
+  await page.locator('[data-testid="combat-clear"]').click();
+  assert.match(await open.textContent(), /Compare/);
+  await open.click();
+  assert.equal(await modal.locator('.df-summary').count(),2);
+  assert.match(await modal.locator('.df-delta').textContent(),/3 less life/);
+  assert.ok(await modal.evaluate(el=>el.scrollWidth <= el.clientWidth+1 &&
+    [...el.querySelectorAll('.df-scroll, .df-actions, .df-summary')].every(row=>row.scrollWidth <= row.clientWidth+1)),label);
+  await modal.locator('.df-art img').first().evaluate(img=>img.decode().catch(()=>{}));
+  await shot('comparison-' + label);
+  await modal.locator('.df-restore').click();
+  assert.equal(await page.evaluate(()=>window.__combatAnswer), null, 'restoring a draft does not confirm a block');
+  assert.equal(await page.evaluate(()=>_ui.blockAssignments().length),2);
+  await page.locator('[data-testid="combat-undo"]').click();
+  assert.equal(await page.evaluate(()=>_ui.blockAssignments().length),0);
+  await open.click();
+  await modal.locator('.df-pin').click();
+  assert.equal(await open.getAttribute('data-pinned'),'false');
+}
 async function openSetup() {
   await page.goto(base);
   await page.locator('[data-menu-action="solo"]').first().click();
@@ -234,6 +270,13 @@ try {
   check('Defender choices explain and respect selected creatures’ attack restrictions');
   await fixture(); ids = await combat('blockers');
   await visibleAction();
+  await card(ids.creatures[0]).click();
+  await card(ids.creatures[1]).click();
+  await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).click();
+  await compareDefense('desktop');
+  check('A pinned defense can be compared, restored and undone without submitting a choice');
+  await fixture(); ids = await combat('blockers');
+  await visibleAction();
   assert.match(await page.locator('.ct-combat-copy b').textContent(), /2 of 2 unblocked/);
   assert.equal(await page.locator(`[data-combat-attacker="${ids.attackers[1]}"] .ct-battle-coverage`).textContent(), '0 eligible', 'No ground blocker can block Serra Angel');
   await card(ids.creatures[0]).click();
@@ -246,6 +289,7 @@ try {
   await card(ids.creatures[0]).click();
   await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).click();
   assert.equal(await confirm().isDisabled(), true, 'Menace requires two blockers');
+  assert.equal(await page.locator('.ct-defense-open').count(),0,'an illegal partial block is not a forecast');
   assert.match(await page.locator('.ct-combat-copy').textContent(), /at least 2 blockers/);
   await card(ids.creatures[1]).click();
   await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).click();
@@ -313,6 +357,14 @@ try {
       assert.match(await page.locator('.ct-mobile-combat-roster-title').textContent(), /2\/3 assigned/);
     }
     await shot(`${viewport.width}-block`);
+    if ([320,390,844,1280].includes(viewport.width)) {
+      await compareDefense(String(viewport.width));
+      await card(ids.creatures[0]).tap();
+      await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).tap();
+      await card(ids.creatures[1]).tap();
+      await page.locator(`[data-combat-attacker="${ids.attackers[0]}"]`).tap();
+      assert.equal(await page.evaluate(()=>_ui.blockAssignments().length),2);
+    }
     if (viewport.width === 390) {
       const nav = page.getByRole('navigation', {name: 'Arena view'});
       await nav.getByRole('button', {name: /^Table/i}).tap();

@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { readFileSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import {privateTables} from './helpers/solo-app.mjs';
 import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -18,7 +19,7 @@ const deckText = Object.entries(manifest.sections).flatMap(([section, rows]) => 
   '',
 ]).join('\n');
 
-const app = express();
+const app = express().get('/api/ws', privateTables);
 const store = new MemoryAccountStore();
 app.use('/api/account', createAccountHandler({ store, limiter: null }));
 app.use(express.static(root));

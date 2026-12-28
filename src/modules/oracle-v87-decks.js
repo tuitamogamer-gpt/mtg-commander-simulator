@@ -70,9 +70,9 @@
  };
  // Outside-game cards are owned physical objects, separate from exile. Draft
  // exile choices are likewise represented by actual cards, with zone locks.
- const G=M.Game.prototype,initialize=G.initializeAuxiliaryV87;G.initializeAuxiliaryV87=function(p,config,defs,...args){initialize.call(this,p,config,defs,...args);const draft=configCopy(config.draft||{});p.oracleDraftV87=draft;
+ const G=M.Game.prototype,initialize=G.initializeAuxiliaryV87;G.initializeAuxiliaryV87=function(p,config={},defs=M.DEFS,...args){initialize.call(this,p,config,defs,...args);const draft=configCopy(config.draft||{});p.oracleDraftV87=draft;
   const make=(name,zone,source,field,index)=>{const c=new M.CardInst(defs[name],p);c.zone=zone;c.meta.draftExileV87={source,field,index};if(zone==='exile')p.exile.push(c);else p.outsideGameV87.push(c);return c;};
-  for(const [source,row]of Object.entries(draft))if(plain(row)){if(row.exiled)row.exiled=row.exiled.map((n,index)=>typeof n==='string'?make(n,'outside-game',source,'exiled',index):n);if(row.exiledCards)row.exiledCards=row.exiledCards.map((n,index)=>typeof n==='string'?make(n,'exile',source,'exiledCards',index):n);}
+  for(const [source,row]of Object.entries(draft))if(plain(row)){if(row.exiled)row.exiled=row.exiled.map((n,index)=>typeof n==='string'?make(n,defs[source]?.oracleDraftPrestartV88?'exile':'outside-game',source,'exiled',index):n);if(row.exiledCards)row.exiledCards=row.exiledCards.map((n,index)=>typeof n==='string'?make(n,'exile',source,'exiledCards',index):n);}
   for(const c of [...p.library,...p.command])if(draft[c.def.name])c.meta.draftV87=draft[c.def.name];
  };
  G.outsideCardsV87=function(p){return (p.outsideGameV87||[]).filter(c=>c.zone==='outside-game'&&c.owner===p);};

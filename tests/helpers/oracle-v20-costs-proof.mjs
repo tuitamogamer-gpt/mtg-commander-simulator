@@ -1,13 +1,19 @@
 import assert from 'node:assert/strict';
 const manaWorlds=new WeakMap(),manaWrapped=new WeakSet();
 export function stageCostsActivatedV20(M,f,cost,h){
- const d=cost?.additionalCostV20;if(!d)return {wantedCards:[]};const cards=[];
+ const d=cost?.additionalCostV20;if(!d||d.mode==='library-exile')return {wantedCards:[]};const cards=[];
  if(d.kind==='blight')cards.push(h.permanent(M,f.game,f.a,h.fixtureDefinition('V20 Blight donor',['Creature'],{power:'0',toughness:'40'})));
  else for(let i=0;i<(d.kind==='forage'?3:2);i++)cards.push(h.zoneCard(M,f.a,h.fixtureDefinition('V20 '+d.kind+' donor '+i,['Creature'],{cost:'{'+(d.kind==='evidence'?d.n:1)+'}',power:'1',toughness:'1'}),'graveyard'));
  return {wantedCards:cards};
 }
 export function assertCostsActivatedV20(f,cost,source,before,trace,label){
- const d=cost?.additionalCostV20;if(!d)return;const chosen=trace.findLast(row=>row.query?.type==='chooseCards'&&row.query.aiHint?.activationPaymentV20&&row.query.aiHint?.card===source);assert.ok(chosen,label+': actual additional-cost choice');const cards=chosen.result;assert.equal(new Set(cards).size,cards.length,label+': distinct payment objects');assert.ok(cards.every(c=>chosen.query.from.includes(c)),label+': payment comes from legal cost pool');
+ const d=cost?.additionalCostV20;if(!d)return;
+ if(d.kind==='permanent-paid-v27'&&d.mode==='library-exile'){
+  const previous=before.players.get(f.a),top=previous.libraryCards.slice(-d.n);
+  assert.equal(top.length,d.n);assert.equal(f.a.library.length,previous.library-d.n);
+  assert.ok(top.every(c=>c.zone==='exile'&&f.a.exile.includes(c)),label+' exiled the top cards as payment');return;
+ }
+ const chosen=trace.findLast(row=>row.query?.type==='chooseCards'&&row.query.aiHint?.activationPaymentV20&&row.query.aiHint?.card===source);assert.ok(chosen,label+': actual additional-cost choice');const cards=chosen.result;assert.equal(new Set(cards).size,cards.length,label+': distinct payment objects');assert.ok(cards.every(c=>chosen.query.from.includes(c)),label+': payment comes from legal cost pool');
  if(d.kind==='blight'){assert.equal(cards.length,1);const card=cards[0];assert.equal(card.counters['-1/-1']||0,(before.cards.get(card)?.counters['-1/-1']||0)+d.n,label+': printed Blight counters paid before resolution');}
  else {if(d.kind==='evidence')assert.ok(cards.reduce((n,c)=>n+c.mv,0)>=d.n,label+': exiled evidence meets total mana value');else assert.equal(cards.length,3,label+': Forage pays three graveyard cards');assert.ok(cards.every(c=>c.zone==='exile'),label+': selected graveyard cards really exiled');}
 }
@@ -172,7 +178,9 @@ export async function operationProofV20(M,entry,op,role,h){
   assert.equal(await game.activateAbility(a,action),true);assert.equal(game.stack.length,0);if(op.devotionChoiceV20)assert.ok(['W','U','B','R','G'].some(c=>Object.values(a.pool).reduce((n,x)=>n+x,0)===before+game.devotion(a,c)));else assert.equal(Object.values(a.pool).reduce((n,x)=>n+x,0),before-printed.generic-printed.pips.length+expected);if(cost.tap)assert.equal(source.tapped,true);if(cost.untapSelf)assert.equal(source.tapped,false);if(cost.life)assert.equal(a.life,life-cost.life);if(cost.exileHandSelfV20)assert.equal(source.zone,'exile');for(const row of materials)assert.equal(row.card.zone,row.key==='discard'?'graveyard':'exile');if(op.onceEachTurn)assert.equal(game.manaSources(a,null,{includeRestricted:true}).some(same),false);return 4+materials.length+(cost.tap||cost.untapSelf||cost.exileHandSelfV20?1:0)+(op.onceEachTurn?1:0);
  }
  if(op.kind==='generic-ability'&&op.effects?.length===1&&op.effects[0].action==='return-grave-source-v20'){
-  const f=make(M,entry,role,h),{game,a}=f;h.fund(a);const source=h.zoneCard(M,a,entry.raw.name,'graveyard'),e=op.effects[0];stageCostsActivatedV20(M,f,op.cost,h);if(op.activationCondition)h.stageCondition(M,f,op.activationCondition,source);if(op.cost.tapFilter)for(let i=0;i<op.cost.tapN;i++)probe(M,f,op.cost.tapFilter,'battlefield','v20-grave-tap-'+i,h);const action=game.activatableList(a).find(row=>row.card===source&&row.gyAbility);assert.ok(action,entry.raw.name+': graveyard activation');const version=source.zoneVersion;assert.equal(await game.activateAbility(a,action),true);assert.equal(source.zone,'graveyard');assert.equal(source.zoneVersion,version);await h.resolveAll(game);assert.equal(source.zone,e.destination);if(e.tapped)assert.equal(source.tapped,true);if(e.counter)assert.equal(source.counters[e.counter],1);return 5+(e.tapped?1:0)+(e.counter?1:0);
+  const f=make(M,entry,role,h),{game,a}=f;h.fund(a);const source=h.zoneCard(M,a,entry.raw.name,'graveyard'),e=op.effects[0];stageCostsActivatedV20(M,f,op.cost,h);
+  if(op.cost.sacFilter)for(let i=0;i<(op.cost.sacN||1);i++)probe(M,f,{...op.cost.sacFilter,controller:'you'},'battlefield','v20-grave-sac-'+i,h);
+  if(op.activationCondition)h.stageCondition(M,f,op.activationCondition,source);if(op.cost.tapFilter)for(let i=0;i<op.cost.tapN;i++)probe(M,f,op.cost.tapFilter,'battlefield','v20-grave-tap-'+i,h);const action=game.activatableList(a).find(row=>row.card===source&&row.gyAbility);assert.ok(action,entry.raw.name+': graveyard activation');const version=source.zoneVersion;assert.equal(await game.activateAbility(a,action),true);assert.equal(source.zone,'graveyard');assert.equal(source.zoneVersion,version);await h.resolveAll(game);assert.equal(source.zone,e.destination);if(e.tapped)assert.equal(source.tapped,true);if(e.counter)assert.equal(source.counters[e.counter],1);return 5+(e.tapped?1:0)+(e.counter?1:0);
  }
  if(op.kind==='generic-ability'&&op.cost?.manaAdjustment?.count?.kind==='counters-on-creatures-v20'){
   const f=make(M,entry,role,h),{game,a}=f;h.fund(a);const source=h.permanent(M,game,a,entry.raw.name),donor=h.permanent(M,game,a,'Grizzly Bears');game.addCounters(donor,'+1/+1',3);const action=game.activatableList(a).find(row=>row.card===source&&row.ability?.oracleOperation===op)||game.activatableList(a).find(row=>row.card===source&&row.ability?.oracleOperation?.cost?.manaAdjustment?.count?.kind==='counters-on-creatures-v20');assert.ok(action);const before=Object.values(a.pool).reduce((n,x)=>n+x,0),hand=a.hand.length,cost=M.parseCost(op.cost.mana);assert.equal(await game.activateAbility(a,action),true);assert.equal(before-Object.values(a.pool).reduce((n,x)=>n+x,0),Math.max(0,cost.generic-3)+cost.pips.length);await h.resolveAll(game);assert.equal(a.hand.length,hand+1);return 4;

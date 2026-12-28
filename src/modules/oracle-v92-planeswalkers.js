@@ -11,7 +11,7 @@
   const {script,h,tr,self,own,loyalty,st}=A;
   switch(name){
    case 'Karn, Living Legacy':
-    if(line.startsWith('−1:'))loyalty(-1,async ctx=>{const mana={generic:0,x:1,pips:[]},max=ctx.g.maxAffordableX(ctx.you,mana,ctx.src,{forSpell:{card:ctx.src,isAbility:true}}),n=Number(await ctx.you.controller.decide(ctx.g,{type:'chooseX',min:0,max,prompt:'Pay any amount of mana',aiHint:{kind:'chooseX'}}));if(!Number.isInteger(n)||n<0||n>max)throw Error('Invalid Karn mana payment');if(!await ctx.g.payMana(ctx.you,{generic:n,x:0,pips:[]},{card:ctx.src,isAbility:true}))return;const cards=ctx.you.library.slice(-n).reverse(),rows=cards.map(lock);if(cards.length)await ctx.g.revealToHuman({cards,ctrl:ctx.you,kind:'look',includeLands:true});const [c]=await pick(ctx,cards,Math.min(1,cards.length),1);if(c)await ctx.g.move(c,'hand');await bottom(ctx,rows.filter(current).map(r=>r.card));});
+    if(line.startsWith('−1:'))loyalty(-1,async ctx=>{const mana={generic:0,x:1,pips:[]},max=ctx.g.maxAffordableX(ctx.you,mana,ctx.src,{forSpell:{card:ctx.src,isAbility:true}}),n=Number(await ctx.you.controller.decide(ctx.g,{type:'chooseX',min:0,max,prompt:'Pay any amount of mana',aiHint:{kind:'chooseX'}}));if(!Number.isInteger(n)||n<0||n>max)throw Error('Invalid Karn mana payment');if(!await ctx.g.payMana(ctx.you,{generic:n,x:0,pips:[]},{card:ctx.src,isAbility:true}))return;const cards=n?ctx.you.library.slice(-n).reverse():[],rows=cards.map(lock);if(cards.length)await ctx.g.revealToHuman({cards,ctrl:ctx.you,kind:'look',includeLands:true});const [c]=await pick(ctx,cards,Math.min(1,cards.length),1);if(c)await ctx.g.move(c,'hand');await bottom(ctx,rows.filter(current).map(r=>r.card));});
     else loyalty(-7,ctx=>{const emblem=new M.CardInst({name:'Karn, Living Legacy emblem',cost:'',types:[],subtypes:[],super:[],oracle:'Tap an untapped artifact you control: This emblem deals 1 damage to any target.'},ctx.you);emblem.zone='command';emblem.v92KarnEmblem=true;ctx.you.emblems.push(emblem);ctx.g.recalc();});
     return true;
    case "Kaya, Spirits' Justice":
@@ -20,7 +20,7 @@
     return true;
    case 'Karn Liberated':script.v92Karn=true;loyalty(-14,async ctx=>{const cards=(ctx.sourceMeta?.v92KarnExiles||ctx.src.battlefieldLKI?.get(ctx.sourceZoneVersion)?.sourceMeta?.v92KarnExiles||ctx.src.meta.v92KarnExiles||[]).filter(current).map(r=>r.card).filter(c=>!c.hasSub('Aura')&&['Artifact','Battle','Creature','Enchantment','Land','Planeswalker'].some(t=>c.is(t)));ctx.g.v92RestartPending={player:ctx.you,cards};ctx.g.v92RestartSignal||={restart:true};throw ctx.g.v92RestartSignal;});return true;
    case 'Kaito, Dancing Shadow':tr('combatDamageGroupToPlayer',(g,s,d)=>(d.cards||[]).some(c=>c.ctrl===s.ctrl),async ctx=>{const cards=[...new Set((ctx.data.cards||[]).filter(c=>c.ctrl===ctx.you&&c.is('Creature')&&c.zone==='battlefield'))],[c]=await pick(ctx,cards);if(c){const v=c.zoneVersion;await ctx.g.move(c,'hand');if(c.zone==='hand'&&c.zoneVersion===v+1&&same(ctx))ctx.src.meta.v92KaitoTwice=ctx.g.turnNo;}},[],{oncePerBatch:true});return true;
-   case 'Vivien, Arkbow Ranger':loyalty(-5,async ctx=>{const [c]=await pick(ctx,(ctx.you.outsideGameV87||[]).filter(c=>c.owner===ctx.you&&c.is('Creature')));if(c){await ctx.g.revealToHuman({cards:[c],ctrl:ctx.you,kind:'reveal'});ctx.you.outsideGameV87=ctx.you.outsideGameV87.filter(x=>x!==c);await ctx.g.move(c,'hand');}});return true;
+   case 'Vivien, Arkbow Ranger':loyalty(-5,async ctx=>{const [c]=await pick(ctx,(ctx.you.outsideGameV87||[]).filter(c=>c.owner===ctx.you&&c.is('Creature')));if(c){await ctx.g.revealToHuman({cards:[c],ctrl:ctx.you,kind:'reveal'});await ctx.g.move(c,'hand');}});return true;
    case 'Sivitri, Dragon Master':loyalty(1,ctx=>{ctx.g.untilEffects.push({kind:'v92Sivitri',player:ctx.you,source:ctx.src,expires:'untilTurnOf',whoTurn:ctx.you});});return true;
    case 'Ashiok, Wicked Manipulator':
     if(line.startsWith('If you'))script.v92Ashiok=true;
@@ -33,7 +33,7 @@
     else loyalty(1,async ctx=>{const name=await M.OracleV22Permanents.chooseName(ctx.g,ctx.src,ctx.you,'nonland');const cards=ctx.you.library.slice(-4).reverse(),rows=cards.map(lock);if(cards.length)await ctx.g.revealToHuman({cards,ctrl:ctx.you,kind:'reveal',includeLands:true});for(const r of rows)if(current(r))await ctx.g.move(r.card,M.OracleV8NameGroups.names(r.card).includes(name)?'hand':'graveyard');});return true;
    case 'Tasha, the Witch Queen':
     if(line.startsWith('Whenever'))tr('cast',(g,s,d)=>d.player===s.ctrl&&d.card.owner!==s.ctrl,ctx=>ctx.g.makeTokens(token('Demon',3,3,['Demon'],['B']),ctx.you));
-    else if(line.startsWith('+1:'))loyalty(1,async ctx=>{await draw(ctx);for(const c of flat(ctx)){const cards=await exile(ctx,[c]);if(cards.length)await count(ctx,c,'page');}},[T('card','opponent',{zone:'graveyard',min:0,max:'opponents',perOpponentV27:true,v20:{kind:'v92-instant-sorcery'}})]);
+    else if(line.startsWith('+1:'))loyalty(1,async ctx=>{await draw(ctx);for(const c of flat(ctx)){const cards=await exile(ctx,[c]);if(cards.length)await count(ctx,c,'page');}},[T('card','opponent',{zone:'graveyard',min:0,onePerPlayerV20:'opponents',v20:{kind:'v92-instant-sorcery'}})]);
     else loyalty(-3,ctx=>M.OracleV8PlayPermissions.castOne(ctx,ctx.g.players.flatMap(p=>p.exile).filter(c=>!c.faceDown&&(c.counters.page||0)>0),{free:true},H));return true;
    case 'Ob Nixilis, the Adversary':script.casualty='X';script.v92ObCasualty=true;return true;
    case 'Jace, Reality Sculptor':
@@ -55,14 +55,19 @@
  }});
  const move=G.move;G.move=async function(c,to,opts={}){const from=c.zone,version=c.zoneVersion,snap=this.snapshot(c,false),resolving=this.c1516Resolving,source=resolving?.srcCard||resolving?.src||resolving?.card;const result=await move.call(this,c,to,opts);if(to==='exile'&&c.zone==='exile'&&c.zoneVersion===version+1){if(!c.isToken)this.v92ExiledTurn=this.turnNo;if(source?.def.v92Karn){const meta=resolving?.ctx?.sourceMeta||source.battlefieldLKI?.get(resolving?.ctx?.sourceZoneVersion)?.sourceMeta||source.meta;(meta.v92KarnExiles||=[]).push(lock(c));}const oracleBatch=this._simultaneousLeaveSources||this._graveyardLeaveBatch;let events=[];if(oracleBatch){const batches=this.v92ExileBatches||=new WeakMap();events=batches.get(oracleBatch)||[];batches.set(oracleBatch,events);}const event={card:c,from,snap,player:c.owner,oracleBatch,v92ExileEvents:events};events.push(event);await this.emit('v92CardExiled',event);}return result;};
  const ashioks=(g,p)=>g.bf().filter(c=>active(c)&&c.ctrl===p&&c.def.v92Ashiok);
- const lifeLocked=(g,p)=>g.c1719LifeLocked(p)||g.untilEffects.some(e=>e.kind==='cwwEverybodyLives'||e.kind==='noLifeLossV80'&&e.player===p);
- const canPayLife=G.canPayLife;G.canPayLife=function(p,n){return canPayLife.call(this,p,n)||Number.isSafeInteger(n)&&n>0&&!lifeLocked(this,p)&&p.library.length>=n&&ashioks(this,p).length>0;};
- G.maxLifePaymentV92=function(p){return lifeLocked(this,p)?0:Math.max(0,p.life,ashioks(this,p).length?p.library.length:0);};
+ // Ashiok replaces a payment only after its legality is established. The
+ // normal canPayLife and maxLifePaymentV92 still cap it at current life.
  // Simulate the actual order of mana activations, including milling and a
  // provider sacrificed to an earlier activation. Reserved costs are paid last.
  M.oracleManaLifePaymentAllowedV92=function(g,p,steps,options={},resources){
   let life=p.life,library=p.library.length;const providers=new Set(ashioks(g,p));
-  const pay=n=>{if(!n)return true;if(!Number.isSafeInteger(n)||n<0||lifeLocked(g,p))return false;if(providers.size&&library>=n)library-=n;else{if(life<n)return false;life-=n;}return true;};
+  const pay=n=>{
+   if(!n)return true;
+   if(!Number.isSafeInteger(n)||n<0||n>life||!g.canPayLife(p,n))return false;
+   if(providers.size&&library>=n)library-=n;
+   else life-=n;
+   return true;
+  };
   for(const step of steps){const cost=step.src?.extraCost||{},n=step.phyrexianLife||step.src?.virtual==='channel'&&Math.max(0,Number(step.chosen?.C)||0)||cost.life||0;if(!pay(n))return false;const mill=cost.mill||0;if(library<mill)return false;library-=mill;for(const c of resources?.assignments.get(step)||[])providers.delete(c);if(cost.sacSelf||cost.exileSelf)providers.delete(step.src.card);}
   for(const row of options.reservedLifePlansV92||(options.reservedLifeEventsV92||[options.reservedLife||0]).map(life=>({life}))){for(const c of row.remove||[])providers.delete(c);if(!pay(row.life||0))return false;}
   return library>=(options.reservedMill||0);

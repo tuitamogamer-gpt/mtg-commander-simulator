@@ -1,4 +1,6 @@
 import { build } from 'esbuild';
+import { gzipSync } from 'node:zlib';
+import { readBatchModule } from './oracle-batch-file.mjs';
 import { cp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, basename } from 'node:path';
@@ -20,20 +22,26 @@ await mkdir(bundle, { recursive: true });
 await cp('src', resolve(output, 'src'), {recursive: true});
 await cp('assets', resolve(output, 'assets'), {recursive: true});
 
-// Imported lists need 268 generated batches. Their registration order is
-// significant. Group the data without making the initial game download it.
+// Only imported lists, Standard and a few card effects need the full set.
+// Deliver data in parallel without changing the order of registration.
 const full = await read('src/oracle-catalog-full.js');
 const batches = Array.from(full.matchAll(/^import '\.\/(oracle-batches\/[^']+)';/gm), m => m[1]);
 if (!batches.length) throw new Error('Missing Oracle batches');
-const imports = [];
-for (let i = 0; i < batches.length; i += 20) {
-  const sources = await Promise.all(batches.slice(i, i + 20).map(path => read('src/' + path)));
-  const text = sources.join('\n;\n');
-  const name = 'cards-' + hash(text) + '.js';
-  await writeFile(resolve(bundle, name), text);
-  imports.push("import './" + name + "';");
+const packs = [];
+const groupSize = 12;
+let compressedBytes = 0;
+for (let i = 0; i < batches.length; i += groupSize) {
+  const data = await Promise.all(batches.slice(i, i + groupSize).map(async path =>
+    readBatchModule(await read('src/' + path), path)));
+  const text = JSON.stringify(data);
+  const path = 'cards-' + hash(text) + '.json';
+  const gzip = gzipSync(text, {level:9});
+  // Browsers without DecompressionStream use the plain JSON variant.
+  await Promise.all([writeFile(resolve(bundle, path), text), writeFile(resolve(bundle, path + '.gz'), gzip)]);
+  compressedBytes += gzip.length;
+  packs.push({path, bytes:Buffer.byteLength(text), ids:data.map(b=>b.id), counts:data.map(b=>b.cards.length)});
 }
-const catalog = imports.join('\n');
+const catalog = 'export const base = import.meta.url;\nexport const packs = ' + JSON.stringify(packs) + ';\n';
 const fullFile = 'catalog-' + hash(catalog) + '.js';
 await writeFile(resolve(bundle, fullFile), catalog);
 
@@ -74,4 +82,4 @@ for (const group of [links.slice(0,split), links.slice(split+1)]) {
   }
 }
 await writeFile(resolve(output,'index.html'), html);
-console.log('Web client ready:', entry('public-entry.js'), entry('app-startup.js'), imports.length, 'lazy catalog files');
+console.log('Web client ready:', entry('public-entry.js'), entry('app-startup.js'), packs.length, 'lazy catalog packs,', compressedBytes, 'compressed bytes');

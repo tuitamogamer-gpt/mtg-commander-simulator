@@ -1,4 +1,11 @@
 # The build checks this generated file against its canonical text.
 /src/live-config.js text eol=lf
+# The archived deck exports are checked byte-for-byte against their recorded digests.
+/reports/decks/**/*.txt text eol=lf
+/reports/decks/**/official-decklists.html text eol=lf
+/src/data.js text eol=lf
+# Oracle repair manifests pin both generated files to the original LF bytes.
+/reports/oracle-import/batch-*.json text eol=lf
+/src/oracle-batches/batch-*.js text eol=lf
 # Hostinger runs these files on Linux. Keep shell and multiline configuration intact.
 /deploy/hostinger/* text eol=lf

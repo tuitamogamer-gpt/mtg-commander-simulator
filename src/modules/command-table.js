@@ -17,6 +17,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   if (typeof document === 'undefined' || !U.UI) return;
   const P = U.UI.prototype;
   const mobileLayout = window.matchMedia('(max-width: 900px)');
+  // A compact review is private to one priority window. A new stack object
+  // or another player's decision must always start with the full review.
+  const dockedReviews = new WeakMap();
   let currentUI = null;
   U.releaseCommandTable = ui => { if (currentUI === ui) currentUI = null; };
   const refreshLayout = () => {
@@ -429,7 +432,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const title = targeting ? (this.pending.q.spec?.what === 'proliferate' ? 'Choose for proliferate' : 'Choose targets')
       : stage ? 'Your response' : this.pending?.q.type === 'main' ? 'Your turn' : required ? 'Your decision' : game.gameOver ? 'Game finished' : 'At the table';
     const railHead = node('header', 'ct-decision-heading');
-    railHead.append(node('h2', '', title), node('span', 'ct-phase-label', this.phaseName(game)));
+    railHead.append(node('h2', '', title));
+    const priority = this.pending?.q.type === 'priority' ? this.pending : this.react;
+    const review = stage && !targeting && priority && !mobileLayout.matches && game.stack.at(-1);
+    const docked = !!review && dockedReviews.get(priority) === review;
+    if (review) {
+      const toggle = button('ct-review-toggle', '', () => {
+        if (game.stack.at(-1) !== review || (this.pending?.q.type === 'priority' ? this.pending : this.react) !== priority) return;
+        if (docked) dockedReviews.delete(priority);
+        else dockedReviews.set(priority, review);
+        this.render();
+        document.querySelector('#game .ct-review-toggle')?.focus({preventScroll:true});
+      });
+      toggle.setAttribute('aria-expanded',String(!docked));
+      toggle.title = docked ? 'Show the card and full target details' : 'See the entire table while keeping your response open';
+      toggle.append(icon(docked ? 'stack' : 'playmat'),node('span','',docked ? 'Full review' : 'See table'));
+      railHead.append(toggle);
+    } else railHead.append(node('span', 'ct-phase-label', this.phaseName(game)));
     rail.append(railHead);
     const content = node('div', 'ct-decision-content');
     rail.classList.toggle('has-review', !!stage);
@@ -439,6 +458,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const source = stage.querySelector('.actionstagename')?.textContent || 'Stack action';
       const targets = [...stage.querySelectorAll('.stackflowtargetinfo b')].map(element => element.textContent);
       summary.append(node('b', '', source), node('span', '', targets.length ? ` → ${targets.join(', ')}` : ' · no targets'));
+      summary.title = summary.textContent;
       stage.querySelector('.actionstageinfo')?.prepend(summary);
       const actions = stage.querySelector('.actionstagebuttons');
       const cardReview = stage.querySelector('.actionstage');
@@ -487,7 +507,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     renderCombatTable(this, game, root);
     renderBattlefieldCombat(this, game, root);
     rail.classList.toggle('has-stack', !!stage || !!popup || !!game.stack.length);
-    root.classList.toggle('ct-expanded-decision', !!stage || !!popup || !!game.stack.length || targeting);
+    root.classList.toggle('ct-review-docked', docked);
+    root.classList.toggle('ct-expanded-decision', !docked && (!!stage || !!popup || !!game.stack.length || targeting));
     // On desktop the expanded panel floats over the right edge of the table.
     // While you choose targets the table makes room for it (command-table.css),
     // so no legal target, such as a land column, sits underneath.
@@ -509,8 +530,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // the stylesheet gives is the one at which two rows of a crowded board fit;
   // a board with four creatures drew them at that size too, in one corner of
   // an empty lane. Here each board takes the largest size at which nothing
-  // of it has to scroll, up to MAX_CARD, and never less than the stylesheet's:
-  // a crowded board is drawn exactly as before. The size is a custom property
+  // of it has to scroll, up to MAX_CARD. On crowded boards retain at least
+  // the stylesheet's 44px card floor. The size is a custom property
   // on the board, so everything that follows a card's width follows it, and
   // motion.js carries a card from one size to the next like any other move.
   const roomy = window.matchMedia('(min-width: 901px)');
@@ -535,6 +556,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // An opponent's card is the property times the player's own size setting.
       const scale = first.classList.contains('sm') ? parseFloat(getComputedStyle(first).getPropertyValue('--ct-opponent-scale')) || 1 : 1;
       const given = first.offsetWidth / scale;
+      const minimum = host.classList.contains('ct-art-cards') ? ART_CARD.least : 44;
       let most = host.classList.contains('ct-art-cards')
         ? Math.min(ART_CARD.most, Math.floor((board.clientHeight - 26 - ART_CARD.bar) / ART_CARD.ratio / scale))
         : Math.min(MAX_CARD, Math.floor((board.clientHeight - 26) / 1.48 / scale)), best = 0;
@@ -548,16 +570,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (overflows(board)) most = middle; else least = middle;
         }
         if (least > given + 1) best = Math.floor(least);
-      } else if (host.classList.contains('ct-art-cards') && given > ART_CARD.least && overflows(board)) {
-        // Artwork stays recognisable a little smaller; past that it scrolls.
-        let least = ART_CARD.least, top = given;
+      } else if (given > minimum && overflows(board)) {
+        // A tall but narrow seat can run out of horizontal space first.
+        // Fit both lanes together, then let exceptionally large boards scroll.
+        let least = minimum, top = given;
         size(least);
-        if (!overflows(board)) while (top - least > 2) {
-          const middle = Math.round((least + top) / 2);
-          size(middle);
-          if (overflows(board)) top = middle; else least = middle;
+        if (!overflows(board)) {
+          while (top - least > 2) {
+            const middle = Math.round((least + top) / 2);
+            size(middle);
+            if (overflows(board)) top = middle; else least = middle;
+          }
+          best = least;
+        } else if (host.classList.contains('ct-art-cards')) {
+          // Art tiles keep a separate name bar even at the smallest size.
+          // Printed cards need their normal text size if they must scroll.
+          best = least;
         }
-        best = least;
       }
       size(best);
       fits.set(owner, {signature, size: best});

@@ -29,7 +29,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return counts.has(picked) ? picked : options[0].key;
   }
 
-  async function chooseCopyAsEnters(g, card, includePlaneswalkers, keepName) {
+  async function chooseCopyAsEnters(g, card, includePlaneswalkers, modifications) {
     const you = card.ctrl;
     const pool = g.bf().filter(candidate => candidate !== card && candidate.ctrl === you &&
       (candidate.is('Creature') || includePlaneswalkers && candidate.is('Planeswalker')));
@@ -41,10 +41,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     const target = picked && picked[0];
     if (!target || !pool.includes(target)) return null;
-    const base = target.isCopyOf || target.def;
-    card.isCopyOf = base;
-    card.def = Object.assign({}, base, keepName ? { name: keepName } : null);
-    if (base.asEnters) await base.asEnters(g, card);
+    MTG.OracleV8Copies.copyOnEntry(g, card, target, modifications);
     return target;
   }
 
@@ -111,7 +108,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   SC['Chameleon, Master of Disguise'] = {
     mayhem: { cost: '{2}{U}', speed: 'sorcery' },
     asEnters: async (g, card) => {
-      const target = await chooseCopyAsEnters(g, card, false, 'Chameleon, Master of Disguise');
+      const target = await chooseCopyAsEnters(g, card, false, {name:'Chameleon, Master of Disguise'});
       if (target) g.lg(`Chameleon copies ${target.name}.`);
     },
   };
@@ -392,15 +389,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }],
   };
   SC["Loki's Double"] = {
-    asEnters: async (g, card) => {
-      const target = await chooseCopyAsEnters(g, card, true, null);
+    asEnters: async (g, card, copyBonus) => {
+      const target = await chooseCopyAsEnters(g, card, true, {nonlegendary:true});
       if (!target) return;
-      card.def = Object.assign({}, card.def, { super: (card.def.super || []).filter(type => type !== 'Legendary') });
-      if ((card.def.types || []).includes('Creature')) g.addCounters(card, '+1/+1', 1);
-      if ((card.def.types || []).includes('Planeswalker')) {
-        card.meta.additionalLoyaltyCounters = 1;
-      }
-      g.recalc();
+      copyBonus.epoch = card.copyEpoch;
+      copyBonus.plus = card.def.types.includes('Creature') ? 1 : 0;
+      copyBonus.loyalty = card.def.types.includes('Planeswalker') ? 1 : 0;
       g.lg(`Loki's Double copies ${target.name}.`);
     },
   };

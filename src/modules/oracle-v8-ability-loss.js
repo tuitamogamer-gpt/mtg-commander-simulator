@@ -38,9 +38,19 @@ var MTG=globalThis.MTG||(globalThis.MTG={});
     if(!game._entryReplacementPhase||!Array.isArray(snapshot)||snapshot.includes(card))return capture();
     // CR 614.12 evaluates this incoming object under the actual continuous
     // layers, without treating other simultaneous entrants as existing sources.
+    const preview=game._entryLayerPreview;
+    game._entryLayerPreview=true;
     game._battlefieldEntryReplacementSnapshot=snapshot.concat(card);
     try{game.recalc();return capture();}
-    finally{game._battlefieldEntryReplacementSnapshot=snapshot;game.recalc();card.cur=previous;}
+    finally{
+      game._battlefieldEntryReplacementSnapshot=snapshot;
+      try{game.recalc();}
+      finally{
+        card.cur=previous;
+        if(preview)game._entryLayerPreview=preview;
+        else delete game._entryLayerPreview;
+      }
+    }
   }
   function begin(game,bf,force=false){
     const records=game.untilEffects.filter(row=>row.kind==='oracleAbilityLoss'&&bf.some(card=>card.iid===row.iid&&card.zoneVersion===row.zoneVersion));

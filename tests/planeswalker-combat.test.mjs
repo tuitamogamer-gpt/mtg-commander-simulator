@@ -89,7 +89,7 @@ async function resolveAll(game) {
   assert.ok(guard < 240, 'stack/trigger petlja se nije smirila');
 }
 
-test('svih 95 deck/planeswalker parova ima svih 264 loyalty putanja', () => {
+test('svih 97 deck/planeswalker parova ima svih 270 loyalty putanja', () => {
   const inventory = [];
   for (const [deckName, deck] of Object.entries(MTG.DECKS)) {
     for (const entry of deck.cards) {
@@ -193,8 +193,10 @@ test('svih 95 deck/planeswalker parova ima svih 264 loyalty putanja', () => {
     ["Angels: They're Just Like Us but Cooler and with Wings","Ajani, Strength of the Pride"],
     ["Multiverse Reforged","Jace, Multiverse Architect"],
     ["Multiverse Reforged","Elspeth, Sun's Champion"],
+    ['Odds and Ends', 'Aminatou, the Fateshifter'],
+    ['Odds and Ends', 'Space Beleren'],
   ]);
-  assert.equal(inventory.reduce((sum, [, name]) => sum + MTG.DEFS[name].abilities.filter(a => a.loyalty !== undefined).length, 0), 264);
+  assert.equal(inventory.reduce((sum, [, name]) => sum + MTG.DEFS[name].abilities.filter(a => a.loyalty !== undefined).length, 0), 270);
   for (const [, name] of inventory) {
     assert.ok(MTG.DEFS[name].abilities.every(ability => ability.loyalty !== undefined && ability.sorcery), `${name}: neispravna loyalty putanja`);
   }

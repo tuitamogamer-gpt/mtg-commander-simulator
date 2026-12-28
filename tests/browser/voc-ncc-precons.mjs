@@ -3,13 +3,12 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {once} from 'node:events';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {projectRoot, soloApp} from './helpers/solo-app.mjs';
 import {precons} from '../../scripts/import-voc-ncc-precons.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=new URL('../../',import.meta.url).pathname,out=root+'output/precon-voc-ncc-2026-09-09/browser';
+const root=projectRoot,out=root+'output/precon-voc-ncc-2026-09-09/browser';
 fs.mkdirSync(out,{recursive:true});
-const server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');
+const server=soloApp(root).listen(0,'127.0.0.1');
 await once(server,'listening');const base=`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,channel:'chrome'}),results=[],errors=[];
 try{

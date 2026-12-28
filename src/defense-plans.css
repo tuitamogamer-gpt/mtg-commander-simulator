@@ -1,0 +1,147 @@
+/* A forecast changes only the pending block draft. */
+#game.command-table .ct-combat-dock .ct-combat-instruction:has(> .ct-defense-open) {
+  display:flex; align-items:center; justify-content:space-between; gap:10px;
+}
+#game.command-table .ct-combat-instruction:has(> .ct-defense-open) .ct-combat-copy {
+  flex-wrap:wrap; gap:1px 12px; min-width:0;
+}
+#game.command-table .ct-combat-instruction:has(> .ct-defense-open) .ct-combat-copy > span {
+  overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+}
+#game.command-table .ct-defense-open {
+  display:inline-flex; align-items:center; justify-content:center; flex:none; gap:7px;
+  min-height:40px; padding:5px 12px; border-radius:9px; cursor:pointer;
+  color:#a8ecda; background:#11282d; border:1px solid #316259;
+  font:650 13px/1.12 var(--ds-font-body); font-variant-numeric:tabular-nums;
+}
+#game.command-table .ct-defense-open:hover { background:#18383b; border-color:#82d8bc; }
+#game.command-table .ct-defense-open strong { color:#f6f2e5; font:600 12px/1 var(--ds-font-mono); }
+#game.command-table .ct-defense-open[data-pinned="true"] { color:#ffe1a5; background:#312b21; border-color:#936e3e; }
+#game.command-table .ct-defense-open[data-lethal="true"] { color:#ffbfad; background:#401e20; border-color:#a34d45; }
+.ct-defense-open .df-mark { display:grid; place-items:center; }
+.ct-defense-open .df-mark svg { width:17px; height:17px; }
+.defense-sheet {
+  --df-mint:#88e5c8; --df-gold:#f7d395; --df-red:#ffad93; --df-dim:#b5c1ce;
+  --df-rule:#b2c5e525;
+  margin:auto; width:min(800px,calc(100% - 36px)); max-width:none; max-height:92vh; max-height:92dvh;
+  padding:0; color:#f3f4ee; border:1px solid #a4bdd747; border-radius:18px; overflow:hidden;
+  background:#0d1726; box-shadow:0 20px 100px #000a; font:500 14px/1.45 var(--ds-font-body);
+  text-align:left; font-variant-numeric:tabular-nums;
+}
+.defense-sheet[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+.defense-sheet::backdrop { background:#020710c9; backdrop-filter:blur(5px); }
+.defense-sheet * { box-sizing:border-box; }
+.defense-sheet :is(h2,h3,dl,dd,p) { margin:0; }
+.defense-sheet :is(button, .df-scroll):focus-visible,
+#game.command-table .ct-defense-open:focus-visible { outline:3px solid #ffe1a5; outline-offset:3px; }
+.defense-sheet .df-scroll:focus-visible { outline-offset:-4px; }
+.df-head, .df-actions { display:flex; align-items:center; gap:12px; padding:18px 26px; }
+.df-head {
+  justify-content:space-between;
+  border-bottom:1px solid #dec78e3d;
+  background:linear-gradient(99deg,#101927 26%,#0e1c30c2 53%,#07101a33),url('../assets/menu/harbor.webp') 56% 33%/cover;
+}
+.df-head .df-eyebrow { color:var(--df-gold); font:600 11px/1.3 var(--ds-font-mono); letter-spacing:.13em; }
+.df-head h2 { font:600 33px/1.15 Spectral,Georgia,serif; letter-spacing:-.04em; margin-top:4px; }
+.df-head > div { min-width:0; overflow-wrap:anywhere; }
+.defense-sheet button {
+  appearance:none; border:1px solid #c0d3e838; border-radius:9px; min-height:44px; padding:0 18px;
+  color:#f2f4f6; background:#18283e; cursor:pointer; font:650 14px/1.15 var(--ds-font-body);
+}
+.defense-sheet button:hover { border-color:#cfb786; filter:brightness(1.1); }
+.defense-sheet .df-close { width:44px; flex:none; padding:0; color:#f5e7cf; font-size:25px; line-height:1; background:#081424de; }
+.df-scroll { padding:20px 26px 12px; overflow:auto; overscroll-behavior:contain; scrollbar-color:#51687c #0d1726; }
+.df-summaries { display:grid; grid-auto-columns:minmax(0,1fr); grid-auto-flow:column; gap:12px; }
+.df-summary {
+  min-width:0; padding:14px 16px; border:1px solid #75debe4a; border-radius:12px;
+  background:linear-gradient(118deg,#173139,#112637 68%); color:var(--df-mint);
+}
+.df-summary.is-pinned { color:var(--df-gold); border-color:#d0af6c47; background:linear-gradient(118deg,#302a25,#1f2028 68%); }
+.df-summary[data-lethal="true"] { color:var(--df-red); border-color:#fa8e734d; background:linear-gradient(118deg,#411f25,#211b29 68%); }
+.df-plan-name, .df-legend, .df-unit { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:3px 10px; }
+.df-plan-name strong { font:600 11px/1.4 var(--ds-font-mono); text-transform:uppercase; letter-spacing:.12em; }
+.df-plan-name span { font-size:12px; }
+.df-summary .df-stats { display:flex; justify-content:space-between; margin:14px 0 12px; gap:4px; }
+.df-stats dt { color:#cdd8e4; font-size:12px; }
+.df-stats dd { font:650 26px/1.3 var(--ds-font-body); letter-spacing:-.045em; color:#f6f6f3; }
+.df-stats dd small { color:#c1ccdd; font-size:16px; font-weight:500; }
+.df-stats .at-risk dd { color:var(--df-red); }
+.df-sums { display:flex; flex-wrap:wrap; align-items:center; gap:2px 14px; color:#cdd8e4; font-size:12px; }
+.df-scroll .df-delta { margin-top:12px; font-size:13px; color:var(--df-gold); }
+.df-stages { display:flex; flex-wrap:wrap; gap:7px 28px; margin:14px 0; }
+.df-stages > div { flex:1 1 185px; border-left:2px solid #83a5cc; display:grid; padding-left:10px; }
+.df-stages span { color:#c6d5e6; font-size:13px; }
+.df-stages .df-stop { color:var(--df-red); border-color:currentColor; }
+.df-scroll .df-caveat { margin-top:14px; color:var(--df-dim); font-size:12px; line-height:1.5; }
+.df-legend { margin:22px 0 6px; }
+.df-legend h3 { color:#eee6d8; font:600 20px/1.2 Spectral,Georgia,serif; letter-spacing:-.02em; }
+.df-legend span { color:var(--df-dim); font-size:12px; }
+.df-lane { border-top:1px solid var(--df-rule); padding:14px 0; display:flex; align-items:center; gap:14px; }
+.defense-sheet .df-art {
+  flex:none; width:61px; aspect-ratio:.715; border-radius:6px; overflow:hidden;
+  padding:0; background:#162236; position:relative; container-type:inline-size;
+}
+.df-art::before { content:attr(data-stats); color:var(--df-gold); font:600 14px var(--ds-font-mono); }
+.df-art img, .df-art .tokenface { display:block; position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.df-art [hidden], .df-art .tokenface[hidden] { display:none; }
+.df-pair { min-width:0; flex:1; }
+.df-unit { justify-content:flex-start; margin-bottom:5px; }
+.df-unit b { font-size:15px; font-weight:650; overflow-wrap:anywhere; }
+.df-unit span { color:var(--df-dim); font-size:12px; }
+.df-assigned { display:flex; gap:6px 12px; align-items:center; min-height:32px; }
+.df-assigned.is-pinned { border-top:1px dashed var(--df-rule); }
+.df-assigned > small { flex:0 0 54px; font-weight:650; color:var(--df-mint); }
+.df-assigned.is-pinned > small { color:var(--df-gold); }
+.df-guards { display:flex; flex:1; flex-wrap:wrap; gap:4px 10px; padding:4px 0; min-width:0; color:#deebf3; font-size:13px; overflow-wrap:anywhere; }
+.df-guards .is-open { color:var(--df-dim); }
+.df-guards .is-lost, .df-hit .has-hit { color:var(--df-red); }
+.df-guards .df-kill { color:var(--df-mint); }
+.df-hit { margin-left:auto; flex:none; display:flex; align-items:baseline; flex-wrap:wrap; justify-content:flex-end; gap:4px; color:var(--df-mint); }
+.df-hit small { color:var(--df-dim); }
+.df-actions { justify-content:flex-end; border-top:1px solid var(--df-rule); background:#101c2c; padding-block:14px; }
+.defense-sheet .df-edit { background:var(--df-gold); border-color:transparent; color:#251b12; }
+.defense-sheet .df-pin { margin-right:auto; }
+@media (max-width:1100px) {
+  #game.command-table .ct-defense-open { gap:5px; padding-inline:9px; }
+  #game.command-table .ct-defense-open .df-mark { display:none; }
+}
+@media (max-width:900px) {
+  #game.command-table .ct-mobile-combat-head:has(.ct-defense-open) { align-items:center; row-gap:2px; padding-block:4px 7px; }
+  #game.command-table .ct-mobile-combat-head:has(.ct-defense-open) h2 { margin:0; }
+  #game.command-table .ct-mobile-combat-head .ct-defense-open { margin-left:auto; min-height:44px; }
+  #game.command-table .ct-mobile-combat-head:has(.ct-defense-open) .ct-mobile-combat-life { display:none; }
+}
+@media (max-width:730px) {
+  .defense-sheet { width:calc(100% - 16px); max-height:96dvh; border-radius:14px; }
+  .df-head { padding:14px 16px; gap:8px; }
+  .df-head h2 { font-size:27px; }
+  .df-scroll { padding:14px 14px 6px; }
+  .df-summary { padding:10px 12px; }
+  .df-summaries { grid-auto-flow:row; gap:8px; }
+  .df-summary .df-stats { margin:6px 0; }
+  .df-stats dt,.df-sums { font-size:11px; }
+  .df-stats dd { font-size:22px; }
+  .df-stats dd small { font-size:14px; }
+  .df-sums { gap:3px 8px; }
+  .df-lane { align-items:flex-start; gap:9px; }
+  .defense-sheet .df-art { width:46px; }
+  .df-unit { display:grid; }
+  .df-assigned { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:1px 6px; padding:5px 0; }
+  .df-hit { grid-column:2; grid-row:1; font-size:13px; }
+  .df-guards { padding:0; grid-column:1/-1; grid-row:2; }
+  .df-legend { margin-top:16px; }
+  .df-actions { gap:7px; padding:10px; padding-bottom:max(10px,env(safe-area-inset-bottom)); }
+  .df-actions button { padding-inline:9px; font-size:13px; }
+}
+@media (max-width:370px) {
+  #game.command-table .ct-mobile-combat-head .ct-defense-open { padding-inline:6px; font-size:12px; }
+  .df-actions button { font-size:12px; padding-inline:7px; }
+  .df-head h2 { font-size:23px; }
+  .df-scroll { padding-inline:10px; }
+  .df-stats dd { font-size:20px; }
+}
+@media (max-height:480px) {
+  .df-head { padding-block:6px; }
+  .df-head h2 { font-size:21px; }
+  .df-actions { padding-block:6px; }
+}

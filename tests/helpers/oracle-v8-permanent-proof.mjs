@@ -324,6 +324,12 @@ export async function untapProof(MTG, entry, operation, role, h) {
     else assert.equal(await game.castSpell(a, source, {from: 'hand', xVal: 3}), true, label + ': real paid cast');
     await h.resolveAll(game);
     assert.equal(source.zone, 'battlefield');
+    // A subtype picked on entry is a real decision by this controller.
+    // Match the fixture to the choice, including when the AI chooses it.
+    if (entry.implementation.some(op => op.kind === 'chosen-subtype-entry-v16')) {
+      assert.ok(source.meta.oracleChosenSubtypeV16, label + ': subtype chosen on entry');
+      ctx.chosenSubtypeV16 = source.meta.oracleChosenSubtypeV16;
+    }
     let targets;
     if (operation.kind === 'attachment-grant') {
       if (!source.attachedTo) {

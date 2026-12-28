@@ -17,6 +17,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     { id: 'briar', label: 'Jade Drake', detail: 'Forest jade · amber light' },
     { id: 'cinder', label: 'Cinderbird', detail: 'Burnished copper · phoenix fire' },
     { id: 'tide', label: 'Moonray', detail: 'Moon silver · sapphire tides' },
+    { id: 'harbor', label: 'Astral Harbor', detail: 'Brass compass · lanterns on midnight water' },
   ];
   const firstTable = illustrated[0].id;
   U.CARD_BACKS = Object.freeze([
@@ -94,7 +95,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const saved = U.writePreference('mtgPlayerPreferences', next);
     if (saved) sessionArt = undefined;
     else if ('playmat' in changes || 'foil' in changes) {
-      sessionArt = { playmat: next.playmat, playmatStrength: next.playmatStrength, foil: next.foil };
+      sessionArt = { playmat: next.playmat, playmatStrength: next.playmatStrength, foil: next.foil, cardBack: sessionCardBack || next.cardBack };
     }
     return saved;
   };
@@ -122,6 +123,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     sessionCardBack = U.CARD_BACKS.find(item => item.id === id && U.cosmeticAvailable(item))?.id || 'obsidian';
     const saved = U.savePlayerPreferences({ cardBack: sessionCardBack });
     U.applyCardBack();
+    return saved;
+  };
+  // The preview stages both choices without changing the live preferences.
+  // Commit the pair with one write, including the current artwork strength.
+  U.applyTableDesign = (mat, back, strength) => {
+    const design = U.PLAYMATS.find(p=>p.id===mat && p.sleeve===mat);
+    const frame = U.CARD_BACKS.find(b=>b.id===back && !b.reward);
+    if (!design || !frame) throw Error('Unknown table design');
+    sessionCardBack = frame.id;
+    const saved = U.savePlayerPreferences({playmat:design.id,playmatStrength:U.normalizePlaymatStrength(strength,mat),cardBack:frame.id});
+    U.applyCardBack();
+    U.refreshDeckSleeves?.();
     return saved;
   };
   U.applyCardBack();

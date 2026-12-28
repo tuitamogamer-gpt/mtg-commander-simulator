@@ -4,9 +4,9 @@ export async function operationProofV28(M,entry,operation,role,h){
  if(!/entry-(?:land|creature)-type-v28/.test(JSON.stringify(entry.implementation)))return null;
  let checks=0;const assert={equal:(...args)=>{checks++;strict.equal(...args);},ok:(...args)=>{checks++;strict.ok(...args);}};
  const f=h.gameFor(M,[h.decision(),h.decision()],{ai:role==='ai'}),{game,a,b}=f;h.fillLibrary(M,a,30);h.fillLibrary(M,b,30);h.fund(a,100);h.fund(b,100);
- const name=entry.raw.name,types=name==='Illusionary Terrain'?['Forest','Mountain']:name==='Convincing Mirage'?'Mountain':name==='Thran Portal'||name==='Multiversal Passage'||name==='Shimmer'?'Forest':'Island';let index=0,target;
+ const name=entry.raw.name,types=name==='Illusionary Terrain'?['Forest','Mountain']:['Convincing Mirage','Phantasmal Terrain'].includes(name)?'Mountain':name==='Thran Portal'||name==='Multiversal Passage'||name==='Shimmer'?'Forest':'Island';let index=0,target;
  const decide=a.controller.decide.bind(a.controller);a.controller.decide=(g,q)=>q.prompt==='Choose a creature type'?'Goblin':/basic land type/.test(q.prompt||'')?Array.isArray(types)?types[Math.min(index++,types.length-1)]:types:q.prompt==='Choose land type'?types:q.type==='chooseOption'&&q.aiHint?.kind==='basicLandType'?types:q.prompt?.endsWith('pay 2 life?')?'pay':q.type==='chooseTargets'&&target&&q.candidates.includes(target)?[target]:decide(g,q);
- if(name==='Convincing Mirage')target=h.permanent(M,game,b,'Forest');
+ if(['Convincing Mirage','Phantasmal Terrain'].includes(name))target=h.permanent(M,game,b,'Forest');
  if(name==="Traveler's Cloak")target=h.permanent(M,game,a,'Grizzly Bears');
  const source=h.zoneCard(M,a,name,'hand'),before=total(a),entryLife=a.life;
  if(name==='Thran Portal'||name==='Multiversal Passage'){
@@ -25,7 +25,7 @@ export async function operationProofV28(M,entry,operation,role,h){
    await game.move(source,'exile');assert.equal(grave.hasSub('Goblin'),false);assert.equal(grave.hasSub('Bear'),true);assert.equal(own.hasSub('Goblin'),false);
   }else if(name==='Realmwright'){
    const land=h.permanent(M,game,a,'Forest'),enemy=h.permanent(M,game,b,'Forest');assert.equal(land.hasSub('Island'),true);assert.equal(land.hasSub('Forest'),true);assert.equal(enemy.hasSub('Island'),false);assert.ok(game.manaSources(a).some(row=>row.card===land&&row.produce.some(output=>output.U===1)));await game.move(source,'exile');assert.equal(land.hasSub('Island'),false);
-  }else if(name==='Convincing Mirage'){
+  }else if(['Convincing Mirage','Phantasmal Terrain'].includes(name)){
    assert.equal(target.hasSub('Mountain'),true);assert.equal(target.hasSub('Forest'),false);assert.ok(game.manaSources(b).some(row=>row.card===target&&row.produce.some(output=>output.R===1)));await game.move(source,'exile');assert.equal(target.hasSub('Forest'),true);
   }else if(name==='Illusionary Terrain'){
    const land=h.permanent(M,game,a,'Forest'),enemy=h.permanent(M,game,b,'Forest'),dual=h.permanent(M,game,b,'Temple Garden');assert.equal(land.hasSub('Mountain'),true);assert.equal(enemy.hasSub('Mountain'),true);assert.equal(dual.hasSub('Forest'),true);const mana=total(a);await game.emit('upkeep',{player:a});await h.resolveAll(game);assert.equal(source.counters.age,1);assert.equal(total(a),mana-2);await game.move(source,'exile');assert.equal(land.hasSub('Forest'),true);

@@ -469,7 +469,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     ],
   };
   SC["Alchemist's Talent"] = {
-    improvesTreasures: true,
+    // The class grants another tap/sacrifice ability. It does not replace
+    // a Treasure's own mana abilities or let it split the two colors.
+    grantMana: {
+      filter: (_g, card, self) => self.meta.level >= 2 && card.hasSub('Treasure'),
+      cost: { tap: true, sacSelf: true },
+      produce: [{ W: 2 }, { U: 2 }, { B: 2 }, { R: 2 }, { G: 2 }],
+    },
     asEnters: async (g, card) => { card.meta.level = 1; },
     triggers: [
       { on: 'etb', filter: etbSelf, desc: '2 Treasures', run: async ctx => { await ctx.g.makeTokens('treasure', ctx.you, { n: 2, tapped: true }); } },

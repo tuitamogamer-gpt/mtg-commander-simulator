@@ -173,7 +173,7 @@ test('illustrated playmats and sleeves start paired but persist independently', 
   const { U } = tools();
   assert.equal(U.playerPreferences().playmat, 'briar');
   assert.equal(U.playerPreferences().playmatStrength, 90);
-  for (const id of ['briar', 'cinder', 'tide']) {
+  for (const id of ['briar', 'cinder', 'tide', 'harbor']) {
     const mat = U.playmatPreset(id);
     assert.equal(mat.sleeve, id);
     U.savePlayerPreferences({ playmat: id, playmatStrength: 122 });
@@ -252,4 +252,38 @@ test('mana curve weights quantities, excludes lands and groups seven-plus mana c
   assert.equal(result.spells, 3);
   assert.equal(result.average, 4);
   assert.deepEqual(plain(result.bins), [0, 0, 2, 0, 0, 0, 0, 1]);
+});
+
+test('table studio applies one validated pair and preserves unrelated preferences',()=>{
+  const {U,values}=tools();
+  U.savePlayerPreferences({speed:'turbo',handSize:'large',quickPlayLands:true,playmat:'tide',cardBack:'ember'});
+  const saved=values.get('mtgPlayerPreferences');
+  for (const options of [['harbor','sunwheel'],['none','briar'],['harbor','https://bad.test'],['ember','tide']]) {
+    assert.throws(()=>U.applyTableDesign(...options),/Unknown table design/);
+    assert.equal(values.get('mtgPlayerPreferences'),saved);
+    assert.equal(U.selectedCardBack().id,'ember');
+  }
+  let writes=0;
+  const write=U.writePreference;
+  U.writePreference=(...args)=>{writes++;return write(...args);};
+  assert.equal(U.applyTableDesign('harbor','tide',58),true);
+  assert.equal(writes,1);
+  const prefs=U.playerPreferences();
+  assert.equal(prefs.playmat,'harbor');
+  assert.equal(prefs.cardBack,'tide');
+  assert.equal(U.selectedCardBack().id,'tide');
+  assert.equal(prefs.playmatStrength,60);
+  assert.equal(prefs.handSize,'large');
+  assert.equal(prefs.speed,'turbo');
+  assert.equal(prefs.quickPlayLands,true);
+});
+
+test('table studio keeps both choices for the session when local storage is blocked',()=>{
+  const {U,sandbox}=tools();
+  sandbox.localStorage={getItem(){throw Error('blocked');},setItem(){throw Error('quota');}};
+  assert.equal(U.applyTableDesign('briar','harbor',85),false);
+  assert.equal(U.playerPreferences().playmat,'briar');
+  assert.equal(U.playerPreferences().playmatStrength,85);
+  assert.equal(U.playerPreferences().cardBack,'harbor');
+  assert.equal(U.cardBackURL(),'./assets/cardbacks/harbor.webp');
 });

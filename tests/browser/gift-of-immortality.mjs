@@ -4,16 +4,13 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = `${root}output/web-game/gift-of-immortality/browser`;
 mkdirSync(output, { recursive: true });
-const app = express();
-app.use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }));
-app.use(express.static(root));
+const app = soloApp(root);
 const server = app.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const base = `http://127.0.0.1:${server.address().port}`;

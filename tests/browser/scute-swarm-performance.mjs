@@ -86,7 +86,22 @@ async function fixture(withResponse) {
       return nativePace.call(this, ms);
     };
     let lastBeat, interval, raf, observer;
-    const frame = () => {state.animationFrames++; raf = requestAnimationFrame(frame);};
+    state.progress = [];
+    let previousMeter;
+    const frame = () => {
+      state.animationFrames++;
+      const meter = document.querySelector('.trigger-series progress');
+      if (meter && meter.value !== state.progress.at(-1)) {
+        const box = meter.getBoundingClientRect();
+        if (box.width > 0 && box.height > 0 && box.left >= 0 && box.bottom <= innerHeight && box.right <= innerWidth && box.top >= 0) {
+          state.progress.push(meter.value);
+          state.progressMax = meter.max;
+          if (meter === previousMeter) state.patched = true;
+          previousMeter = meter;
+        }
+      }
+      raf = requestAnimationFrame(frame);
+    };
     state.begin = async () => {
       const started = performance.now(); lastBeat = started;
       interval = setInterval(() => {const now = performance.now(); state.maxHeartbeatGapMs = Math.max(state.maxHeartbeatGapMs, now - lastBeat); lastBeat = now; state.heartbeatTicks++;}, 16);
@@ -135,6 +150,7 @@ const state = () => page.evaluate(() => ({done: __swarm.done, error: __swarm.err
   totalMs: __swarm.totalMs, configuredDelayMs: __swarm.configuredDelayMs,
   paced: _game.paced, speedFactor: _game.speedFactor, maxHeartbeatGapMs: __swarm.maxHeartbeatGapMs,
   heartbeatTicks: __swarm.heartbeatTicks, animationFrames: __swarm.animationFrames,
+  progress: __swarm.progress, progressMax: __swarm.progressMax, patched: !!__swarm.patched,
   longTasks: __swarm.longTasks, renderError: _ui.renderError?.message || null}));
 
 try {
@@ -144,6 +160,31 @@ try {
   for (const {width, height, withResponse, label} of scenarios) {
     await page.setViewportSize({width, height}); await fixture(withResponse);
     await page.evaluate(() => {setTimeout(() => {void __swarm.begin();}, 0);});
+    if (!withResponse && width === 1440 && process.env.SCUTE_TEST_HOLD === '1') {
+      await page.waitForFunction(() => __swarm.progress.length >= 3 || __swarm.error || __swarm.done);
+      await page.screenshot({path: `${output}/series-progress.png`});
+      assert.equal(await page.locator('.stackpop').count(),0,'one repeated series leaves the center clear');
+      await page.getByRole('button',{name:'View stack',exact:true}).click();
+      await page.waitForFunction(() => _ui.utilityDrawerOpen);
+      const open = await page.evaluate(() => ({
+        items: document.querySelectorAll('.sidebar .stacklist .stackitem').length,
+        count: Number(document.querySelector('.sidebar .stackpanel .sidecount').textContent),
+      }));
+      assert.equal(open.items,open.count);
+      assert.ok(open.items>6);
+      await page.getByRole('button',{name:'Close table details'}).click();
+      await page.getByRole('button', {name:'HOLD',exact:true}).click();
+      await page.waitForFunction(() => _ui.pending?.q.type === 'priority' || __swarm.error || __swarm.done);
+      const stopped = await state();
+      assert.equal(stopped.error,null);
+      assert.equal(stopped.pending,'priority');
+      assert.ok(stopped.stack > 0 && stopped.stack < 125);
+      assert.equal(await page.evaluate(() => _ui.holdNext),false);
+      await page.waitForTimeout(300);
+      assert.equal((await state()).stack,stopped.stack,'HOLD keeps the trigger waiting for Proceed');
+      await page.screenshot({path: `${output}/series-hold.png`});
+      await page.getByRole('button',{name:/^Proceed/}).filter({visible:true}).last().click();
+    }
     if (withResponse) {
       await page.waitForFunction(() => !!_ui.react || !!__swarm.error, null, {timeout: 120000});
       const before = await state(); assert.equal(before.error, null); assert.equal(before.done, false);
@@ -185,7 +226,13 @@ try {
     assert.equal(result.stack, 0); assert.equal(result.triggers, 0); assert.equal(result.pending, null);
     assert.equal(result.reaction, false); assert.equal(result.fallback, false); assert.equal(result.overflow, false);
     assert.equal(result.renderError, null);
+    assert.ok(result.animationFrames > 0 && result.heartbeatTicks > 0, 'the browser keeps painting during automatic passes');
+    assert.equal(result.progressMax,125,'one position per simultaneous trigger');
+    assert.ok(result.progress.length >= 3 && result.progress.every((n,i) => n >= 1 && n <= 125 && (!i || n > result.progress[i-1])),
+      'a visible series indicator advances in stack order');
+    assert.equal(await page.locator('.trigger-series').count(),0,'no stale progress after the last trigger');
     if (withResponse) {
+      assert.ok(result.configuredDelayMs < 10_000, 'the long series has bounded animation pauses');
       assert.equal(result.optZone, 'graveyard'); assert.equal(result.optManaSpent, 1);
       assert.equal(result.opponentOptZone, 'graveyard'); assert.equal(result.opponentOptManaSpent, 1);
       assert.equal(result.islandTapped, true); assert.deepEqual(result.hand, ['Forest']);

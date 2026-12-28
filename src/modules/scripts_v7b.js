@@ -1056,16 +1056,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
       const target = pick[0];
       if (!target || !cands.includes(target)) return;
-      if (!card.meta.characteristicOriginalDef) card.meta.characteristicOriginalDef = card.def;
-      const base = target.isCopyOf || target.def;
-      card.isCopyOf = base;
-      card.def = Object.assign({}, base);
-      if (!card.def.types.includes('Artifact')) card.def = Object.assign({}, card.def, { types: ['Artifact'].concat(card.def.types) });
+      MTG.OracleV8Copies.copyOnEntry(g, card, target, {addTypes:['Artifact']});
       g.lg(`Metamorph copies ${target.name}.`);
-      if (base.asEnters && base !== card.meta.characteristicOriginalDef && (card.meta._copyAsEntersDepth || 0) < 3) {
-        card.meta._copyAsEntersDepth = (card.meta._copyAsEntersDepth || 0) + 1;
-        await base.asEnters(g, card);
-      }
     },
   };
   SC['Steel Overseer'] = {

@@ -3,12 +3,11 @@ import { openCombatOverview } from './combat-test-controls.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {once} from 'node:events';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {projectRoot, soloApp} from './helpers/solo-app.mjs';
 import {precons} from '../../scripts/import-afc-mic-precons.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
-const root=new URL('../../',import.meta.url).pathname,out=root+'output/precon-afc-mic-2026-09-09/abilities';fs.mkdirSync(out,{recursive:true});
-const server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');await once(server,'listening');
+const root=projectRoot,out=root+'output/precon-afc-mic-2026-09-09/abilities';fs.mkdirSync(out,{recursive:true});
+const server=soloApp(root).listen(0,'127.0.0.1');await once(server,'listening');
 const browser=await chromium.launch({headless:true,channel:'chrome'}),results=[],errors=[];
 try{for(const width of [1440,390])for(const deck of precons){
  if(process.env.PRECON_ONLY&&process.env.PRECON_ONLY!==deck.name)continue;

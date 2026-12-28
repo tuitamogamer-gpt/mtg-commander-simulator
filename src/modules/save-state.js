@@ -268,7 +268,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return entry;
   }
 
+  // After elimination these objects have left every zone. Keep just enough
+  // identity to attribute the damage they dealt, including separate partners.
+  // They must never enter a zone or the lookup for playable objects on restore.
+  function departedLeaders(player) {
+    if (!player.lost) return [];
+    return (player.commanders || []).filter(card=>card.zone === 'ceased').map(card=>{
+      const def=printedDefinition(card);
+      const name=def?.oracleCanonicalName || def?.name;
+      if (!Object.hasOwn(MTG.DEFS, name)) return null;
+      return { iid:card.iid, name, casts:card.cmdCasts || 0, hidden:!!card.faceDown,
+        ...(card.oracleFace ? {face:card.oracleFace} : {}) };
+    }).filter(Boolean);
+  }
+
   function capturePlayer(player) {
+    const departed=departedLeaders(player);
     return {
       idx: player.idx,
       name: player.name,
@@ -292,6 +307,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       v91CounterOrder: (player.v91CounterOrder || []).slice(),
       v91CounterOrderKey: player.v91CounterOrderKey || '',
       commanders: (player.commanders || []).map(card => card.iid),
+      ...(departed.length ? {departedCommanders:departed} : {}),
       chosenCommanders: player.chosenCommanders ? player.chosenCommanders.slice() : null,
       colorIdentity: (player.colorIdentity || []).slice(),
       ...(player.wlmClaraColor?{wlmClaraColor:player.wlmClaraColor}:{}),
@@ -365,6 +381,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const current = versions.get(effect.iid);
     return current === undefined || current > effect.zoneVersion;
   }
+
+  // Restoring a save intentionally drops effects tied to objects which can
+  // never exist again. Count the same live rules on each side of a replay.
+  MTG.activeSaveEffectCount = function (game) {
+    if (!game.untilEffects.length) return 0;
+    const versions = cardVersions(game);
+    return game.untilEffects.reduce((count, effect) => count + Number(!isInertEffect(effect, versions)), 0);
+  };
 
   // The continuous-effect list stamps every new entry with a layer timestamp.
   const validLayerTimestamp = effect => effect.oracleLayerTimestamp === undefined ||
@@ -958,6 +982,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     for(const effect of objectZoneReplacements){const card=byIid.get(effect.iid);if(card?.zone==='battlefield'&&card.zoneVersion===effect.zoneVersion)game.untilEffects.push({...effect});}
 
+    const departedIds=new Set();
     for (const [index, saved] of snapshot.players.entries()) {
       const player = game.players[index];
       player.life = saved.life;
@@ -974,7 +999,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       player.v91CounterOrderKey = saved.v91CounterOrderKey || '';
       player.auxiliaryV87=saved.auxiliaryV87||{};player.oracleDraftV87=structuredClone(saved.oracleDraftV87||saved.auxiliaryV87?.draft||{});player.stickerSheetsV87=(saved.auxiliaryV87?.stickers||[]).slice();player.availableStickerSheetsV87=(saved.availableStickerSheetsV87||[]).slice();player.companionV87=byIid.get(saved.companionIidV87)||null;player.v90CompanionTaken=!!saved.v90CompanionTaken;player.v91CompanionTaken=!!saved.v91CompanionTaken;
       MTG.OracleV87?.restoreDraftReferences?.(game,player);
-      player.commanders = (saved.commanders || []).map(iid => byIid.get(iid)).filter(Boolean);
+      const departed=new Map();
+      if (saved.departedCommanders !== undefined) {
+        assert(saved.lost && Array.isArray(saved.departedCommanders) && saved.departedCommanders.length<=2,
+          'invalid departed commanders.');
+        for (const entry of saved.departedCommanders) {
+          assert(entry && typeof entry.name==='string' && Object.hasOwn(MTG.DEFS,entry.name) &&
+            Number.isSafeInteger(entry.iid) && entry.iid>0 && !byIid.has(entry.iid) && !departedIds.has(entry.iid) &&
+            saved.commanders?.includes(entry.iid) && Number.isSafeInteger(entry.casts) && entry.casts>=0 &&
+            typeof entry.hidden==='boolean' && (entry.face===undefined || ['front','back'].includes(entry.face)),
+            'invalid departed commander.');
+          const card=new MTG.CardInst(MTG.DEFS[entry.name],player);
+          if (entry.face && card.oracleFaces && card.def.oracleFace!==entry.face) MTG.OracleV8Faces.setFace(card,entry.face);
+          Object.assign(card,{iid:entry.iid,zone:'ceased',commander:true,cmdCasts:entry.casts,faceDown:entry.hidden});
+          departed.set(card.iid,card);
+          departedIds.add(card.iid);
+        }
+      }
+      player.commanders = (saved.commanders || []).map(iid => byIid.get(iid) || departed.get(iid)).filter(Boolean);
       player.chosenCommanders = saved.chosenCommanders ? saved.chosenCommanders.slice() : null;
       player.colorIdentity = (saved.colorIdentity || []).slice();
       if(saved.wlmClaraColor)player.wlmClaraColor=saved.wlmClaraColor;
@@ -1018,7 +1060,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     game.houseRules = Object.assign({}, snapshot.houseRules);
     // New cards must never reuse an identity that is already on the table.
     const highest = snapshot.cards.reduce((max, entry) => Math.max(max, Number(entry.iid) || 0), 0);
-    game._nextCardIid = Math.max(Number(snapshot.nextCardIid) || 0, highest + 1);
+    game._nextCardIid = Math.max(Number(snapshot.nextCardIid) || 0, highest + 1, ...Array.from(departedIds,id=>id+1));
     // Later layer-setting effects must sort after the saved permanents and
     // effects even when this process started with a fresh timestamp clock.
     const highestTimestamp = game.battlefield.concat(game.untilEffects,game.players.flatMap(p=>[...p.emblems,{timestamp:p.noMaxHandTimestampV74},...(p.maximumHandSizeEffectsV74||[])])).reduce((max, entry) =>

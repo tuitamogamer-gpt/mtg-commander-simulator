@@ -148,12 +148,23 @@ try {
       const bounds = await confirm.boundingBox(); assert.ok(bounds && bounds.y >= 0 && bounds.y + bounds.height <= (width === 390 ? 844 : 900));
       await confirm.click();
     }
+    let targetChoices = 0;
+    const grouped = spell === 'Blasphemous Act';
     for (let step = 0; step < 100; step++) {
       const s = await state(); assert.equal(s.error, null); assert.equal(s.recovery, false);
       if (s.done) break;
       if (s.pending === 'chooseTargets') {
+        targetChoices++;
+        if (!grouped && targetChoices < 17) {
+          await page.getByRole('button', {name: 'One at a time', exact: true}).click();
+        }
         await page.locator('.targetplayerpick[data-target-player="0"]').click();
-        await page.getByRole('button', {name: /^Lock 1 target/}).click();
+        if (grouped) {
+          assert.equal(targetChoices, 1, 'One confirmed plan covers all 17 Live triggers');
+          await page.getByRole('button', {name: /^All 17 on Host/}).click();
+        } else {
+          await page.getByRole('button', {name: /^Lock 1 target/}).click();
+        }
       } else if (s.pending === 'effectReview') {
         await page.screenshot({path: `${output}/${label}-recap.png`});
         await page.locator('.resolutionrecapproceed').click();
@@ -168,6 +179,8 @@ try {
       assert.deepEqual(after.hand, ['Island'], 'the confirmed optional death trigger actually draws');
       assert.equal(after.responses.find(q => q.type === 'chooseOption').response, 'yes');
     } else {
+      assert.equal(targetChoices, grouped ? 1 : 17);
+      assert.equal(after.responses.filter(q => q.type === 'chooseTargets').length, 17, 'The host received every target');
       assert.deepEqual(after.order.indexes, [1, 0, ...Array.from({length: 15}, (_, i) => i + 2)]);
       assert.equal(after.order.originalUnchanged, true);
       assert.deepEqual(after.responses.find(q => q.type === 'orderTriggers').response,

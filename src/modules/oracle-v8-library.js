@@ -168,7 +168,7 @@
     const requested = effect.n === 'all' ? candidates.length : Math.max(0, Math.floor(helpers.amount(effect.n, ctx)));
     const maximum = Math.min(candidates.length, requested), minimum = effect.upTo || !effect.unrestricted ? 0 : maximum;
     const versions=new Map(candidates.map(card=>[card,card.zoneVersion]));
-    const picked = maximum && execution.selectCards ? await execution.selectCards(candidates, minimum, maximum) : maximum ? await chooser.controller.decide(ctx.g, {type: 'chooseCards', from: candidates, min: minimum, max: maximum,
+    const picked = maximum && execution.selectCards ? await execution.selectCards(candidates, minimum, maximum) : (maximum||execution.promptEmpty) ? await chooser.controller.decide(ctx.g, {type: 'chooseCards', from: candidates, min: minimum, max: maximum,
       search: true, prompt: 'Search your library', aiHint: {kind: effect.filter?.what === 'land' ? 'searchBasic' : 'recur'}}) : [];
     if (!Array.isArray(picked) || picked.length < minimum || picked.length > maximum || new Set(picked).size !== picked.length ||
         picked.some(card => !candidates.includes(card)||card.zone!=='library'||card.zoneVersion!==versions.get(card)||!owner.library.includes(card)) || effect.differentNames && new Set(picked.map(card => card.name)).size !== picked.length) {

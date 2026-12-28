@@ -147,8 +147,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   // Whether this player has saved imported lists: the page asks before the
   // table opens. Saved lists are checked against the complete card collection,
-  // and completing it stops the page for several seconds. For a player who
-  // has lists that happens behind the loading message, not later while a deck
+  // which can take a few seconds to load. For a player who has lists
+  // that happens behind the loading message, not later while a deck
   // is chosen or a game is played. Never waits long: a profile or a list
   // request that is slow counts as no lists, and the library loads the
   // collection when it arrives.
@@ -272,20 +272,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
-      <div class="lobby-scene" aria-hidden="true"><img src="./assets/menu/dragonfall.webp" alt="" fetchpriority="high"></div>
+      <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></div>
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker" aria-hidden="true">
-          <img src="./assets/mana/W.svg" alt=""><img src="./assets/mana/U.svg" alt=""><img src="./assets/mana/B.svg" alt=""><img src="./assets/mana/R.svg" alt=""><img src="./assets/mana/G.svg" alt="">
-        </span>
+        <span class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i> 2–4 players</span>
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
-        <p>Play with friends or face up to three AI opponents. Pick from <span data-catalog-decks>180</span> decks or bring your own.</p>
+        <p>Choose a deck or bring your own. Face up to three AI opponents or invite friends to your table.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
           <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
         </div>
         <div class="solo-formats">
           <button class="adventure-entry" type="button" data-menu-action="adventure" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-crown"></use></svg><b>Solo adventure</b><span>Campaigns &amp; quests</span></button>
-          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>1v1 against AI</span><strong aria-hidden="true">→</strong></button>
+          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>AI duel or Gauntlet</span><strong aria-hidden="true">→</strong></button>
         </div>
         <div class="mainmenu-trust"><span>No account required</span></div>
       </div>
@@ -300,7 +298,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     U.bindLandingPreview(page);
     U.bindSpellShowcase(page, () => U.showSpellShowcase());
     U.bindDailyPod?.(page, date => MTG.startDailyPod(date));
-    U.bindQuickMatch?.(page, code => MTG.startQuickMatch(code));
+    const previewMatch = U.bindQuickMatch(page, code => MTG.startQuickMatch(code));
     if (!bootPage) root.appendChild(page);
 
     const openGuide = (continueMode = null, deck = null) => {
@@ -383,6 +381,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               <div class="deckimportcommander" hidden></div>
             </div>
             <details class="mainmenu-deckimport-aux"><summary>Attractions, stickers, companions and draft notes</summary><p>Add separate <strong>Attractions</strong>, <strong>Sticker sheets</strong>, <strong>Companion</strong> or <strong>Outside game</strong> sections below the 100-card deck. Attraction decks and sticker selections need at least ten different names. Three sticker sheets are selected at random for each game.</p><p>Record chosen colors on the card line, for example <code>1 Cryptic Spires [colors=W,U]</code>. In a <strong>Draft notes</strong> section, use <code>Lurking Automaton | count=7</code>, <code>Cogwork Tracker | player=2</code>, or <code>Volatile Chimera | exiled=Creature name; Another creature; Third creature</code>. Player numbers are seats 1–4; separate lists with semicolons. Notes are saved with the deck.</p></details>
+            <div class="deckimport-transfer"></div>
             <div class="mainmenu-deckimport-result" role="status" aria-live="polite" tabindex="-1" data-state="idle"><p>Nothing is imported until the complete list passes every check.</p></div>
             <div class="mainmenu-deckimport-actions">
               <button type="submit" class="mainmenu-deckimport-check">Check decklist</button>
@@ -422,6 +421,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
       const renderLibrary = () => {
         const library = U.getImportedDeckLibrary();
+        if (U.oracleCatalogComplete()) form.querySelector('.deckimport-transfer').replaceChildren();
         const readyCount = library.entries.filter(entry => entry.ready).length;
         overlay.dataset.librarySource = library.source;
         overlay.dataset.libraryCount = String(library.entries.length);
@@ -432,7 +432,38 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           ? 'Checking your profile…'
           : library.source === 'account' ? 'Saved to your account' : 'Saved in this browser · sign in before importing to save to your account';
         if (library.error) {
-          libraryList.innerHTML = `<div class="mainmenu-decklibrary-error"><strong>Library unavailable</strong><p>${esc(library.error)}</p>${library.source === 'guest' ? '<button type="button" class="mainmenu-decklibrary-reset">Reset local library</button>' : ''}</div>`;
+          // A broken connection leaves local storage intact. Only offer a
+          // reset for unreadable guest data, never a failed card download.
+          let damaged = false;
+          try { damaged = library.source === 'guest' && !U.readGuestImportedDeckRecords().ok; }
+          catch { /* Storage can be disabled for this site. */ }
+          libraryList.innerHTML = `<div class="mainmenu-decklibrary-error"><strong>Library unavailable</strong><p>${esc(library.error)}</p>
+            <button type="button" class="mainmenu-decklibrary-retry">Try again</button>
+            ${damaged ? '<button type="button" class="mainmenu-decklibrary-reset">Reset local library</button>' : ''}</div>`;
+          const retry = libraryList.querySelector('.mainmenu-decklibrary-retry');
+          retry.onclick = async () => {
+            retry.disabled = true;
+            retry.textContent = 'Loading My Library…';
+            const progress = form.querySelector('.deckimport-transfer');
+            if (!U.oracleCatalogComplete()) {
+              if (!pendingDownload) progress.replaceChildren();
+              try { await loadCards(); }
+              catch (error) {
+                if (retry.isConnected) {
+                  retry.disabled = false;
+                  retry.textContent = 'Try again';
+                  const message = libraryList.querySelector('.mainmenu-decklibrary-error p');
+                  if (message) message.textContent = error.message;
+                  retry.focus();
+                }
+                return;
+              }
+            }
+            if (!overlay.isConnected) return;
+            await refreshImportedDeckLibrary({force:true});
+            announceImportedLibraryChange();
+            if (overlay.isConnected) (libraryList.querySelector('button') || textInput).focus();
+          };
           const resetButton = libraryList.querySelector('.mainmenu-decklibrary-reset');
           if (resetButton) resetButton.onclick = () => {
             if (!confirm('Reset the local imported deck library? Any saved imported decks in this browser will be removed.')) return;
@@ -660,17 +691,29 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // A decklist is checked against the complete card collection, which the
       // page loads only for imported decks. It starts loading when this window
       // opens, while the list is pasted, and a check waits for it.
-      const catalogReady = U.ensureFullCatalog();
-      catalogReady.catch(() => {});
+      const transfer = form.querySelector('.deckimport-transfer');
+      // The engine already shares pending loads. Starting the next check
+      // afresh lets it recover from an interrupted download in this dialog.
+      let pendingDownload;
+      const loadCards = () => pendingDownload ||= U.CatalogTransfer.withProgress(transfer)
+        .finally(() => { pendingDownload = null; });
+      loadCards().catch(error => {
+        if (!overlay.isConnected || resultBox.dataset.state === 'loading' || !error.catalogRetry) return;
+        transfer.textContent = 'Card download stopped. Check your decklist to try again.';
+      });
       const whenCatalogReady = async () => {
         if (U.oracleCatalogComplete()) return true;
         resultBox.dataset.state = 'loading';
         resultBox.innerHTML = '<p>Loading the card collection for imported decks…</p>';
-        try { await catalogReady; }
+        if (!transfer.querySelector('.catalog-meter')) transfer.replaceChildren();
+        try { await loadCards(); }
         catch (error) {
           if (overlay.isConnected) {
             resultBox.dataset.state = 'error';
-            resultBox.innerHTML = '<strong>The card collection could not be loaded</strong><p>Check your connection, reload the page and try again.</p>';
+            resultBox.innerHTML = '<strong>The card collection could not be loaded</strong><p>' +
+              (error.catalogRetry ? 'Your list is still here. Check your connection, then choose Check decklist again.' :
+                'Check your connection, reload the page and try again.') + '</p>';
+            resultBox.focus();
           }
           return false;
         }
@@ -750,12 +793,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     MTG.showDeckImport = openDeckImport;
 
     page.querySelectorAll('[data-menu-action="tour"]').forEach(button => { button.onclick = () => openGuide(); });
+    const openSolo = deck => {
+      if (U.readPreference('mtgOnboardingComplete', 0) === 1) renderSetup({ mode: 'solo', ...(deck ? { deck } : {}) });
+      else openGuide('solo', deck);
+    };
+    U.bindLandingCompass(page, openSolo, previewMatch);
     page.querySelectorAll('[data-menu-action="solo"]').forEach(button => {
-      button.onclick = () => {
-        const deck = button.dataset.menuDeck || null;
-        if (U.readPreference('mtgOnboardingComplete', 0) === 1) renderSetup({ mode: 'solo', ...(deck ? { deck } : {}) });
-        else openGuide('solo', deck);
-      };
+      button.onclick = () => openSolo(button.dataset.menuDeck || null);
     });
     page.querySelectorAll('[data-menu-action="standard"]').forEach(button => {
       button.onclick = () => U.showStandard();
@@ -798,6 +842,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   MTG.showSetup = renderSetup;
   MTG.startStandardGame = (match, startingPlayerIndex) => startGame({
     standardMatch: match, startingPlayerIndex, mode: 'solo',
+    seed: match.gauntletSeed,
     deck: match.decks[0].name, ai: 1, aiDecks: [match.decks[1].name],
     aiNames: ['AI opponent'], aiStyles: ['balanced'], difficulty: match.difficulty,
     commanders: [], diplomacyEnabled: false,
@@ -1248,6 +1293,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const explorerHead = el('div', 'deckexplorerhead', `
       <h2 class="sr-only">Find your next deck</h2>
       <div class="deckexploreractions">
+        <button type="button" class="dc-gallery" aria-haspopup="dialog">${U.icon('mana')} Deck compass</button>
         <button type="button" class="deckcompare-open" aria-haspopup="dialog">${U.icon('stack')} Compare</button>
         <button type="button" class="surprisedeck">${U.icon('cards')} Surprise me</button>
       </div>`);
@@ -1374,6 +1420,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       });
     };
     explorerHead.querySelector('.deckcompare-open').onclick = event => openComparison(event.currentTarget);
+    explorerHead.querySelector('.dc-gallery').onclick = () => U.openDeckCompass({
+      name: state.deck, playLabel: 'Build pod',
+      onGuide: name => deckCatalog.find(row => row.name === name).element.querySelector('.deckcard').click(),
+      onChoose: name => deckCatalog.find(row => row.name === name).selectForPod(),
+    });
     const deckList = el('div', 'decklist');
     deckList.id = 'deck-results';
     deckList.setAttribute('role', 'list');
@@ -2789,15 +2840,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // an imported list: a room always has the complete card collection.
     if (!MTG.oracleCatalogComplete() && typeof MTG.createHiggsfieldRoomClient === 'function') {
       root.setAttribute('aria-busy', 'true');
-      try { await MTG.ensureFullCatalog(); }
+      root.innerHTML = '<main class="online-lobby unavailable"><section class="online-catalog"><h1>Preparing Commander Live…</h1></section></main>';
+      try { await MTG.CatalogTransfer.withProgress(root.querySelector('.online-catalog')); }
       catch (error) {
-        console.error('The complete card collection failed to load.', error);
+        if (!error.catalogRetry) console.error('The complete card collection failed to load.', error);
         root.removeAttribute('aria-busy');
         root.innerHTML = `
           <main class="online-lobby unavailable">
-            <header class="online-lobby-head"><button type="button" class="online-back">← Back</button><div><span>COMMANDER LIVE</span><h1>The card collection could not be loaded.</h1><p>Check your connection and reload the page to open a room.</p></div></header>
+            <header class="online-lobby-head"><button type="button" class="online-back">← Back</button><div><span>COMMANDER LIVE</span><h1>The card collection could not be loaded.</h1><p>Check your connection and ${error.catalogRetry ? 'try again.' : 'reload the page to open a room.'}</p>${error.catalogRetry ? '<button type="button" class="online-retry">Try again</button>' : ''}</div></header>
           </main>`;
         root.querySelector('.online-back').onclick = renderSetup;
+        if (error.catalogRetry) {
+          const retry = root.querySelector('.online-retry');
+          retry.onclick = () => openOnlineLobby(state, roomCode, options);
+          retry.focus();
+        }
         return null;
       }
       root.removeAttribute('aria-busy');
@@ -2847,8 +2904,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   MTG.openOnlineLobby = openOnlineLobby;
 
+  MTG.startReplayPractice = async (position,previous) => {
+    const {deck,aiDecks,aiStyles,difficulty,seed}=position;
+    const table=await U.preparePracticeTable(position,!!previous);
+    if(!table || (previous && window._ui!==previous))return;
+    if(previous)previous.retired=true;
+    return startGame({mode:'practice',practice:position,practiceTable:table,deck,seed,ai:3,difficulty,
+      commanders:U.defaultCommanders(U.DECKS[deck],U.DEFS),aiDecks,aiStyles,
+      aiRandomCommanders:false,sumPartnerDamage:false,diplomacyEnabled:false});
+  };
+
   function startGame(state) {
     const standard = state.standardMatch;
+    const practice = state.mode==='practice' && state.practice;
     if (state.importedDeckId) {
       if (state.importedLibraryOwner !== currentImportedLibraryOwner()) throw new Error('Your account changed. Select the deck again from My Library.');
       const entry = MTG.getImportedDeckLibraryEntry(state.importedDeckId);
@@ -2859,7 +2927,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!selectedCommanders.ok) throw new Error(selectedCommanders.errors[0]?.message || 'Select legal commanders for this deck.');
       MTG.registerImportedDeck(validation, { replace: true });
     }
-    if (!standard) U.rememberDeck(state.deck);
+    if (!standard && !practice) U.rememberDeck(state.deck);
     refreshSetupFavorites = null;
     const resumeSave = state.resumeSave ? MTG.validateAccountSave(state.resumeSave) : null;
     // New checkpoints retain their exact random stream and the absolute
@@ -2874,7 +2942,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let replayingSave = !!resumeSave && (!restoringBoard || replayingBoardTail && replayCursor < savedTimeline.length);
     // Every table keeps its own rewind points; a rewound table inherits those
     // that lie before the chosen action.
-    const undoHistory = standard || state.onlineBridge || state.diagnosticReplay ? null : MTG.createUndoHistory(state.undoHistory);
+    const undoHistory = standard || practice || state.onlineBridge || state.diagnosticReplay ? null : MTG.createUndoHistory(state.undoHistory);
     const matchId = resumeSave?.matchId || (globalThis.crypto?.randomUUID
       ? globalThis.crypto.randomUUID() : `match-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const matchCreatedAt = resumeSave?.createdAt || new Date().toISOString();
@@ -2883,10 +2951,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const remoteHumans = Array.isArray(state.remoteHumans)
       ? state.remoteHumans
       : state.remoteHuman ? [state.remoteHuman] : [];
-    const aiDecks = standard || state.onlineBridge ? state.aiDecks.slice() : MTG.selectAIDecks(state.deck, state.ai, state.aiDecks, rnd);
+    const aiDecks = standard || practice || state.onlineBridge ? state.aiDecks.slice() : MTG.selectAIDecks(state.deck, state.ai, state.aiDecks, rnd);
 
     const ui = new MTG.UI();
     ui.standardMatch = standard;
+    if (practice) {
+      ui.turnPractice={turn:practice.turn+1,link:practice.link};
+      ui.turnTrial=practice.trial || null;
+      ui.accountSaveStatus={state:'paused',text:'Practice · saving disabled'};
+    }
     ui.diagnosticReplay = state.diagnosticReplay === true;
     if (!standard && !state.onlineBridge && !ui.diagnosticReplay && !remoteHumans.length && (!state.mode || state.mode === 'solo')) {
       ui.soloAdventure = true;
@@ -2942,7 +3015,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     $('#setup').style.display = 'none';
     $('#game').style.display = 'flex';
 
-    const g = MTG.newGame({
+    const createTable = practice ? options => U.connectPracticeTable(state.practiceTable,practice,options) : MTG.newGame;
+    const g = createTable({
       ...(standard && { format: 'standard', standardDecks: standard.decks, startingPlayerIndex: state.startingPlayerIndex }),
       humanDeck: state.deck,
       aiDecks,
@@ -2971,7 +3045,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (state.onlineBridge) return { decide: (game, question) => liveArena.decide(game, question, p) };
         p.manualMana = ui.manaMode === 'manual';
         const human = ui.controllerFor(p);
-        if (standard) return human;
+        if (standard || practice) return human;
         return {
           async decide(game, request) {
             if (state.onlineBridge?.waitUntilRunning) await state.onlineBridge.waitUntilRunning();
@@ -3029,7 +3103,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         };
       },
       onEvent: (e) => {
-        if (standard && gameRef && window._game !== gameRef) return;
+        if ((ui.standardMatch || ui.turnPractice) && gameRef && window._game !== gameRef) return;
         if (state.onlineBridge) { liveArena?.publishEvent(e); queueOnlineSync(); return; }
         // Resuming a saved table replays every action since the checkpoint at
         // once. Drawing their effects then started them all together (board
@@ -3062,7 +3136,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           ui.utilityDrawerOpen = true;
         }
         if (e.type === 'gameover') {
-          if (standard) U.finishStandardGame(ui);
+          if (ui.standardMatch) U.finishStandardGame(ui);
           else completeAccountMatch();
         }
         // The loss log precedes battlefield cleanup. Keep the player's final
@@ -3079,7 +3153,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (state.onlineBridge) {
       for (const player of actualAIPlayers) player.controller = state.onlineBridge.gateController(player.controller);
     }
-    saveSetup = standard || state.onlineBridge ? null : {
+    saveSetup = standard || practice || state.onlineBridge ? null : {
       deck: state.deck,
       commanders: MTG.canonicalCommanderNames(ui.me.deck, ui.me.commanders.map(card => card.name)),
       ai: aiDecks.length,
@@ -3111,7 +3185,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let latestBoardState = resumeSave?.state || null;
     let latestBoardTimelineIndex = resumeSave?.checkpointTimelineIndex ?? null;
     g.onTurnCheckpoint = () => {
-      if (standard) return;
+      if (standard || practice) return;
       const snapshot = MTG.captureGameState(g);
       if (snapshot) {
         latestBoardState = snapshot;
@@ -3279,7 +3353,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (window._accountGameCleanup) window._accountGameCleanup();
     let lastObservedAccountOwner = gameAccountOwnerId;
     const accountChange = event => {
-      if (ui.diagnosticReplay) return;
+      if (ui.diagnosticReplay || ui.turnPractice) return;
       const ownerId = event.detail?.user?.id || null;
       if (!accountBindingDisabled && ownerId && gameAccountOwnerId && ownerId !== gameAccountOwnerId) {
         disableAccountBinding();
@@ -3356,14 +3430,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         return result;
       });
     }
-    if (standard) {
+    if (practice) {
+      // Restart only while the old engine is parked at a human answer or
+      // finished. It must never advance behind a new practice table.
+      MTG.rematchLastGame = () => {
+        if (window._game!==g || (!g.gameOver && !ui.pending && !ui.react)) return;
+        return MTG.startReplayPractice(practice,ui);
+      };
+    } else if (standard) {
       delete MTG.rematchLastGame;
+    } else if (!state.onlineBridge && ui.soloEncounter) {
+      MTG.rematchLastGame = () => MTG.startSoloEncounter(ui.soloEncounter.id, ui.soloEncounter.level);
     } else if (!state.onlineBridge) {
       const rematchDecks = aiDecks.slice();
       const rematchStyles = g.players.filter(player => player.isAI)
         .sort((a, b) => a.onlineSeat - b.onlineSeat)
         .map(player => player.aiStyle || player.requestedAIStyle || 'balanced');
-      MTG.rematchLastGame = () => ui.soloEncounter ? MTG.startSoloEncounter(ui.soloEncounter.id, ui.soloEncounter.level) : startGame({
+      MTG.rematchLastGame = () => startGame({
         deck: state.deck,
         importedDeckId: state.importedDeckId,
         importedLibraryOwner: state.importedLibraryOwner,
@@ -3417,8 +3500,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ui.toast(`Restoring ${savedTimeline.length - replayCursor} saved actions since the checkpoint…`);
     }
     const cmdTxt = (state.commanders || []).map(n => n.split(',')[0]).join(' + ');
-    const smokeScenario = !standard && new URLSearchParams(window.location.search).get('smokeScenario');
-    if (!standard && !smokeScenario && !ui.soloEncounter) ui.toast(remoteHumans.length
+    const smokeScenario = !standard && !practice && new URLSearchParams(window.location.search).get('smokeScenario');
+    if (ui.turnTrial) ui.toast('Turn trial · Select Goal to review your objective.');
+    else if (practice) ui.toast(`Practice · Turn ${ui.turnPractice.turn} · You play ${state.deck} · No saves or rewards`);
+    else if (!standard && !smokeScenario && !ui.soloEncounter) ui.toast(remoteHumans.length
       ? `Seed: ${seed} · 👑 ${cmdTxt} · ${remoteHumans.length + 1} live players`
       : `Seed: ${seed} · 👑 ${cmdTxt} · Opponents: ${aiDecks.join(', ')}`);
     // Deterministički browser scenario za card-sheet interakcije koje bi kroz
@@ -5510,7 +5595,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ui.render();
       return;
     }
-    const begin = restoringBoard
+    const begin = ui.turnTrial ? U.runTurnTrial(ui,g,practice) : practice ? MTG.resumeGame(g) : restoringBoard
       ? (async () => {
         // Put the saved board back and carry on from the turn it was saved at.
         MTG.restoreGameState(g, resumeSave.state);
@@ -5704,6 +5789,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const library = MTG.getImportedDeckLibrary ? MTG.getImportedDeckLibrary() : { source: 'guest', entries: [] };
         return {
           mode: 'menu',
+          compass: U.deckCompassState(setup),
+          replay: U.tableCompassState?.() || null,
+          turnPractice: U.turnPracticeState?.() || null,
+          trial: U.trialPickerState?.() || null,
+          training: U.combatTrainingState?.() || null,
+          studio: U.tableStudioState?.() || null,
           deckCount: MTG.DECKS ? Object.keys(MTG.DECKS).filter(name => !MTG.DECKS[name].custom).length : 0,
           actions: [...setup.querySelectorAll('[data-menu-action]')].map(button => button.dataset.menuAction),
           onboardingOpen: !!setup.querySelector('.mainmenu-onboarding'),
@@ -5739,6 +5830,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const spotlight = setup && setup.querySelector('.deckspotlight');
       return {
         mode: 'setup',
+        compass: U.deckCompassState(setup),
         deckCount: MTG.DECKS ? Object.keys(MTG.DECKS).length : 0,
         stage: setup && setup.dataset.setupStage || 'deck',
         deckView: setup?.dataset.deckView || 'gallery',
@@ -5872,6 +5964,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     })();
     return {
       mode: g.gameOver ? 'gameover' : 'game',
+      tableCompass: U.tableCompassState?.(ui) || null,
+      turnPractice: ui.turnPractice || null,
+      trial: U.trialTableState?.(ui,g) || null,
       ...(ui?.soloEncounter && { encounter: { id: ui.soloEncounter.id, title: ui.soloEncounter.title,
         book: ui.soloEncounter.book, level: ui.soloEncounter.level,
         goal: ui.soloEncounter.goal, bonus: ui.soloEncounter.bonus, cleared: ui.soloResult?.cleared } }),
@@ -6103,7 +6198,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const initializeEntry = () => {
     if (entryInitialized) return;
     entryInitialized = true;
-    MTG.initData(MTG.RAW_DATA);
+    if (MTG.DB !== MTG.RAW_DATA) MTG.initData(MTG.RAW_DATA);
     hideImportedLibraryWhileOwnerChanges();
     if (currentImportedLibraryOwner() !== 'loading') {
       void refreshImportedDeckLibrary({ force: true }).then(announceImportedLibraryChange);

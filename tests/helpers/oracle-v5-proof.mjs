@@ -979,7 +979,10 @@ export async function mechanicProof(MTG,entry,op,role,h){
    await game.move(source,'exile');await game.move(source,'battlefield',{ctrl:a});assert.equal(MTG.oracleIsSaddledV10(game,source),false,'a new permanent is not saddled');return 6;
  }
  if(op.kind==='mechanic-deck-limit-v10'){
-   const check=n=>MTG.importCommanderDeck('Commander\n1 Ashling, the Limitless\nDeck\n'+n+' '+entry.raw.name+'\n'+(99-n)+' Forest');
+   // A legal 99-card repeatable list needs no filler. A "0 Forest"
+   // line is correctly rejected by the deck importer as an invalid count.
+   const check=n=>MTG.importCommanderDeck('Commander\n1 Ashling, the Limitless\nDeck\n'+n+' '+entry.raw.name+
+     (n<99?'\n'+(99-n)+' Forest':''));
    const allowed=check(op.limit==='all'?99:op.limit);assert.equal(allowed.ok,true,allowed.errors.map(row=>row.message).join('\n'));
    if(op.limit!=='all'){const forbidden=check(op.limit+1);assert.equal(forbidden.ok,false);assert.ok(forbidden.errors.some(row=>row.code==='singleton'));}
    await cast();return op.limit==='all'?2:4;
@@ -1440,6 +1443,7 @@ export async function mechanicProof(MTG,entry,op,role,h){
    else assert.ok(source.castMeta.paidTimes>0,entry.raw.name+': multikicker payment count');
    assert.ok(Object.values(a.pool).reduce((x,y)=>x+y,0)<prior);await h.resolveAll(game);return 3;
  }
+ if(op.kind==='mechanic-alternative-costs-v8'&&['Bounty of the Hunt','Contagion'].includes(entry.raw.name))h.permanent(MTG,game,b,'Serra Angel');
  if(op.kind==='mechanic-alternative-costs-v8')return proveOracleAlternativeCastingCost(MTG,ctx,entry,op,source,{...h,stageCondition});
  if(op.kind==='mechanic-keyword-payment-v8')return proveOracleKeywordPayment(MTG,ctx,entry,op,source,h);
  if(op.kind==='mechanic-encore-v8')return proveOracleEncore(MTG,ctx,entry,op,source,h);
@@ -1451,6 +1455,7 @@ export async function mechanicProof(MTG,entry,op,role,h){
  if(op.kind==='mechanic-awaken-v8')return proveOracleAwaken(MTG,ctx,entry,op,source,h);
  if(op.kind==='mechanic-casting-choice-v8')return proveOracleCastingChoice(MTG,ctx,entry,op,source,h);
  if(op.kind==='mechanic-additional-costs'){
+   if(entry.raw.name==='Necrologia'){game.phase='end';game.step='endStep';}
    const legalObjects=[...additionalFixtures,...a.hand.filter(card=>card!==source),...a.graveyard,...game.bf()];
    assert.equal(await game.castSpell(a,source,{from:'hand',xVal:3}),true);assert.equal(source.zone,'stack');
    assertOracleCastingCostRecord(source,game.stack.find(object=>object.card===source),entry,legalObjects);

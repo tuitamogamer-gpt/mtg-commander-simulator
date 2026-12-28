@@ -373,6 +373,16 @@ export async function operationProofV20(M,entry,op,role,h){
   const source=h.zoneCard(M,a,entry.raw.name,'hand');assert.equal(await game.castSpell(a,source,{from:'hand'}),true);await h.resolveAll(game);assert.equal(source.zone,'battlefield');assert.equal(source.meta.oracleChosenOpponentV20?.player,b.idx);assert.equal(source.meta.oracleChosenOpponentV20?.version,source.zoneVersion);
   if(op.kind==='permanent-choose-opponent-v20'){await game.move(source,'hand');assert.notEqual(source.meta.oracleChosenOpponentV20?.version,source.zoneVersion);await game.putPermanentOntoBattlefield(source,a);await h.resolveAll(game);assert.equal(source.meta.oracleChosenOpponentV20?.version,source.zoneVersion);return 6;}
   if(op.kind==='generic-static'){const base=Number(entry.raw.power);assert.equal(source.power,base+op.power*2);await game.discard(b,[b.hand[0]]);game.recalc();assert.equal(source.power,base+op.power);M.OracleV8Control.gain(game,source,b,{});game.recalc();assert.equal(source.power,base+op.power,'control change preserves the originally chosen player');await game.move(source,'graveyard');assert.equal(source.power,base);return 7;}
+  if(entry.raw.name==='Black Vise'){
+   const life=b.life;
+   await game.emit('upkeep',{player:b});await h.resolveAll(game);assert.equal(b.life,life);
+   while(b.hand.length<7)h.zoneCard(M,b,'Forest','hand');
+   await game.emit('upkeep',{player:a});await h.resolveAll(game);assert.equal(b.life,life);
+   await game.emit('upkeep',{player:b});await h.resolveAll(game);assert.equal(b.life,life-3);
+   await game.discard(b,b.hand.slice(-3));
+   await game.emit('upkeep',{player:b});await h.resolveAll(game);assert.equal(b.life,life-3);
+   return 4;
+  }
   const rule=op.effects[0].rule,start=b.life;await game.emit('upkeep',{player:a});await h.resolveAll(game);assert.equal(b.life,start,'the unchosen player upkeep causes no chosen-player damage');game.addCounters(source,'vortex',3);await game.emit('upkeep',{player:b});await h.resolveAll(game);assert.equal(b.life,start-(rule==='rack'?1:3));
   if(rule==='rack'){while(b.hand.length<4)h.zoneCard(M,b,'Forest','hand');const life=b.life;await game.emit('upkeep',{player:b});await h.resolveAll(game);assert.equal(b.life,life,'a large chosen hand produces zero damage');}
   else {h.fund(b,30);const life=b.life,mana=Object.values(b.pool).reduce((sum,n)=>sum+n,0);await game.emit('upkeep',{player:b});await h.resolveAll(game);assert.equal(b.life,life);assert.equal(Object.values(b.pool).reduce((sum,n)=>sum+n,0),mana-3,'the chosen player pays the exact live counter total');}

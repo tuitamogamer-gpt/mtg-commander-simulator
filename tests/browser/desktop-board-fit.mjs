@@ -1,7 +1,7 @@
 // A desktop board draws its cards as large as its room allows
 // (src/modules/command-table.js, fitBoardCards): a board with a few cards no
-// longer leaves most of its lane empty, a crowded board is drawn as the
-// stylesheet gives it, and no lane changes its size. An empty board says so
+// longer leaves most of its lane empty. A narrow fit can save a scrollbar,
+// but a board that must scroll keeps the stylesheet size. An empty board says so
 // in the middle of its lane. Presentation only: the pending decision and the
 // rules state are the same before and after.
 // Run like the other browser suites: PLAYWRIGHT_MODULE may point to an
@@ -9,15 +9,13 @@
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {mkdirSync, readFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
-import express from 'express';
+import {projectRoot as root, soloApp} from './helpers/solo-app.mjs';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = readFileSync(new URL('./fixtures/populated-resource-board.js', import.meta.url), 'utf8');
 const output = process.env.BOARD_FIT_OUTPUT || `${root}output/web-game/desktop-board-fit`;
 mkdirSync(output, {recursive: true});
-const server = express().use(express.static(root)).listen(0, '127.0.0.1');
+const server = soloApp(process.env.GAME_BUILD ? root + 'dist/web' : root).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const browser = await chromium.launch({headless: true,
   ...(process.env.BROWSER_EXECUTABLE ? {executablePath: process.env.BROWSER_EXECUTABLE} : {})});
@@ -49,12 +47,14 @@ async function table(width, height, phone = false) {
       const z = _ui.viewportZoom(document.querySelector('#game'));
       return [...document.querySelectorAll('#game .mybattlefieldmain, #game .oppstrip.battlefieldstrip')].map(board => {
         const lane = board.closest('.opprow, .myboard'), first = board.querySelector('.boardlanecards .mini');
+        const landStrip = lane.querySelector('.ct-resource-dock :is(.landstrip, .oppresourcecards)');
+        const land = () => landStrip?.querySelector('.mini')?.offsetWidth ?? null;
         const set = board.style.getPropertyValue('--ct-card');
         const width = first ? first.offsetWidth : 0;
         const saved = [board.style.getPropertyValue('--ct-card'), board.style.getPropertyValue('--ct-opponent-card')];
         board.style.removeProperty('--ct-card'); board.style.removeProperty('--ct-opponent-card');
         const given = first ? first.offsetWidth : 0;
-        const laneBare = lane.getBoundingClientRect().toJSON();
+        const laneBare = lane.getBoundingClientRect().toJSON(), landBare = land();
         if (saved[0]) board.style.setProperty('--ct-card', saved[0]);
         if (saved[1]) board.style.setProperty('--ct-opponent-card', saved[1]);
         const boxes = [board, ...board.querySelectorAll('.oppboardmain, .boardlane, .boardlanecards')];
@@ -65,7 +65,9 @@ async function table(width, height, phone = false) {
           room: {width: board.clientWidth, height: board.clientHeight},
           filled: first ? Math.round(100 * (first.offsetHeight + 16) / board.clientHeight) : 0,
           lane: lane.getBoundingClientRect().toJSON(), laneBare,
-          land: lane.querySelector('.ct-resource-dock .mini')?.offsetWidth ?? null, zoom: z,
+          land: land(), landBare, zoom: z,
+          landsFit: landStrip && landStrip.scrollHeight <= landStrip.clientHeight + 1 &&
+            landStrip.scrollWidth <= landStrip.clientWidth + 1,
         };
       });
     };
@@ -96,10 +98,12 @@ try {
     assert.equal(mine.cards, 12);
     assert.ok(mine.width >= mine.given, `${width}px: your crowded board is not drawn smaller (${mine.given}px → ${mine.width}px)`);
     assert.equal(mine.scrolls, false);
-    // No lane moved or changed its size, and the land column is as it was.
+    // Compare each seat with its own land column before fitting creatures.
+    // The local seat has extra lands, so its piles may be smaller.
     for (const board of boards) {
       assert.ok(same(board.lane, board.laneBare), `${width}px: the lane of ${board.owner} keeps its box`);
-      assert.equal(board.land, boards[0].land, 'lands keep their size');
+      assert.ok(board.land >= 28 && board.landsFit, `${width}px: visible land piles for ${board.owner}`);
+      assert.equal(board.land, board.landBare, 'fitting creatures leaves the land size unchanged');
     }
     await page.screenshot({path: `${output}/fitted-${width}.png`});
     check(`${width}px: boards with a few cards fill their lanes; a crowded board and every lane's box are as before`);
@@ -118,16 +122,25 @@ try {
     assert.equal(grown.ten.cards, 10);
     assert.ok(grown.ten.width < before.width && grown.ten.width >= grown.ten.given, `ten creatures: ${grown.ten.width}px, between ${grown.ten.given}px and ${before.width}px`);
     assert.equal(grown.ten.scrolls, false);
+    assert.equal(grown.ten.land, before.land, 'six more creatures leave the land column unchanged');
+    assert.equal(grown.four.land, before.land, 'removing the six creatures leaves lands unchanged');
     assert.equal(grown.four.width, before.width, 'four again: the same size as before');
     check(`${width}px: a board's cards follow what stands on it and always fit`);
 
-    // A board with more than its lane holds keeps the stylesheet's size and scrolls, as before.
-    const crowded = await page.evaluate(() => {
-      const player = _game.players[2];
-      for (const name of window.__creatures(60)) window.__put(name, player);
-      _game.recalc(); _ui.render();
-      return window.__boards().find(board => board.owner === '2');
+    // Shrink printed cards only if doing so actually avoids scrolling.
+    const {tight, crowded} = await page.evaluate(() => {
+      const add = count => {
+        for (const name of window.__creatures(count)) window.__put(name, _game.players[2]);
+        _game.recalc(); _ui.render();
+        return window.__boards().find(board => board.owner === '2');
+      };
+      return {tight: add(15), crowded: add(45)};
     });
+    assert.equal(tight.cards, 19);
+    assert.ok(tight.width >= 44 && tight.width < tight.given, 'a tighter fit keeps all 19 creatures readable');
+    assert.equal(tight.scrolls, false);
+    assert.equal(tight.land, others.find(board => board.owner === '2').land);
+    assert.equal(crowded.cards, 64);
     assert.equal(crowded.set, '', 'a board that has to scroll is not fitted');
     assert.equal(crowded.width, crowded.given);
     assert.equal(crowded.scrolls, true);

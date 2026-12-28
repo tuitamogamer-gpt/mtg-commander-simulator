@@ -11,8 +11,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 import { loadEngine } from '../helpers/load-engine.mjs';
 
 const { values: args } = parseArgs({ options: {
@@ -82,9 +81,7 @@ writeFileSync(path.join(output, 'deck.txt'), deckText);
 let server;
 let base = args.url || process.env.BASE_URL;
 if (!base) {
-  const app = express();
-  app.use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }));
-  app.use(express.static(root));
+  const app = soloApp(root);
   server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}`;

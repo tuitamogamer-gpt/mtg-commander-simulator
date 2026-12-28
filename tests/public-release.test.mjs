@@ -32,7 +32,10 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
   assert.doesNotMatch(index, /id="desktop-only"/);
   assert.match(index, /type="module" src="\.\/src\/public-entry\.js"/);
   assert.doesNotMatch(index, /type="module" src="\.\/src\/(?:app|data)\.js"/);
-  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/dragonfall\.webp" type="image\/webp" fetchpriority="high"/);
+  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/harbor\.webp" type="image\/webp" fetchpriority="high"/);
+  for (const home of [index, main]) {
+    assert.match(home, /class="lobby-scene" data-scene="harbor"[^>]*><img src="\.\/assets\/menu\/harbor\.webp" alt="" fetchpriority="high">/);
+  }
   assert.match(main, /function renderMainMenu\(\)/);
   assert.match(main, /renderMainMenu\(\);[\s\S]*const smoke = initialParams/);
   assert.match(main, /data-menu-action="solo"/);

@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 import {precons} from '../../scripts/import-star-trek-precons.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url)),remote=process.env.PRECON_BASE_URL;
@@ -13,7 +12,7 @@ const out=root+'output/precon-trc-2026-10-29/'+(remote?'production-browser':'bro
 fs.mkdirSync(out,{recursive:true});
 let server=null,base=remote;
 if(!remote){
-  server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');
+  server=soloApp(root).listen(0,'127.0.0.1');
   await once(server,'listening');base=`http://127.0.0.1:${server.address().port}`;
 }
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{channel:'chrome'})}),results=[],errors=[];

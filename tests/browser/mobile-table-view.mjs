@@ -3,17 +3,14 @@ import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const playwright = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browserEngine = process.env.BROWSER_ENGINE || 'chromium';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = process.env.MOBILE_TABLE_QA_OUTPUT || `${root}output/web-game/mobile-table-view`;
 mkdirSync(output, { recursive: true });
-const server = process.env.GAME_URL ? null : express()
-  .use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }))
-  .use(express.static(root)).listen(0, '127.0.0.1');
+const server = process.env.GAME_URL ? null : soloApp(root).listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
 const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`;
 const browser = await playwright[browserEngine].launch({ headless: true, ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
@@ -75,8 +72,19 @@ async function assertPhoneLayout(label) {
   assert.ok(layout.scrollWidth <= layout.width + 1, 'No horizontal page overflow');
   assert.ok(layout.turnTitle.x + layout.turnTitle.width <= layout.topActions.x - 3,
     `Turn title must not overlap Find or other controls: ${JSON.stringify(layout)}`);
-  for (const button of await page.locator('.topbtns .hudaction').evaluateAll(nodes => nodes.map(node => ({ width: node.getBoundingClientRect().width, height: node.getBoundingClientRect().height }))))
-    assert.ok(button.width >= 44 && button.height >= 44, 'Top actions retain their touch targets');
+  // On narrow phones Compass moves into Menu. The four primary controls
+  // must remain visible, and every visible action must fit a finger.
+  const buttons = await page.locator('.topbtns .hudaction:visible').evaluateAll(nodes => nodes.map(node => {
+    const { width, height, left, right } = node.getBoundingClientRect();
+    return { label: node.textContent.trim(), width, height, left, right };
+  }));
+  for (const label of ['FIND', 'HOLD', 'MANA', 'MENU']) {
+    assert.ok(buttons.some(b => b.label.includes(label)), label + ' missing at ' + layout.width);
+  }
+  for (const button of buttons) {
+    assert.ok(button.width >= 44 && button.height >= 44 && button.left >= 0 && button.right <= layout.width + 1,
+      'Top actions retain their touch targets: ' + JSON.stringify(button));
+  }
   for (const selector of ['topbar', 'tabs', 'prompt']) assertUsable(layout, selector);
   assert.ok(layout.tabs.y + layout.tabs.height <= layout.height, 'Arena tabs remain on screen');
   assert.ok(layout.prompt.y + layout.prompt.height <= layout.height + 1, `Prompt remains on screen: ${JSON.stringify(layout)}`);

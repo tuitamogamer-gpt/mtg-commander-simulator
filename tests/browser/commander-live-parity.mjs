@@ -54,11 +54,13 @@ async function click(page, pattern, scope = '#game') {
 }
 async function advance(except, stopTypes = ['main']) {
   for (const [name, page] of pages) {
-    if (page === except && stopTypes.includes(await question(page))) continue;
-    if (await question(page) === 'chooseCards') {
+    const type = await question(page);
+    if (page === except && (!type || stopTypes.includes(type))) continue;
+    if (type === 'chooseCards') {
       const count = await page.evaluate(() => Math.max(0, (_ui.pending.q.min || 0) - _ui.pending.sel.length));
       for (let i = 0; i < count; i++) await page.locator('.modal .cardgrid > :not(.selected)').first().click();
       await click(page, /^Confirm/);
+      continue;
     }
     await click(page, /^(Continue|End turn|Proceed|No attacks|No blocks|Keep ✓|Let it|Let resolve)/);
   }
@@ -221,6 +223,14 @@ try {
   await guest.locator(`[data-combat-attacker="${combat.attack}"]`).click();
   await until(() => guest.locator('[data-testid="confirm-combat-battlefield"]').isEnabled(), 'authoritative block preview');
   const blockDecision = await guest.evaluate(() => _ui.pending.q.onlineDecision.id);
+  await guest.locator('.ct-defense-open').click();
+  await guest.locator('dialog.defense-sheet[open]').waitFor();
+  assert.equal(await guest.locator('.df-lane').count(), 1);
+  await guest.screenshot({path:`${out}/06-guest-forecast.png`});
+  await guest.locator('.df-pin').click();
+  assert.equal(await guest.evaluate(() => _ui.pending.q.onlineDecision.id), blockDecision);
+  assert.equal(await guest.locator('.ct-defense-open').getAttribute('data-pinned'), 'true');
+  mark('guest previews and pins the host-calculated defense without answering the question');
   await guest.reload();
   await until(async () => {
     await click(host, /^Resume live game$/, 'body');
@@ -229,6 +239,8 @@ try {
   assert.equal(await guest.locator('.myboard .mini.ct-combat-selected').count(), 1);
   mark('guest reload restores the same decision and selected blocker, then host resumes');
   await until(() => guest.locator('[data-testid="confirm-combat-battlefield"]').isEnabled(), 'restored block preview');
+  await guest.locator('.ct-defense-open').waitFor();
+  assert.equal(await guest.locator('.ct-defense-open').getAttribute('data-pinned'), 'false', 'a local comparison is not sent to the room');
   await guest.screenshot({ path: `${out}/06-guest-blocking.png` });
   const combatTurn = await host.evaluate(() => _game.turnNo);
   await guest.locator('[data-testid="confirm-combat-battlefield"]').click();
@@ -282,9 +294,17 @@ try {
   await guest.getByRole('switch', { name: 'Arena drag controls', exact: true }).click();
   await guest.keyboard.press('Escape');
   await guest.getByRole('button', { name: 'HOLD', exact: true }).click();
+  assert.equal(await guest.evaluate(() => _ui.holdNext), true, 'guest arms HOLD before the host ends the turn');
   await click(host, /^End turn/);
-  await until(async () => { if (await question(guest) === 'priority') return true; await advance(guest, ['main', 'priority']); return false; }, 'guest HOLD priority');
-  if (await guest.locator('.actionrespond:visible').count()) await guest.locator('.actionrespond:visible').click();
+  // A guest prompt can arrive between a question check and a Proceed click.
+  // Advance only the host. HOLD must open the full guest decision by itself.
+  await until(async () => {
+    if (await question(guest)) return true;
+    await click(host, /^(Continue|End turn|Proceed|Let it|Let resolve)/);
+    return false;
+  }, 'guest HOLD priority');
+  assert.equal(await guest.evaluate(() => _ui.pending?.q.type), 'priority');
+  assert.equal(await guest.evaluate(() => _ui.holdNext), false, 'HOLD is consumed exactly once');
   assert.equal(await guest.evaluate(id => _ui.pending.q.casts.some(c => c.card.iid === id), dragSpell), true, 'HOLD exposes a legal Swords response');
   const dragSource = guest.locator(`.hcard[data-iid="${dragSpell}"]`);
   await dragSource.scrollIntoViewIfNeeded();

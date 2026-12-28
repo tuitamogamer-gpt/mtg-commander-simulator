@@ -16,7 +16,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const fixture = readFileSync(new URL('./fixtures/populated-resource-board.js', import.meta.url), 'utf8');
 const output = process.env.BOARD_WIPE_OUTPUT || `${root}output/web-game/board-wipe`;
 mkdirSync(output, {recursive: true});
-const server = express().use(express.static(root)).listen(0, '127.0.0.1');
+const server = express().use(express.static(process.env.GAME_BUILD ? root + 'dist/web' : root)).listen(0, '127.0.0.1');
 await once(server, 'listening');
 const browser = await chromium.launch({headless: true,
   ...(process.env.BROWSER_EXECUTABLE ? {executablePath: process.env.BROWSER_EXECUTABLE} : {})});
@@ -326,10 +326,12 @@ try {
     assert.equal(phone.layer.rings, 1, 'one shockwave'); assert.equal(phone.layer.sparks, 0); assert.equal(phone.layer.camera, 'none');
     assert.equal(phone.layer.clones, 0);
     assert.ok(phone.layer.seal);
+    assert.equal(phone.layer.eclipse, false);
     assert.ok(await page.evaluate(() => {
-      const c = document.querySelector('canvas.wipefx-seal');
-      return c.width * c.height <= 501000;
-    }), 'phone uses one bounded canvas');
+      const c = document.querySelector('canvas.wipefx-seal'), r = c.getBoundingClientRect();
+      return !window.__eclipseCalls.length && c.width > 0 && c.height > 0 && c.width * c.height <= 360000 &&
+        r.top > 0 && r.bottom < innerHeight && Math.abs(r.y + r.height / 2 - innerHeight * .46) < 2;
+    }), 'phone keeps the seal over the table without decoding the eclipse sheet');
     // The phone shows one board: the other players' cards are counted without a picture.
     const shown = phone.state.units.filter(unit => unit.shown), unseen = phone.state.units.filter(unit => !unit.shown);
     assert.ok(shown.length >= 1 && unseen.length >= 1, JSON.stringify(phone.state.units));

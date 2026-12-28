@@ -43,7 +43,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     originalList.remove();
     const heading = panel.querySelector('.quickmenuhead h2');
     heading.textContent = 'Settings';
-    heading.previousElementSibling.textContent = `${ui.liveSession ? 'Live' : 'Solo'} · Turn ${game.turnNo || 1}`;
+    const waiting = ui.liveSession && (ui.pending || ui.react);
+    heading.previousElementSibling.textContent = waiting ? 'Live · Decision waiting'
+      : `${ui.liveSession ? 'Live' : ui.turnPractice ? 'Practice' : 'Solo'} · Turn ${game.turnNo || 1}`;
     const close = panel.querySelector('.quickmenuclose');
     const dismiss = () => {
       if (!isCurrent()) return;
@@ -182,6 +184,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         seats.append(seat);
       }
       body.append(seats);
+      if (ui.turnPractice) {
+        const practice = section('Practice · No saves or rewards');
+        action(practice, 'Retry from turn '+ui.turnPractice.turn, 'stack');
+        action(practice, 'Back to recording', 'log');
+      }
       toggle(body, 'quick-play-lands', 'Quick-play lands',
         'Use Play when a land has just one action. Tap the art to inspect. On small screens, expand your hand.',
         ui.quickPlayLands, value => {
@@ -192,9 +199,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       action(tools, 'Solo journal', 'crown');
       action(tools, 'Find a card or command', 'cards', 'Hand, battlefield and public zones');
       action(tools, 'Replay last combat', 'attack', 'Review strikes and damage');
+      action(tools, 'Table compass', 'playmat');
       action(tools, 'Table information', 'stack');
       action(tools, 'Game log', 'log');
-      action(tools, 'Match timeline', 'log');
+      action(tools, 'Match timeline', 'log', ui.turnPractice ? 'Compare this game with the original recording' : undefined);
       action(tools, 'Dungeons & routes', 'library', 'Rooms, effects and progress');
       action(tools, 'Diplomacy & Politics', 'deals');
       const session = section('Your session');

@@ -1,7 +1,8 @@
 // Paid source/zone lifecycle and live graveyard permission through normal UI.
-import assert from 'node:assert/strict';import fs from 'node:fs';import {once}from'node:events';import express from'express';import {createAccountHandler,MemoryAccountStore}from'../../api/account.js';
-const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');const root=new URL('../../',import.meta.url).pathname,out=process.env.ARENA_QA_OUTPUT||root+'output/kotis-graveyard-browser';fs.mkdirSync(out,{recursive:true});
-const server=process.env.GAME_URL?null:express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');if(server)await once(server,'listening');const base=process.env.GAME_URL||`http://127.0.0.1:${server.address().port}`;
+import assert from 'node:assert/strict';import fs from 'node:fs';import {once}from'node:events';
+import {projectRoot, soloApp} from './helpers/solo-app.mjs';
+const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');const root=projectRoot,out=process.env.ARENA_QA_OUTPUT||root+'output/kotis-graveyard-browser';fs.mkdirSync(out,{recursive:true});
+const server=process.env.GAME_URL?null:soloApp(root).listen(0,'127.0.0.1');if(server)await once(server,'listening');const base=process.env.GAME_URL||`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true}),page=await browser.newPage({reducedMotion:'reduce'}),errors=[],results=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
 await page.addInitScript(()=>{localStorage.setItem('mtgOnboardingComplete','1');localStorage.setItem('mtgReducedMotion','1');localStorage.setItem('mtgManaMode','auto');localStorage.setItem('mtgStopProfile','end');});
 async function state(){return page.evaluate(()=>({done:__kotis.done,error:__kotis.error,pending:_ui.pending?.q.type,prompt:_ui.pending?.q.prompt||'',min:_ui.pending?.q.min,

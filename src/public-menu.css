@@ -867,14 +867,20 @@ body.account-dialog-open { overflow: hidden; }
 }
 
 #setup[data-app-view="home"] .mainmenu-loadveil i {
-  width: 34px;
-  height: 34px;
+  width: 50px;
+  height: 50px;
   margin: 0 auto 22px;
-  display: block;
-  border: 2px solid #394344;
-  border-top-color: var(--ds-brass-bright);
-  border-radius: 50%;
-  animation: mainmenu-spin .85s linear infinite;
+  display: grid;
+  place-items: center;
+  background: center/contain no-repeat url('../assets/menu/compass.svg');
+  animation: mainmenu-spin 14s linear infinite;
+}
+#setup[data-app-view="home"] .mainmenu-loadveil i::before {
+  content: "";
+  width: 21px;
+  height: 21px;
+  background: linear-gradient(100deg,#8bdad3,#fff5d7 46%,#f0c27d);
+  clip-path: polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);
 }
 
 #setup[data-app-view="home"] .mainmenu-loadveil span { color: var(--ds-brass-bright); font: 800 9px/1 var(--ds-font-display); letter-spacing: .18em; }
@@ -954,6 +960,7 @@ body.account-dialog-open { overflow: hidden; }
 #setup[data-app-view="home"] .mainmenu-decklibrary-error strong { display: block; margin-bottom: 4px; color: #d9dfdc; font-size: 12px; }
 #setup[data-app-view="home"] .mainmenu-decklibrary-empty p,
 #setup[data-app-view="home"] .mainmenu-decklibrary-error p { font-size: 11px; line-height: 1.5; }
+#setup[data-app-view="home"] .mainmenu-decklibrary-retry,
 #setup[data-app-view="home"] .mainmenu-decklibrary-reset {
   min-height: 38px;
   margin-top: 12px;
@@ -965,6 +972,9 @@ body.account-dialog-open { overflow: hidden; }
   font: 800 10px/1 var(--ds-font-body);
   cursor: pointer;
 }
+#setup[data-app-view="home"] .mainmenu-decklibrary-retry { color: var(--ds-text); border-color: var(--ds-accent); background: rgba(var(--ds-accent-rgb), .12); }
+#setup[data-app-view="home"] .mainmenu-decklibrary-retry:hover { background: rgba(var(--ds-accent-rgb), .22); }
+#setup[data-app-view="home"] .mainmenu-decklibrary-retry:disabled { opacity: .65; cursor: wait; }
 #setup[data-app-view="home"] .mainmenu-decklibrary-reset:hover { color: #fff; border-color: #bc756b; }
 #setup[data-app-view="home"] .mainmenu-decklibrary-reset:disabled { opacity: .55; cursor: wait; }
 #setup[data-app-view="home"] .mainmenu-decklibrary-card { min-width: 0; padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 14px; background: linear-gradient(135deg, #172019, var(--ds-dialog)); border: 1px solid #445642; border-radius: var(--ds-r-sm); }

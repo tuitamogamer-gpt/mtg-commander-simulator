@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import {privateTables} from './helpers/solo-app.mjs';
 import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
@@ -14,7 +15,7 @@ const output = process.env.YURIKO_OUTPUT || `${root}output/yuriko-ninjutsu-2026-
 mkdirSync(output, { recursive: true });
 const rawText = readFileSync(new URL('../fixtures/yuriko-custom-deck.txt', import.meta.url), 'utf8');
 const deckText = rawText.trimEnd().replace(/1 Yuriko, the Tiger's Shadow$/, "1 Yuriko, the Tiger's Shadow *CMDR*");
-const app = express();
+const app = express().get('/api/ws', privateTables);
 app.use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }));
 if (baseline) for (const name of ['engine2.js', 'ui.js', 'scripts-c17-c19-turns.js']) {
   app.get(`/src/modules/${name}`, (_request, response) => response.sendFile(`${baseline}/${name}`, { dotfiles: 'allow' }));

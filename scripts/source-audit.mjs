@@ -21,13 +21,15 @@ function readOracleBatchReports() {
 
 // `entryPath` is src/app.js, the complete engine, unless a caller asks for
 // another list of imports (src/app-startup.js, src/oracle-catalog-full.js).
-function readAppModules(entryPath = appPath) {
-  if (!fs.existsSync(entryPath)) return null;
+function* readModuleSources(entryPath) {
   const entry = fs.readFileSync(entryPath, 'utf8');
   const imports = [...entry.matchAll(/import ['"](.+?)['"];?/g)].map(match => match[1]);
-  if (!imports.length) return entry;
+  if (!imports.length) {
+    yield { specifier: './' + path.basename(entryPath), source: entry };
+    return;
+  }
   // Keep named-import helpers scoped just as they are in the browser modules.
-  // The headless VM consumes one script, so bind their actual exported code
+  // The headless VM uses classic scripts, so bind their actual exported code
   // inside a closure rather than dropping the dependency or its behavior.
   const readModule = (file, ancestors = []) => {
     if (ancestors.includes(file)) throw new Error('Circular audit module: ' + file);
@@ -43,7 +45,20 @@ function readAppModules(entryPath = appPath) {
       return `const {${bindings.map(row => row.exported + ':' + row.local).join(',')}} = (() => {\n${dependency}\nreturn {${bindings.map(row => row.exported).join(',')}};\n})();`;
     });
   };
-  return imports.map(specifier => readModule(path.resolve(path.dirname(entryPath), specifier))).join('\n');
+  for (const specifier of imports) {
+    yield { specifier, source: readModule(path.resolve(path.dirname(entryPath), specifier)) };
+  }
+}
+
+function readAppModules(entryPath = appPath) {
+  if (!fs.existsSync(entryPath)) return null;
+  return Array.from(readModuleSources(entryPath), row => row.source).join('\n');
+}
+
+// A headless game can run the same source one module at a time without
+// retaining all the card data as the text of a single giant script.
+export function engineModules(file) {
+  return readModuleSources(path.join(root, 'src', file));
 }
 
 // One script from the side-effect imports of a module list under src/.
@@ -60,8 +75,9 @@ export function readSource() {
   return fs.readFileSync(indexPath, 'utf8');
 }
 
-export function extractMainScript(source = readSource()) {
+export function extractMainScript(source) {
   if (fs.existsSync(appPath)) return readAppModules();
+  source ??= readSource();
   const matches = [...source.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/gi)];
   if (!matches.length) throw new Error('index.html nema inline script.');
   return matches.map(match => match[1]).join('\n');

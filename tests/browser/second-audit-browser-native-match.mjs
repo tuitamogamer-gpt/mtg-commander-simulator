@@ -1,12 +1,14 @@
 // A bounded complete-game attempt. The smoke URL selects a reproducible normal
 // table; every human answer below is a visible DOM click. No engine decisions,
 // rules, positions, controllers, or outcomes are replaced.
+// Set REQUIRE_FULL_MATCH=1 to fail the test if the game does not finish.
 import {once} from 'node:events';
 import {mkdirSync,writeFileSync,readFileSync,readdirSync,existsSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve,relative,join} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import express from 'express';
+import {privateTables} from './helpers/solo-app.mjs';
 
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
@@ -34,7 +36,7 @@ const wrapperSha256=createHash('sha256').update(readFileSync(join(root,'tests/br
 const supervisorSha256=createHash('sha256').update(readFileSync(join(root,'tests/browser/second-audit-browser-supervisor.py'))).digest('hex');
 const driverSha256=createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');
 mkdirSync(output,{recursive:true});
-const server=express().get('/',(request,response)=>response.sendFile(indexPath)).use('/assets',express.static(assetRoot)).use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(sourceRoot)).listen(0,'127.0.0.1');
+const server=express().get('/api/ws', privateTables).get('/',(request,response)=>response.sendFile(indexPath)).use('/assets',express.static(assetRoot)).use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(sourceRoot)).listen(0,'127.0.0.1');
 await once(server,'listening');
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
@@ -68,7 +70,7 @@ async function view(){
       players:g.players.map(p=>({idx:p.idx,name:p.name,deck:p.deckName,isAI:p.isAI,style:p.aiStyle,life:p.life,lost:p.lost,
         hand:p.hand.length,library:p.library.length,graveyard:p.graveyard.length,command:p.command.map(c=>({name:c.name,zone:c.zone,casts:c.cmdCasts})),
         creatures:g.creatures(p).map(card),lands:g.lands(p).map(card)})),
-      question:q?.type,prompt:q?.prompt,hint:q?.aiHint?.kind,min:q?.min,max:q?.max,n:q?.n,mulls:q?.mulls,
+      question:q?.type,libraryReveal:!!q?.libraryReveal,prompt:q?.prompt,hint:q?.aiHint?.kind,min:q?.min,max:q?.max,n:q?.n,mulls:q?.mulls,
       selected:ui.pending?.sel?.map(card)||[],options:q?.options?.map(o=>({key:o.key,label:o.label})),
       hand:ui.me.hand.map((c,index)=>({...card(c),choiceIndex:index})),choices:q?.from?.map((c,index)=>({...card(c),choiceIndex:index})),candidates:q?.candidates?.map(card),
       eligible:q?.eligible?.map(card),attackTargets:q?.attackTargets?.filter(p=>p instanceof MTG.Player&&!p.lost).map(card),
@@ -185,6 +187,12 @@ try{
       await button(/^Confirm order/);action='keep native scry order';
     }else if(s.question==='combatReview'){
       await page.locator('[data-testid="confirm-combat-battlefield"]').filter({visible:true}).first().click();action='review combat';
+    }else if(s.question==='cardReveal'&&s.libraryReveal){
+      // The first library checkpoint asks to reveal or exile. Each card
+      // then needs its own Continue click before resolution can proceed.
+      const next=page.locator('button.libraryrevealnext:visible');
+      action=await next.innerText();
+      await next.click();
     }else if(s.question==='manualResolve'){
       stoppedReason='native manual-resolution question';break;
     }else if(await button(/^(Proceed|Pass|Resolve|Continue|End turn|Got it|Confirm order)/))action=s.question||'proceed';
@@ -204,5 +212,6 @@ finally{
   writeFileSync(`${output}/result.json`,JSON.stringify(report,null,2)+'\n');
   await page.screenshot({path:`${output}/final.png`,animations:'disabled',timeout:15000}).catch(()=>{});
   console.log(JSON.stringify({output,runId,requestedMinutes:minutes,fullMatches,stoppedReason,turn:final?.turn,winner:final?.winner,actions:actions.length,browserErrors:errors}));
+  if(process.env.REQUIRE_FULL_MATCH==='1'&&!fullMatches)process.exitCode=1;
   await browser.close();await new Promise(resolve=>server.close(resolve));
 }

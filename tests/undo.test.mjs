@@ -126,9 +126,9 @@ test('long games keep a bounded number of snapshots and always the newest', () =
   assert.equal(history.snapshots[0].turn, 0);
 });
 
-test('Undo belongs to Solo tables: Live and diagnostic replays never get it', () => {
+test('Solo undo excludes Standard, recorded practice, Live and diagnostic replays', () => {
   const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
-  assert.match(main, /undoHistory = state\.onlineBridge \|\| state\.diagnosticReplay \? null/);
+  assert.match(main, /undoHistory = standard \|\| practice \|\| state\.onlineBridge \|\| state\.diagnosticReplay \? null : MTG\.createUndoHistory\(state\.undoHistory\)/);
   for (const list of ['app.js', 'app-startup.js'])
     assert.match(readFileSync(new URL(`../src/${list}`, import.meta.url), 'utf8'), /modules\/undo\.js/);
 });

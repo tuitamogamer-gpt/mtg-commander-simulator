@@ -65,7 +65,7 @@ test('Main Page V3 keeps discovery and mobile pod controls functional', () => {
 });
 
 test('Main Page V3 keeps setup backgrounds scoped and preloads the featured scene', () => {
-  assert.match(index, /dragonfall\.webp" type="image\/webp" fetchpriority="high"/);
+  assert.match(index, /assets\/menu\/harbor\.webp" type="image\/webp" fetchpriority="high"/);
   assert.match(css, /body:has\(#setup\)::before,[\s\S]*?#setup::before \{[\s\S]*?content: none !important;[\s\S]*?display: none !important;/);
   assert.match(css, /#setup \{[\s\S]*?background: var\(--v3-bg\) !important;/);
   assert.match(css, /@media \(min-width: 1280px\) \{[\s\S]*?url\('\.\.\/assets\/backgrounds\/commander-war-room\.jpg'\) center 18% \/ cover no-repeat !important;/);
@@ -285,6 +285,23 @@ test('Arena menus own keyboard input and new human decisions return mobile UI to
   assert.equal(arena.utilityDrawerOpen, false);
   arena.resolvePending({ cards: [] });
   await decision;
+});
+
+test('a Live decision preserves open player settings, but clears stale game actions', () => {
+  const { UI } = loadUIForKeyboardTest();
+  const arena = new UI();
+  arena.liveSession = {};
+  for (const menu of [true, 'cardbacks', 'playmats', 'backgrounds', 'audio', 'plays', 'coach']) {
+    arena.quickMenuOpen = menu;
+    arena.mobileView = 'hand';
+    arena.focusDecisionView();
+    assert.equal(arena.mobileView, 'mine');
+    assert.equal(arena.quickMenuOpen, ['plays', 'coach'].includes(menu) ? false : menu);
+  }
+  arena.liveSession = null;
+  arena.quickMenuOpen = true;
+  arena.focusDecisionView();
+  assert.equal(arena.quickMenuOpen, false);
 });
 
 test('mobile combat, hand, table and stack navigation preserves the unanswered engine decision and hand', () => {

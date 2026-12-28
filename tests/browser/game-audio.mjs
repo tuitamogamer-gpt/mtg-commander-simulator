@@ -4,16 +4,13 @@ import assert from 'node:assert/strict';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const out = process.env.AUDIO_OUTPUT || `${root}output/game-audio/${process.env.BROWSER || 'chromium'}`; mkdirSync(out, { recursive: true });
 const browser = await pw[process.env.BROWSER || 'chromium'].launch({ headless: true,
   ...(process.env.BROWSER_EXECUTABLE ? { executablePath: process.env.BROWSER_EXECUTABLE } : {}) });
-const server = process.env.GAME_URL ? null : express()
-  .use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }))
-  .use(express.static(root)).listen(0, '127.0.0.1');
+const server = process.env.GAME_URL ? null : soloApp(root).listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
 const checks = [], errors = [];
 const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`;

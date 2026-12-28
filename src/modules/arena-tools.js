@@ -287,6 +287,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ['playmats', 'Playmats', 'Choose your battlefield art', 'playmat', 'play mats appearance table felt jade drake cinderbird moonray', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
       ['cardbacks', 'Card backs', 'Choose a sleeve for concealed cards', 'cards', 'cardbacks sleeves appearance deck', () => { ui.quickMenuOpen = 'cardbacks'; ui.render(); }],
       ['log', 'Game log', 'Review every public event', 'log', 'history timeline activity', () => ui.openUtility('log')],
+      ['compass', 'Table compass', 'Compare players and inspect creatures', 'playmat', 'life poison power untapped lands commander damage board', () => U.openTableCompass(ui)],
       ['timeline', 'Match timeline', 'Life, creatures and lands by turn', 'log', 'graph history chart board', () => U.openMatchTimeline(ui)],
       ['table', 'Stack and table', 'Stack, commander damage, and threat', 'stack', 'battlefield information', () => ui.openUtility('table')],
       ['stops', 'Priority stops', 'Choose when the game waits for you', 'hold', 'pause response combat timing', () => { ui.showStops = true; ui.render(); }],

@@ -105,7 +105,7 @@ body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .prom
     min-width: 172px;
     max-width: 224px;
     font-size: 14px;
-    padding-inline: 20px;
+    padding-inline: 12px;
   }
 }
 
@@ -146,4 +146,55 @@ body.game-active:not(.high-contrast) #game.command-table .ct-decision-rail .prom
     min-height: 44px;
     border-radius: 9px;
   }
+}
+
+/* The series indicator occupies the ordinary wait slot, never a decision. */
+#game.command-table .promptbar .trigger-series {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 10px;
+  flex: 1 1 100%;
+  min-width: 0;
+  color: var(--ds-text);
+  font: 600 12px/1.25 var(--ds-font-body);
+}
+#game.command-table .trigger-series b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#game.command-table .trigger-series span { color: var(--ds-accent-bright); font-variant-numeric: tabular-nums; white-space: nowrap; }
+#game.command-table .trigger-series progress {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  height: 4px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 6px;
+  color: var(--ds-accent-bright);
+  background: rgba(138, 181, 204, .2);
+  accent-color: var(--ds-accent-bright);
+}
+#game.command-table .trigger-series progress::-webkit-progress-bar { background: transparent; }
+#game.command-table .trigger-series progress::-webkit-progress-value { background: var(--ds-accent-bright); }
+#game.command-table .trigger-series progress::-moz-progress-bar { background: var(--ds-accent-bright); }
+#game.command-table .promptbar:has(.trigger-series) > .waitownership { display: none; }
+
+#game.command-table .trigger-series-open {
+  grid-column: 1 / -1;
+  min-height: 38px;
+  border-radius: 8px;
+  border: 1px solid rgba(var(--ds-accent-rgb), .42);
+  background: rgba(var(--ds-accent-rgb), .08);
+  color: var(--ds-accent-bright);
+  font: 650 12px var(--ds-font-body);
+  cursor: pointer;
+}
+#game.command-table .trigger-series-open:hover { background: rgba(var(--ds-accent-rgb), .16); }
+#game.command-table .trigger-series-open:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+@media (max-width: 900px) {
+  #game.command-table .promptbar .trigger-series:has(.trigger-series-open) {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: 4px 8px;
+  }
+  #game.command-table .trigger-series:has(.trigger-series-open) progress { grid-column: 1 / 3; }
+  #game.command-table .trigger-series .trigger-series-open { grid-column: 3; grid-row: 1 / 3; min-height: 44px; }
 }

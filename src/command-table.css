@@ -44,6 +44,7 @@ body.game-active #game.command-table .arenaheader {
 [data-playmat='ember'] { --playmat-art: url('../assets/backgrounds/molten-forge.svg'); }
 [data-playmat='none'] { --playmat-art: none; }
 [data-playmat='briar'] { --playmat-art: url('../assets/playmats/briar.webp'); }
+[data-playmat='harbor'] { --playmat-art: url('../assets/playmats/harbor.webp'); }
 [data-playmat='cinder'] { --playmat-art: url('../assets/playmats/cinder.webp'); }
 [data-playmat='tide'] { --playmat-art: url('../assets/playmats/tide.webp'); }
 body.game-active #game.command-table[data-playmat]:where(:not(.illustrated-mat)) :is(.opprow, .opprow.activeai, .myboard),
@@ -71,7 +72,7 @@ body.high-contrast #game .playmatpreview { background-image: none !important; }
 #game .quickmenu .matchart { white-space: normal; font-size: 12px; padding: 8px 12px; min-height: 42px; }
 #game .quickmenu .matchart[hidden] { display: none; }
 #game .quickmenu .matchart:disabled { color: var(--ds-copy); background: transparent; border-color: transparent; opacity: 1; }
-#game .playmatpicker .playmatchoices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+#game .playmatpicker .playmatchoices { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 #game .playmatpicker .arenabackgrounddimmer { margin-top: 16px; }
 @media (max-width: 610px) {
   #game .playmatpicker .playmatchoices { grid-template-columns: repeat(2, minmax(0, 1fr)); }

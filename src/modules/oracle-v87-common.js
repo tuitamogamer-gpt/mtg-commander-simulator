@@ -34,7 +34,7 @@
    const from=this.stickersV87(ctx.you).filter(r=>(kind==='any'||r.kind===kind)&&r.cost<=maxCost&&(free||r.cost<=(ctx.you.counters.ticket||0)));
    if(!from.length)break;const options=from.map(r=>({key:r.sheet+':'+r.index,label:r.text+' — '+r.cost+' tickets',sticker:r}));if(i>=min)options.unshift({key:'none',label:'No sticker'});
    const key=await option(ctx,'Put a sticker on '+card.name,options);if(key==='none')break;const r=from.find(r=>r.sheet+':'+r.index===key);if(!r||!this.stickersV87(ctx.you).includes(r)||card.owner!==ctx.you||!['battlefield','graveyard','exile','stack','command'].includes(card.zone))break;
-   if(!free){if((ctx.you.counters.ticket||0)<r.cost)break;ctx.you.counters.ticket-=r.cost;}
+   if(!free){if((ctx.you.counters.ticket||0)<r.cost)break;if(r.cost)ctx.you.counters.ticket-=r.cost;}
    const row={...r,timestamp:this.nextOracleTimestamp()};if(r.kind==='name'){const words=card.def.rulesNoName?[]:card.name.replace(/_+/g,'').trim().split(/\s+/).filter(Boolean),positions=Array.from({length:words.length+1},(_,position)=>({key:String(position),label:[...words.slice(0,position),r.text,...words.slice(position)].join(' ')}));row.position=Number(await option(ctx,'Choose the new name',positions,['battlefield','stack'].includes(card.zone)?card.ctrl:card.owner));}
    (card.meta.stickersV87||=[]).push(row);rows.push(row);this.recalc();this.note('sticker',{card,sticker:row,player:ctx.you});await this.emit('stickerPlacedV87',{card,sticker:row,player:ctx.you,source:ctx.src});
   }return rows;
@@ -285,7 +285,12 @@
    case 'balls-fire':if(c){const names=(ctx.sourceMeta?.stickersV87||s.meta.stickersV87||[]).filter(r=>r.kind==='name');await g.damageAny(H.oracleDamageSource(ctx),c,names.reduce((n,r)=>n+(r.text.toLowerCase().match(/o/g)||[]).length,0));}break;
    case 'make-splash':for(const card of flat(ctx))g.tap(card);break;
    case 'fight-name':if(same()){const placed=await g.placeStickerV87(ctx,s,{kind:'name'});if(placed.length)g.queueTrigger({src:s,ctrl:p,sourceZoneVersion:ctx.sourceZoneVersion,oracleReflexive:true,name:'Fight the _____ Fight — fight',targets:[spec('creature','battlefield','opponent',{min:0})],run:async next=>{const host=next.g.byIid(next.src.attachedTo),target=flat(next)[0];if(host&&target&&H.sameBattlefieldSource(next))await fight(next.g,host,target);}});}break;
-   case 'last-voyage':if(same()){await g.placeStickerV87(ctx,s,{kind:'name'});if(!same())break;s.meta.lastVoyageV87={version:s.zoneVersion};s.def={...s.def,auraTarget:[spec()],lastVoyageBaseV87:s.def};g.addOracleAnimation(s,{types:[],subtypes:['Aura'],retainTypes:true,retainAllSubtypes:true,keywords:[],temporary:false});const [card]=await pick(ctx,p.graveyard.filter(x=>x.is('Creature')),1,1,p,'Return a creature to attach Last Voyage');if(card){await g.putPermanentOntoBattlefield(card,p);if(live(card)&&same()&&g.legalEntryAttachment(s,card,p))await g.attach(s,card);}}break;
+   case 'last-voyage':if(same()){await g.placeStickerV87(ctx,s,{kind:'name'});if(!same())break;s.meta.lastVoyageV87={version:s.zoneVersion};
+    // The sticker view is rebuilt on every recalculation. Install the Aura
+    // on the underlying permanent so choosing a name keeps enchant creature.
+    const base=s.def.stickerBaseV87||s.def,printed=base.c1719TextBase||base;
+    s.def={...printed,auraTarget:[spec()],lastVoyageBaseV87:printed};
+    g.addOracleAnimation(s,{types:[],subtypes:['Aura'],retainTypes:true,retainAllSubtypes:true,keywords:[],temporary:false});const [card]=await pick(ctx,p.graveyard.filter(x=>x.is('Creature')),1,1,p,'Return a creature to attach Last Voyage');if(card){await g.putPermanentOntoBattlefield(card,p);if(live(card)&&same()&&g.legalEntryAttachment(s,card,p))await g.attach(s,card);}}break;
    case 'last-voyage-leave':{const snap=ctx.data.snap,host=g.byIid(snap?.attachedTo??ctx.sourceMeta?._lastAttachedTo);if(live(host)&&host.zoneVersion===snap?.attachedHostVersion)await g.sacrifice(host.ctrl,host);break;}
    case 'pin-collection':if(same())await g.placeStickerV87(ctx,s,{kind:'ability',maxCost:ctx.oracleSourceCapture?.castX??s.castMeta?.x??0,free:true});break;
    case 'motion-tap':{const host=g.byIid(s.attachedTo);if(live(host))g.tap(host);break;}
@@ -353,7 +358,14 @@
  costs.prepareActivation=async function(ctx,cost){
   if(braceletCost(cost)){if(!braceletLive(ctx,cost))return false;const c=cost.additionalCostV20.source;ctx.oracleActivationPlanV20={sourceVersion:ctx.src.zoneVersion,sourceZone:ctx.src.zone,kind:'v87-bracelet',rows:[lock(c)]};return true;}
   if(!globalCost(cost))return originalCosts.prepare.call(this,ctx,cost);
-  const base=plainCost(cost);if(!await this.prepareActivation(ctx,base))return false;ctx.v87BaseCostPlan=ctx.oracleActivationPlanV20;ctx.v87CostMain=cost;ctx.v87CostReservations=destructiveRows(ctx.oracleActivationPlanV20).map(r=>r.card).concat(cost.sacSelf?[ctx.src]:[]);
+  const base=plainCost(cost);
+  if(!await this.prepareActivation(ctx,base))return false;
+  // A variable life payment is chosen while preparing the base ability.
+  // Reserve and pay it on this activation, never on the shared card definition.
+  if(base.life!==undefined)cost.life=base.life;
+  ctx.v87BaseCostPlan=ctx.oracleActivationPlanV20;
+  ctx.v87CostMain=cost;
+  ctx.v87CostReservations=destructiveRows(ctx.oracleActivationPlanV20).map(r=>r.card).concat(cost.sacSelf?[ctx.src]:[]);
   ctx.v87CostSo={kind:'ability',card:ctx.src,x:ctx.x||0,castOpts:{},oracleCostPlans:[]};const rows=descriptors(ctx,cost),sub=auxiliaryCtx(ctx);
   if(rows.length){const dummy={sacrifices:ctx.v87CostReservations,discards:[],exiles:[],returns:[],handExiles:[],life:cost.life||0,selections:[],choices:[]};ctx.v87CostSo.oracleCostPlans.push(dummy);if(!await M.compileOracleAdditionalCosts(rows).prepareTargets({...sub,strictCostChoices:true}))return false;ctx.v87CostSo.oracleCostPlans.shift();}
   const selected=(ctx.v87CostSo.oracleCostPlans||[]).flatMap(r=>r.sacrifices.concat(r.discards,r.exiles,r.returns||[],r.handExiles||[]));ctx.oracleActivationPlanV20={sourceVersion:ctx.src.zoneVersion,sourceZone:ctx.src.zone,kind:'v87-global',rows:(ctx.v87BaseCostPlan?.rows||[]).concat(selected.map(lock)),destructiveRowsV87:destructiveRows(ctx.v87BaseCostPlan).concat(selected.map(lock))};return this.validateActivation(ctx,cost);

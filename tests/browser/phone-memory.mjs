@@ -2,17 +2,19 @@
 // phone the table now keeps fewer, smaller layers, and restoring a saved table
 // no longer starts every effect since the checkpoint at once.
 // Run like the other browser suites: PLAYWRIGHT_MODULE may point to an
-// installed Playwright package; GAME_URL may select an existing preview.
+// installed Playwright package. Set BROWSER_ENGINE=webkit for the WebKit
+// check. GAME_URL may select an existing preview.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {fileURLToPath} from 'node:url';
 import express from 'express';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const playwright = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const engine = process.env.BROWSER_ENGINE || 'chromium';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const server = process.env.GAME_URL ? null : express().use(express.static(root)).listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
-const browser = await chromium.launch({headless: true,
+const browser = await playwright[engine].launch({headless: true,
   ...(process.env.BROWSER_EXECUTABLE ? {executablePath: process.env.BROWSER_EXECUTABLE} : {})});
 const errors = [];
 
@@ -50,7 +52,11 @@ const stageWipe = page => page.evaluate(() => {
   _ui.showGameEffect({kind: 'boardWipe', mode: 'destroy', cards, count: cards.length, source: null, timing});
   _ui.showGameEffect({kind: 'boardWipeImpact', mode: 'destroy', count: cards.length, timing});
   const fx = document.querySelector('.wipefx');
-  const heavy = node => { const style = getComputedStyle(node); return /blur/.test(style.filter) || style.backdropFilter !== 'none' || style.mixBlendMode !== 'normal'; };
+  const heavy = node => {
+    const style = getComputedStyle(node);
+    const backdrop = style.backdropFilter || style.webkitBackdropFilter || 'none';
+    return /blur/.test(style.filter) || backdrop !== 'none' || style.mixBlendMode !== 'normal';
+  };
   return {
     staged: !!fx, flash: !!fx?.querySelector('.wipefx-flash'), marks: fx?.querySelectorAll('.wipefx-mark').length,
     rings: fx?.querySelectorAll('.wipefx-shock i').length, sparks: fx?.querySelectorAll('.wipefx-spark').length,
@@ -121,6 +127,19 @@ try {
     assert.equal(wipe.camera, 'dsWipeCamera');
     assert.equal(wipe.clones, 0);
     console.log('PASS desktop keeps the full wipe');
+
+    // Shrinking the game window mid-spell must release the old backdrop.
+    // The seal remains centered over the battlefield in either orientation.
+    for (const [width, height] of [[390, 844], [844, 390]]) {
+      await page.setViewportSize({width, height});
+      await page.waitForFunction(() => {
+        const canvas = document.querySelector('canvas.wipefx-seal'), r = canvas?.getBoundingClientRect();
+        return !!canvas && canvas.width * canvas.height <= 360000 && !document.querySelector('.wipefx-eclipse') &&
+          r.width > 0 && r.height > 0 && r.top > 0 && r.bottom < innerHeight &&
+          Math.abs(r.y + r.height / 2 - innerHeight * .46) < 2;
+      }, undefined, {timeout: 3500});
+    }
+    console.log('PASS resize: desktop layers are released and the seal follows the phone viewport');
     await context.close();
   }
   assert.deepEqual(errors, []);

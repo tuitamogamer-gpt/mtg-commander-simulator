@@ -23,7 +23,8 @@
  }});
  const emit=G.emit;G.emit=async function(event,d,...args){
   const c=d.card;
-  if(event==='countersRemoved'&&d.kind==='defense'&&d.before>0&&d.after===0&&live(c)&&c.def.siegeV92&&!c.cur?.abilitiesDisabled){
+  // Simultaneous damage queues the event and emits it again before state-based actions.
+  if(event==='countersRemoved'&&!this._damageEventQueue&&d.kind==='defense'&&d.before>0&&d.after===0&&live(c)&&c.def.siegeV92&&!c.cur?.abilitiesDisabled){
    const version=c.zoneVersion,ctrl=c.ctrl;
    this.queueTrigger({src:c,ctrl,name:c.name+' — defeated',siegeDefeatV92:{iid:c.iid,version},sourceZoneVersion:version,run:async ctx=>{
     if(!live(c)||c.zoneVersion!==version)return;

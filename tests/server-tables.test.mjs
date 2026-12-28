@@ -24,6 +24,19 @@ const list = async port => (await fetch(`http://127.0.0.1:${port}/api/ws?tables=
 const code = () => `table-${randomUUID()}`;
 const DECKS = ['Elven Council', 'Abzan Armor', 'Reign of Dragons', 'Wretched Ranks'];
 
+test('a private room server answers menu discovery without advertising public seats', async t => {
+  const server = createCommanderLiveServer({ store: createMemoryRoomStore() });
+  server.listen(0,'127.0.0.1');
+  await once(server,'listening');
+  t.after(() => server.commanderLive.shutdown({ timeoutMs:1000 }));
+  const url = `http://127.0.0.1:${server.address().port}/api/ws`;
+  const discovery = await fetch(url+'?tables=1');
+  assert.equal(discovery.status,200);
+  assert.equal(discovery.headers.get('cache-control'),'no-store');
+  assert.deepEqual(await discovery.json(),{ok:true,serverTables:false});
+  assert.equal((await (await fetch(url)).json()).serverTables,false);
+});
+
 async function openTable(port, table = {}, bots = 3) {
   const room = code(), host = livePlayer(port, room, { create: true, players: bots + 1 });
   await host.join({ name: 'Ana', table: { public: true, name: 'Evening pod', clock: 0, ...table } });
@@ -39,6 +52,7 @@ test('a public table is listed, played by the server, and a newcomer takes over 
   const { port, store } = await listen(t, { paced: false });
   const { room, host } = await openTable(port);
   const lobby = await list(port);
+  assert.equal(lobby.serverTables,true);
   assert.equal(lobby.tables.length, 1);
   assert.deepEqual([lobby.tables[0].name, lobby.tables[0].host, lobby.tables[0].phase], ['Evening pod', 'Ana', 'lobby']);
   assert.ok(!JSON.stringify(lobby).includes(host.playerId), 'a listed table never shows a seat\'s key');

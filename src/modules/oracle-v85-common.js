@@ -53,7 +53,7 @@
  M.OracleV20.handlers.unshift({
   compile(op,script,entry,h){
    if(op.kind!=='legend-rule-v85')return false;
-   const t=(event,filter,mode,targets=[],extra={})=>{const result=H.compileGenericTrigger({kind:'generic-trigger',event,eventFilter:null,effects:[fx(mode)],targets,optional:false,...extra}),prior=result.filter;result.filter=(g,s,d)=>prior(g,s,d)&&(!filter||filter(g,s,d));h.triggers.push(result);return result;};
+   const t=(event,filter,mode,targets=[],extra={})=>{const result=H.compileGenericTrigger({kind:'generic-trigger',event,eventFilter:filter?'any-player':null,effects:[fx(mode)],targets,optional:false,...extra}),prior=result.filter;result.filter=(g,s,d)=>prior(g,s,d)&&(!filter||filter(g,s,d));h.triggers.push(result);return result;};
    const a=(cost,mode,targets=[],extra={})=>{const result=H.compileGenericAbility({kind:'generic-ability',cost,effects:[fx(mode)],targets,optional:false,...extra});h.abilities.push(result);return result;};
    const self=(g,s,d)=>d.card===s,own=(g,s,d)=>d.player===s.ctrl;
    switch(op.mode){

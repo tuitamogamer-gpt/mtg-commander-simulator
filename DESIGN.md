@@ -14,6 +14,18 @@ Every event belongs to exactly one level:
 
 Stack review, Diplomacy hard pauses and explicit `Proceed` checkpoints are never demoted to passive notifications.
 
+## Astral Harbor
+
+- Keep the city visible between the page title and the deck dial. On small screens, give the illustration a separate band and open the dial from the Deck compass button.
+- The compass has two related uses. In deck selection its outer controls filter colors. At the table each marker represents a player. Text, a selection outline and accessible labels identify the active choice independently of color.
+- In the atlas, each number is a count of shared nonland cards. Return the portrait layout to a pair when only one matches. Offer plain deck selectors and a card list alongside the diagram. On narrow screens, bring the map into view when a filter changes.
+- The deck browser, atlas, replay viewer, Combat Lab and Table studio can open before the engine. Load detailed recordings, puzzles and sleeve drawing code on demand. Keep the path into an actual game explicit.
+- Practice starts after a completed turn in an exhibition. Label the restored board separately from the turn the player will take. When a seat was already out, explain the adjusted turn before starting.
+- Show the trial objective and any opponent before starting. Keep **Goal** in the phase header and identify the same opponent at the table. Hints are opt-in. Evaluate the result after cleanup and wait for a choice before continuing.
+- At the table, inspection leaves the decision unanswered. Return focus on close. Narrow screens keep controls reachable without dragging and allow details to scroll. A docked review retains its original action.
+- During defense, show the current and pinned blocks in the same attacker order. Give each plan its own predicted losses, life and damage details. Keep the estimate separate from the confirmation action. Discard both drafts when the decision ends.
+- Public recorded matches can share an exact turn. Session views may show only public observations and must never offer a share link. Leave a gap in the graph across missed turns. A net change in life is not necessarily damage.
+
 ## Surfaces and depth
 
 Use only three surface levels:

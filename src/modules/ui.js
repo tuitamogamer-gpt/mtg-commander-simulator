@@ -696,8 +696,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     focusDecisionView() {
       this.mobileView = 'mine';
       this.utilityDrawerOpen = false;
-      // A report describes its captured checkpoint while a newly arriving
-      // engine decision can safely wait for the player to finish writing.
+      // A Live decision may arrive between two clicks inside Settings.
+      // Leave the player's controls open and reveal the unanswered question
+      // when they return. Action menus still belong to the previous question.
+      if (this.liveSession && [true, 'audio', 'backgrounds', 'playmats', 'cardbacks'].includes(this.quickMenuOpen)) return;
       if (this.quickMenuOpen !== 'report' || !this.problemReportDraft) this.quickMenuOpen = false;
     }
 
@@ -759,6 +761,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!game || game._simulation || game.onlinePresentation || decisionWaitViews.get(game) === this) return;
       decisionWaitViews.set(game, this);
       game.uiHooks = game.uiHooks || {};
+      if (typeof document !== 'undefined' && typeof performance !== 'undefined' && !game.uiHooks.priorityFrame) {
+        let lastFrame = performance.now();
+        game.uiHooks.priorityFrame = current => {
+          if (current !== game || decisionWaitViews.get(game)?.game !== game || document.hidden) return;
+          const now = performance.now();
+          if (now - lastFrame < 72) return;
+          // A task boundary lets input and paint through, without blocking
+          // the game on a future animation frame in a background tab.
+          return new Promise(resolve => setTimeout(() => { lastFrame = performance.now(); resolve(); }, 0));
+        };
+      }
       game.uiHooks.decisionWait = (phase, currentGame, playerOrToken, question) => {
         if (currentGame !== game || currentGame._simulation) return;
         const waits = decisionWaits.get(game) || [];
@@ -845,6 +858,52 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     // ---------- rendering ----------
+    // Only a run of untargeted, matching triggers can fold into the wait
+    // bar. Inspecting the stack still builds the complete list in order.
+    automaticTriggerStack(g) {
+      if (!g || g.gameOver || this.pending || this.react || this.holdNext || this.liveSession) return false;
+      const top = g.stack?.at(-1);
+      if (!MTG.triggerSeries?.(top) || !top.ctx.triggerBatch.id) return false;
+      return g.stack.every(so => so.kind === 'trigger' && so.ctrl === top.ctrl && !so.isCopy &&
+        so.name === top.name && so.ctx?.triggerBatch?.id === top.ctx.triggerBatch.id &&
+        !so.ctx.targets?.length && !so.targets?.length && so.mode === top.mode);
+    }
+
+    // Refresh the position in place during automatic passes, so a busy
+    // stack cannot force hundreds of identical card/layout rebuilds. Only
+    // coalesce queued paints, never a direct interaction or decision.
+    updateTriggerProgress() {
+      const view = this._triggerSeriesDisplay, g = this.game;
+      if (!view || this.pending || this.react || this.holdNext || this.liveSession ||
+          this.quickMenuOpen || this.sheet ||
+          g !== view.game || !view.meter.isConnected || performance.now() - view.paintedAt >= 340 ||
+          !view.folded || !this.automaticTriggerStack(g)) return false;
+      const top = g.stack.at(-1);
+      if (top?.ctx?.triggerBatch?.id !== view.id || top.ctrl !== view.ctrl) return false;
+      const series = MTG.triggerSeries(top);
+      if (!series || series.total !== view.meter.max || series.position === series.total) return false;
+      if (view.meter.value !== series.position) {
+        view.meter.value = series.position;
+        view.label.textContent = `Trigger ${series.position} / ${series.total}`;
+        const title = document.querySelector('#game .ct-stack-title');
+        const counter = document.querySelector('#game .utilitybutton[data-utility="table"] > b');
+        const tab = document.querySelector('#game .mobileviewtab[data-view="stack"] > span');
+        if (title) title.textContent = `Stack · ${g.stack.length}`;
+        if (counter) counter.textContent = String(g.stack.length);
+        if (tab) tab.textContent = `STACK ${g.stack.length}`;
+        if (this.utilityDrawerOpen || this.mobileView === 'stack') {
+          const list = document.querySelector('#game .sidebar .stacklist');
+          if (list && this.sidebarTab === 'table') {
+            if (list.childElementCount < g.stack.length) return false;
+            while (list.childElementCount > g.stack.length) list.firstElementChild.remove();
+            const count = document.querySelector('#game .sidebar .stackpanel .sidecount');
+            if (count) count.textContent = String(g.stack.length);
+          }
+        }
+      }
+      return true;
+    }
+
     queueRender() {
       if (this.renderQueued) return;
       this.renderQueued = true;
@@ -857,7 +916,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         this._queuedRender = null;
         if (this.game !== ticket.game) return;
         if (typeof window !== 'undefined' && window._ui && window._ui !== this) return;
-        this.render();
+        if (!this.updateTriggerProgress()) this.render();
       });
     }
 
@@ -1187,7 +1246,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.clearPersonaReactions();
       document.querySelectorAll([
         '.battlefieldarrival', '.turnbanner', '.monarchannouncement',
-        '.diplomacyannouncement', '.effectnoticestack', '.spellcopynoticestack',
+        '.diplomacyannouncement', '.effectnoticestack', '.spellcopynoticestack', '.effectcalloutlayer',
         '.gamefxlayer', '.personareaction', '.spotbar', '.toastmsg',
       ].join(',')).forEach(node => node.remove());
     }
@@ -1196,12 +1255,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (this.retired) return;
       this.renderQueued = false;
       this._queuedRender = null;
+      this._triggerSeriesDisplay = null;
       try {
         this.liveSession?.prepareRender();
         U.trackTableTurn?.(this.game);
         if (this.game) this.bindDecisionWaits(this.game);
         this.renderArena();
         this.liveSession?.renderControls();
+        U.syncTableCompass?.(this);
         this.clearRenderRecovery();
         return true;
       } catch (error) {
@@ -1447,6 +1508,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       if (this.fatalError) root.appendChild(this.renderFatalRecovery(g));
       this.renderCommandTable?.(g, root);
+      if (this.turnTrial) U.markTrialTarget(this,g,root);
       U.renderSoloInsignia?.(this, g, root);
       U.localizeTree(root);
       U.iconizeLead?.(root, '.promptbar .ptext, .promptbar .pbtn, .actionstagetarget, .stackpoptargetsummary, .sitargets, .stackinlinegoal, .threattargets, .sidetitle');
@@ -1457,7 +1519,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const settledKeys = new Set();
       root.querySelectorAll('.overlay, .quickmenuov, .modal, .sheet, .promptbar, .stackpop, .actionstage').forEach(node => {
         const heading = node.querySelector('h1, h2, h3, .mtitle, .sheettitle, .ptext, .stagetitle');
-        const key = `${node.className}|${((heading || node).textContent || '').trim().slice(0, 96)}`;
+        const key = `${node.className}|${node.dataset.seriesId || ((heading || node).textContent || '').trim().slice(0, 96)}`;
         if (this.settledKeys && this.settledKeys.has(key)) node.classList.add('settled');
         settledKeys.add(key);
       });
@@ -1478,6 +1540,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         captureImages: node => this.captureRenderedImages(node),
         reuseImages: (node, images) => this.reuseRenderedImages(node, images),
       });
+      const seriesView = this._triggerSeriesDisplay;
+      if (seriesView && !seriesView.meter.isConnected) {
+        const track = liveRoot.querySelector('.trigger-series');
+        if (track) {
+          seriesView.meter = track.querySelector('progress');
+          seriesView.label = track.querySelector('span');
+        } else this._triggerSeriesDisplay = null;
+      }
       this._arenaRenderContext = context;
       this._arenaSurfaceContext = surfaces;
       liveRoot.querySelectorAll('.overlay, .quickmenuov, .revealwrap, .logpanel').forEach(overlay => {
@@ -1786,6 +1856,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     disposeStandardTable() {
       this.retired = true;
+      U.closeTableCompass?.(this);
       for (const remove of this._tableListeners || []) remove();
       this._tableListeners = [];
       this._combatLinesCleanup?.();
@@ -2105,7 +2176,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // Iskače sam čim nešto stane na stack i nestaje kad se stack isprazni.
     // Wrapper ne hvata klikove, pa tabla ispod ostaje upotrebljiva.
     renderStackPopup(g) {
-      if (!this.stackPopup || !g.stack.length || g.gameOver) return null;
+      if (!this.stackPopup || !g.stack.length || g.gameOver || this.automaticTriggerStack(g)) return null;
       if (this.stackPopDismissed === g.stack.length) return null;
       if (this.stackPopDismissed && this.stackPopDismissed !== g.stack.length) this.stackPopDismissed = 0;
 
@@ -2204,6 +2275,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const drawerTitle = this.sidebarTab === 'diplomacy' && diplomacyEnabled
         ? 'Diplomacy & Politics' : this.sidebarTab === 'log' ? 'Game log' : 'Table details';
       const drawerHead = el('div', 'utilitydrawerhead', `<div><span>Arena utility</span><b>${esc(drawerTitle)}</b></div>`);
+      if (sidebarAccessible && this.automaticTriggerStack(g)) {
+        side.dataset.seriesId = drawerHead.dataset.seriesId = String(g.stack.at(-1).ctx.triggerBatch.id);
+      }
       const close = el('button', 'utilitydrawerclose', '×');
       close.type = 'button';
       close.setAttribute('aria-label', 'Close table details');
@@ -2234,7 +2308,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           body.classList.add('empty');
           body.innerHTML = '<div class="stackempty"><span>◇</span>the stack is empty</div>';
         } else {
-          for (const so of g.stack.slice().reverse()) {
+          const items = !sidebarAccessible && this.automaticTriggerStack(g) ? [g.stack.at(-1)] : g.stack.slice().reverse();
+          for (const so of items) {
             const it = el('div', 'stackitem' + (so.ctrl === this.me ? ' mine' : '') + (so.isCopy ? ' copy' : ''));
             it.innerHTML = `<div class="siname">${esc(this.stackDisplayName(so))}</div>` +
               `<div class="sisub">${esc(so.ctrl ? so.ctrl.name : '')}${so.isCopy ? ` · COPY #${esc(so.copyIndex || '?')}` : so.kind ? ' · ' + esc(so.kind) : ''}</div>` +
@@ -2817,6 +2892,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (ev.repeat && [' ', 'Enter', 'p', 'P', 'r', 'R'].includes(ev.key)) {
           ev.preventDefault(); return;
         }
+        if (ev.key === 'v' || ev.key === 'V') {
+          if (ev.repeat || this.sheet || this.playerSheet || this.zoneBrowse || this.showLog || this.showHelp ||
+              this.showJudge || this.showStops || this.quickMenuOpen || this.utilityDrawerOpen ||
+              this.diplomacyComposer || this.dungeonPanel || this.lastResortConfirm) return;
+          ev.preventDefault();
+          U.openTableCompass(this);
+          return;
+        }
         if (ev.key === 'p' || ev.key === 'P') {
           if (this.quickMenuOpen === 'plays') {
             this.quickMenuOpen = false;
@@ -3062,6 +3145,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           `<span class="utilityicon" aria-hidden="true">${U.icon(icon)}</span><span class="utilitylabel">${esc(label)}</span>${count ? `<b>${esc(count)}</b>` : ''}`);
         button.type = 'button';
         button.title = title;
+        button.dataset.utility = key;
         button.setAttribute('aria-label', title);
         button.onclick = () => {
           if (this.utilityDrawerOpen && this.sidebarTab === key) {
@@ -3101,6 +3185,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         stepper.appendChild(step);
       });
       left.appendChild(stepper);
+      if(this.turnTrial)U.addTrialControl(this,g,left);
       bar.appendChild(left);
 
       if (g.monarch) {
@@ -3130,6 +3215,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
 
       const buttons = el('div', 'topbtns');
+      if (!g.gameOver && U.openTableCompass) {
+        const compass = el('button', 'tbtn hudaction tc-open', `${U.compassIcon}<span>Compass</span>`);
+        compass.type = 'button';
+        compass.title = 'Table compass (V)';
+        compass.setAttribute('aria-label', 'Table compass');
+        compass.setAttribute('aria-haspopup', 'dialog');
+        compass.setAttribute('aria-keyshortcuts', 'V');
+        compass.onclick = () => U.openTableCompass(this);
+        buttons.appendChild(compass);
+      }
       const search = el('button', 'tbtn hudaction commandbutton', '<span aria-hidden="true">⌕</span><span>FIND</span><kbd>⌘K</kbd>');
       search.type = 'button';
       search.title = 'Find a card or command (⌘K / Ctrl+K or /)';
@@ -3209,6 +3304,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         list.appendChild(button);
         return button;
       };
+      if (this.turnPractice) {
+        section('Practice · No saves or rewards');
+        const retry = action('Retry from turn '+this.turnPractice.turn,
+          this.pending || this.react ? 'Restore the same hands and draw order' : 'Available at your next decision', () => {
+            if ((this.pending || this.react) && confirm('Restart this practice position? Your current line of play will be lost.'))
+              MTG.rematchLastGame();
+          });
+        retry.disabled=!(this.pending || this.react);
+        retry.classList.add('practice-retry');
+        action('Back to recording','Leave practice and review the original turn',()=>{
+          if(confirm('Leave practice and open the recording?'))location.assign('?replay='+encodeURIComponent(this.turnPractice.link));
+        }).classList.add('practice-exit');
+      }
       section('Pace & decisions');
       if (this.hasCombatReplay?.(g)) action('Replay last combat', 'Review the recorded strikes, blockers and damage', () => {
         this.quickMenuOpen = false;
@@ -3294,6 +3402,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       action('Find a card or command', fingerOnly ? 'Your hand and public cards' : '⌘K / Ctrl+K · your hand and public cards', () => {
         this.quickMenuOpen = false; this.render(); this.openCommandPalette();
       });
+      if (!g.gameOver) action('Table compass', (fingerOnly ? '' : 'V · ') + 'Compare players and inspect creatures', () => {
+        this.quickMenuOpen = false; this.render(); U.openTableCompass(this);
+      });
       action('Table information', 'Stack, damage and threat', () => this.openUtility('table'));
       action('Game log', `${g.log.length} events`, () => this.openUtility('log'));
       action('Match timeline', 'Life, creatures and lands by turn', () => U.openMatchTimeline(this));
@@ -3353,7 +3464,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (this.lastResortActive) lastResort.classList.add('active');
       if (g.diplomacy && g.diplomacy.enabled) action('Diplomacy & Politics', 'Deals and proposals', () => this.openUtility('diplomacy'));
       action('Help & shortcuts', 'Rules and controls', () => { this.quickMenuOpen = false; this.showHelp = true; this.render(); });
-      if (this.me?.lost && !g.gameOver) {
+      if (this.me?.lost && !g.gameOver && !this.turnPractice) {
         action('I lost', 'Record the loss and return to your profile', () => {
           this.quickMenuOpen = false;
           this.render();
@@ -3819,7 +3930,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (g.stack.length) {
         const st = el('div', 'stack');
         st.appendChild(el('div', 'stacktitle', `STACK (${g.stack.length})`));
-        for (let i = g.stack.length - 1; i >= 0; i--) {
+        const first = this.automaticTriggerStack(g) ? g.stack.length - 1 : 0;
+        for (let i = g.stack.length - 1; i >= first; i--) {
           const so = g.stack[i];
           const item = el('div', 'stackitem' + (i === g.stack.length - 1 ? ' top' : '') + (so.isCopy ? ' copy' : ''));
           this.registerArenaDropTarget(item, { kind: 'entity', value: so });
@@ -4558,8 +4670,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       const visibleHand = MTG.sortHandForDisplay(me.hand, this.handSort);
       const fan = visibleHand.length > 1 && visibleHand.length <= 10 && !row.childElementCount;
-      row.classList.toggle('is-fanned', fan);
-      if (fan) row.style.setProperty('--hand-count', String(visibleHand.length));
+      if (fan) {
+        row.classList.add('is-fanned');
+        row.style.setProperty('--hand-count', String(visibleHand.length));
+      }
       for (const [index, c] of visibleHand.entries()) {
         const canSuspendNow = suspendReady.has(c);
         const d = el('div', 'hcard' + (canSuspendNow ? ' suspendready' : '') + (this.threatTargets && this.threatTargets.has(c.iid) ? ' threatened' : ''));
@@ -4874,6 +4988,33 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           return bar;
         }
         if (this.holdNext && !g.gameOver) bar.appendChild(el('div', 'ptext dim', '🖐️ HOLD armed. Stopping at the next priority window.'));
+        else if (!g.gameOver && g.stack?.length) {
+          const top = g.stack.at(-1), series = MTG.triggerSeries?.(top);
+          if (series) {
+            const { position, total } = series;
+            const source = top.srcCard?.faceDown ? 'Triggered ability' : top.srcCard?.name || top.name || 'Triggered ability';
+            const track = el('div', 'trigger-series');
+            const meter = el('progress', '');
+            meter.max = total; meter.value = position;
+            meter.setAttribute('aria-label', source + ' trigger position');
+            const label = el('span', '', `Trigger ${position} / ${total}`);
+            const folded = this.automaticTriggerStack(g);
+            track.append(el('b', '', esc(source)), label, meter);
+            if (folded) {
+              track.dataset.seriesId = bar.dataset.seriesId = String(top.ctx.triggerBatch.id);
+              const view = el('button', 'trigger-series-open', 'View stack');
+              view.type = 'button';
+              view.onclick = () => {
+                if (this.game === g && !this.pending && !this.react && g.stack.length) this.openUtility('table');
+              };
+              track.appendChild(view);
+            }
+            bar.appendChild(track);
+            this._triggerSeriesDisplay = {
+              id: top.ctx.triggerBatch.id, game: g, ctrl: top.ctrl, meter, label, folded, paintedAt: performance.now(),
+            };
+          }
+        }
         return bar;
       }
       const q = pd.q;
@@ -5238,7 +5379,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // ---------- PRIJETNJA: bot je uperio spell/sposobnost u mene ----------
     renderThreatAlert(g, q) {
       const k = q.kind || { icon: '🎯', label: 'Targeting you', cls: 'target', hint: '' };
-      const d = q.card.def || {};
+      const d = q.spellFace || q.card.def || {};
       const ov = el('div', 'overlay dark threatov');
       const m = el('div', 'modal threatmodal ' + k.cls);
       ov.appendChild(m);
@@ -5251,7 +5392,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       body.innerHTML = `
         ${cardArtHTML(q.card, 'threatart')}
         <div class="threatinfo">
-          <div class="threatname">${esc(q.card.name)}${q.abilityLabel ? ` <span class="threatab">: ${esc(q.abilityLabel)}</span>` : ''}</div>
+          <div class="threatname">${esc(q.spellFace?.name || q.card.name)}${q.abilityLabel ? ` <span class="threatab">: ${esc(q.abilityLabel)}</span>` : ''}</div>
           <div class="threatcost">${costHTML(d.cost || '')} <span class="threattype">${esc([(d.super || []).join(' '), (d.types || []).join(' ')].filter(Boolean).join(' '))}${(d.subtypes || []).length ? ' - ' + esc(d.subtypes.join(' ')) : ''}</span></div>
           <div class="threattargets">🎯 Target: <b>${(q.names || []).map(n => esc(n)).join(', ')}</b></div>
           <div class="threatoracle">${esc(d.oracle || '').replace(/\n/g, '<br>')}</div>
@@ -6250,32 +6391,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // Svaki napadač je "lane" sa slikom, P/T, keywordima i predviđenim ishodom
     // bloka. Ispod su svi tvoji slobodni blokeri. Klik na lane → klik na
     // blokera. "Show battlefield" privremeno skloni prozor i vrati stari tok.
-    blockOutcome(g, attacker, blockers, assignments = blockers.map(blocker => ({blocker, attacker}))) {
-      if (g.onlinePresentation) {
-        const outcome = g.session.preview(assignments).outcomes?.[`c:${attacker.iid}`];
-        if (outcome) return { ...outcome, dying: outcome.dying.map(id => g.ref(id)).filter(Boolean) };
-      }
-      const assignedDamage = blocker => g.assignBlockerDamage(blocker, assignments.filter(pair => pair.blocker === blocker).map(pair => pair.attacker), g.dmgAmount(blocker, 'normal')).find(row => row.attacker === attacker)?.n || 0;
-      const totalBlockPow = blockers.reduce((sum, blocker) => sum + assignedDamage(blocker), 0);
-      const attackerDies = !attacker.kw('indestructible') && blockers.length > 0 && (
-        totalBlockPow >= Math.max(1, attacker.toughness - attacker.damage) ||
-        blockers.some(blocker => blocker.kw('deathtouch') && assignedDamage(blocker) > 0));
-      const incoming = new Map(), deathtouched = new Set(); let trampleThrough = 0;
-      for (const attacking of new Set(assignments.map(pair => pair.attacker))) {
-        const defending = [...new Set(assignments.filter(pair => pair.attacker === attacking).map(pair => pair.blocker))]
-          .sort((a, b) => a.toughness - a.damage - b.toughness + b.damage || a.iid - b.iid);
-        let remaining = Math.max(0, g.dmgAmount(attacking, 'normal'));
-        for (const [index, blocker] of defending.entries()) {
-          const lethal = Math.max(0, blocker.toughness - blocker.damage), needed = attacking.kw('deathtouch') ? Math.min(1, lethal) : lethal;
-          const n = index === defending.length - 1 && !attacking.kw('trample') ? remaining : Math.min(remaining, needed);
-          incoming.set(blocker, (incoming.get(blocker) || 0) + n);
-          if (n > 0 && attacking.kw('deathtouch')) deathtouched.add(blocker);
-          remaining -= n; if (!remaining) break;
-        }
-        if (attacking === attacker && attacking.kw('trample')) trampleThrough = remaining;
-      }
-      const dying = blockers.filter(blocker => !blocker.kw('indestructible') && ((incoming.get(blocker) || 0) >= blocker.toughness - blocker.damage || deathtouched.has(blocker)));
-      return {attackerDies, dying, trampleThrough};
+    blockOutcome(g, attacker, blockers, assignments = blockers.map(blocker => ({blocker, attacker})), forecast) {
+      const q = this.pending?.q || {attackers:[...new Set([attacker, ...assignments.map(row => row.attacker)])]};
+      const plan = forecast === undefined ? MTG.previewDefense(g, q, assignments, this.me) : forecast;
+      const result = MTG.defenseLane(plan, attacker, blockers);
+      if (result) return result;
+      // A Live table may still be checking this selection or use an older host.
+      const outcome = g.session?.preview(assignments).outcomes?.[`c:${attacker.iid}`];
+      if (outcome) return { ...outcome, dying: outcome.dying.map(id => g.ref(id)).filter(Boolean) };
+      return {attackerDies:false, dying:[], trampleThrough:0, unavailable:true};
     }
 
     renderBlockersModal(g) {
@@ -6293,30 +6417,30 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
       const attackerName = q.attackers[0] && q.attackers[0].ctrl ? q.attackers[0].ctrl.name : 'Opponent';
       m.appendChild(el('div', 'combatkicker', 'COMBAT · DECLARE BLOCKERS'));
-      let unblockedDamage = 0;
-      for (const a of q.attackers) {
-        // Damage to planeswalkers, battles or another player isn't damage to you.
-        if (a.attacking !== this.me) continue;
-        if (!assignedTo(a).length) unblockedDamage += Math.max(0, g.dmgAmount(a, 'normal')) * (a.kw('double strike') ? 2 : 1);
-        else unblockedDamage += this.blockOutcome(g, a, assignedTo(a), assignments).trampleThrough * (a.kw('double strike') ? 2 : 1);
-      }
+      const forecast = MTG.previewDefense(g, q, assignments, this.me);
       const me = this.me;
+      const defender = q.player || me;
+      const valid = g.blockDeclarationLegal(q.attackers, assignments);
+      const message = !valid ? 'Check your block assignments.' : !forecast ? 'No damage estimate available.'
+        : `Damage preview to ${defender === me ? 'you' : esc(defender.name)}: <strong>${forecast.damage}</strong> · ${forecast.life} life after damage` +
+          (forecast.poison ? ` · ${forecast.poison} poison` : '') + (forecast.commander ? ` · ${forecast.commander} CMD` : '');
       m.appendChild(el('div', 'blockhead',
         `<div><b>${esc(attackerName)}</b> attacks with ${q.attackers.length} creature${q.attackers.length === 1 ? '' : 's'}.</div>` +
-        `<div class="blockdmg ${unblockedDamage >= me.life ? 'lethal' : unblockedDamage > 0 ? 'warn' : 'safe'}">` +
-        `Damage preview to you: <strong>${unblockedDamage}</strong> · your life: <strong>${me.life}</strong></div>`));
+        `<div class="blockdmg ${!valid || !forecast ? '' : forecast.lethal ? 'lethal' : forecast.damage ? 'warn' : 'safe'}">${message}</div>`));
 
       const lanes = el('div', 'blocklanes');
       for (const a of q.attackers) {
         const mine = assignedTo(a);
-        const outcome = this.blockOutcome(g, a, mine, assignments);
+        const outcome = this.blockOutcome(g, a, mine, assignments, forecast);
         const lane = el('div', 'blocklane' + (pd.mode === a ? ' sel' : ''));
         const kws = KW.filter(k => a.kw(k)).concat(a.cur.unblockable ? ["Can't be blocked"] : []).join(' · ');
         const hitTarget = a.attacking === me ? 'YOU' : (a.attacking && a.attacking.name ? a.attacking.name : 'you');
         let outcomeText;
-        if (!mine.length) {
-          const dmg = Math.max(0, g.dmgAmount(a, 'normal')) * (a.kw('double strike') ? 2 : 1);
-          outcomeText = `<span class="bo warn">UNBLOCKED → ${esc(hitTarget)} take${hitTarget === 'YOU' ? '' : 's'} ${dmg}</span>`;
+        if (!valid || outcome.unavailable) {
+          outcomeText = '<span class="bo">No estimate</span>';
+        } else if (!mine.length) {
+          const dmg = outcome.through ?? Math.max(0, g.dmgAmount(a, 'normal')) * (a.kw('double strike') ? 2 : 1);
+          outcomeText = `<span class="bo warn">UNBLOCKED → ${esc(hitTarget)} · ${dmg} damage</span>`;
         } else {
           const parts = [];
           parts.push(outcome.attackerDies ? '<span class="bo good">attacker dies</span>' : '<span class="bo">attacker survives</span>');
@@ -6386,7 +6510,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       peek.onclick = () => { pd.boardPeek = true; this.render(); };
       foot.appendChild(peek);
       const confirm = el('button', 'pbtn primary', blocks.length ? `Confirm blocks (${blocks.length}) ✓` : 'No blocks ▶');
-      confirm.disabled = !!pd.blockPending?.length || !g.blockDeclarationLegal(q.attackers, blocks);
+      confirm.disabled = !!pd.blockPending?.length || !valid;
       confirm.onclick = () => this.resolvePending(blocks);
       foot.appendChild(confirm);
       m.appendChild(foot);
@@ -7573,7 +7697,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       head.appendChild(dismiss);
       m.appendChild(head);
       m.appendChild(el('div', 'helptext', `
-<div class="shortcutguide"><span><kbd>⌘K / Ctrl+K</kbd> Find cards & commands</span><span><kbd>/</kbd> Open search</span><span><kbd>?</kbd> This guide</span><span><kbd>R</kbd> Hold priority</span><span><kbd>Space</kbd> Proceed</span><span><kbd>Esc</kbd> Close panel</span></div>
+<div class="shortcutguide"><span><kbd>⌘K / Ctrl+K</kbd> Find cards & commands</span><span><kbd>/</kbd> Open search</span><span><kbd>?</kbd> This guide</span><span><kbd>R</kbd> Hold priority</span><span><kbd>V</kbd> Table compass</span><span><kbd>Space</kbd> Proceed</span><span><kbd>Esc</kbd> Close panel</span></div>
 <b>🎴 Playing cards:</b> select a card in your hand to open its available actions, such as Cast, Play land, or Cycling. Cards with a <span style="color:#5aa860">green frame</span> can be played now. The <b>✨/🖐 MANA</b> button switches between automatic payment and choosing exact mana sources.<br><br>
 <b>👑 Commander:</b> your commander stays in the COMMAND ZONE above your hand until cast. Select it, then choose Cast. When it dies, you may return it to the command zone; each recast adds {2} commander tax.<br><br>
 <b>⚙️ Abilities and tokens:</b> a permanent with a ⚙️ badge has an available activated ability. Select it, then choose an action such as creating Food, equipping, or crewing.<br><br>
@@ -7631,24 +7755,31 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         <div class="gameover">You are out of this game.</div>
         <p>${g.turnNo} turns · ${alive.length} player${alive.length === 1 ? '' : 's'} still at the table</p>
         ${cause ? `<p>${esc(cause.msg)}</p>` : ''}`));
+      if (this.turnTrial) m.appendChild(U.trialRecap(this,g));
       if (this.soloResult) m.appendChild(U.soloAdventureRecap(this));
       const standings = el('div', 'recapstandings');
-      [...g.players].sort((a, b) => Number(a.lost) - Number(b.lost) || b.life - a.life).forEach((player, index) => {
+      U.tableStandings(g).forEach(({player,turn}) => {
         standings.appendChild(el('div', player.lost ? 'eliminated' : '',
-          `<i>${String(index + 1).padStart(2, '0')}</i><span><b>${esc(player.name)}</b><small>${esc(player.deckName || '')}</small></span><strong>${player.life}<small>LIFE</small></strong>`));
+          `<i>${turn ? 'T'+turn : player.lost ? '×' : '·'}</i><span><b>${esc(player.name)}</b><small>${esc(player.deckName || '')}</small></span><strong>${player.life}<small>LIFE</small></strong>`));
       });
       m.appendChild(standings);
       const actions = el('div', 'recapactions');
-      const lost = el('button', 'pbtn primary', 'I lost');
-      lost.onclick = () => this.leaveAsLoss(lost);
-      actions.appendChild(lost);
+      if (this.turnPractice) {
+        const back = el('button', 'pbtn primary', 'Back to recording');
+        back.onclick = () => location.assign('?replay='+encodeURIComponent(this.turnPractice.link));
+        actions.appendChild(back);
+      } else {
+        const lost = el('button', 'pbtn primary', 'I lost');
+        lost.onclick = () => this.leaveAsLoss(lost);
+        actions.appendChild(lost);
+      }
       const watch = el('button', 'pbtn', 'Keep watching');
       watch.onclick = () => { this.eliminationDismissed = true; this.render(); };
       actions.appendChild(watch);
       const log = el('button', 'pbtn', 'View full log');
       log.onclick = () => { this.showLog = true; ov.remove(); this.render(); };
       actions.appendChild(log);
-      const timeline = el('button', 'pbtn', 'Match timeline');
+      const timeline = el('button', 'pbtn', this.turnPractice ? 'Compare runs' : 'Match timeline');
       timeline.onclick = () => U.openMatchTimeline(this);
       actions.appendChild(timeline);
       m.appendChild(actions);
@@ -7698,16 +7829,18 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const artOf = player => {
         if (this.standardMatch) return './assets/mana/' + (player.deck.colors?.[0] || 'C') + '.svg';
         const commander = (player.commanders && player.commanders[0]) || (player.command && player.command[0]);
-        return commander && commander.name && !commander.faceDown ? MTG.cardImageURL(commander.name, 'art') : '';
+        const name = commander && U.publicLeaderName(commander);
+        return name && name!=='Commander' ? MTG.cardImageURL(name, 'art') : '';
       };
       const head = el('header', 'recaphead');
       const winnerArt = g.winner && !this.standardMatch ? artOf(g.winner) : '';
       if (winnerArt) head.appendChild(el('div', 'recapart', `<img src="${escAttr(winnerArt)}" alt="" onerror="MTG.imgFail(this)">`));
       head.appendChild(el('div', 'recaptitle', `
-        <span>${won ? 'VICTORY' : g.winner ? 'DEFEAT' : 'MATCH COMPLETE'}</span>
+        <span>${this.turnPractice ? 'PRACTICE · ' : ''}${won ? 'VICTORY' : g.winner ? 'DEFEAT' : 'MATCH COMPLETE'}</span>
         <div class="gameover">${won ? 'You held the table.' : `${g.winner ? esc(g.winner.name) + ' wins.' : 'Game over.'}`}</div>
         <p>${g.turnNo} turns · ${g.players.length} players · ${alive.length} survivor${alive.length === 1 ? '' : 's'}</p>`));
       m.appendChild(head);
+      if (this.turnTrial) m.appendChild(U.trialRecap(this,g));
       if (this.soloResult) m.appendChild(U.soloAdventureRecap(this));
       if (this.soloRewards && !this.liveSession && !this.diagnosticReplay && !g.onlinePresentation) {
         m.appendChild(U.renderSoloRewardSummary(this));
@@ -7715,11 +7848,11 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const standings = el('div', 'recapstandings');
       standings.setAttribute('role', 'list');
       standings.setAttribute('aria-label', 'Final standings');
-      [...g.players].sort((a, b) => Number(a.lost) - Number(b.lost) || b.life - a.life).forEach((player, index) => {
+      U.tableStandings(g).forEach(({player,turn,place},index) => {
         const art = artOf(player);
-        const status = player === g.winner ? 'Winner' : player.lost ? 'Eliminated' : 'Survivor';
+        const status = player === g.winner ? 'Winner' : player.lost ? (turn ? 'Out · T'+turn : 'Eliminated') : 'Survivor';
         const row = el('div', player === g.winner ? 'winner' : player.lost ? 'eliminated' : '',
-          `<i>${index + 1}</i>${art ? `<img src="${escAttr(art)}" alt="" loading="lazy" onerror="MTG.imgFail(this)">` : '<em></em>'}` +
+          `<i>${place || '–'}</i>${art ? `<img src="${escAttr(art)}" alt="" loading="lazy" onerror="MTG.imgFail(this)">` : '<em></em>'}` +
           `<span><b>${esc(player === this.me && !/^you$/i.test(player.name) ? `${player.name} (you)` : player.name)}</b><small>${esc(player.deckName || '')}</small></span>` +
           `<u>${status}</u><strong>${player.life}<small>LIFE</small></strong>`);
         row.setAttribute('role', 'listitem');
@@ -7727,26 +7860,31 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
         standings.appendChild(row);
       });
       m.appendChild(standings);
+      const reel = U.hasBoardReplay(g) && U.recapReplay(this);
       const highlights = el('section', 'recaphighlights');
       highlights.innerHTML = `<small>PUBLIC MATCH HIGHLIGHTS</small>${moments.length
         ? `<ol>${moments.map(entry => `<li${['lose', 'win'].includes(entry.cls) ? ` class="${entry.cls}"` : ''}><span>T${entry.t}</span><div>${esc(entry.msg)}</div></li>`).join('')}</ol>`
         : '<p>The complete public sequence is available in the game log.</p>'}`;
-      m.appendChild(highlights);
+      if (reel) {
+        const breakdown = el('div','recap-breakdown');
+        breakdown.append(reel,highlights);
+        m.appendChild(breakdown);
+      } else m.appendChild(highlights);
       const actions = el('div', 'recapactions');
       if (this.standardMatch) {
         U.standardRecap(this, head, actions);
       } else if (typeof MTG.rematchLastGame === 'function') {
-        const rematch = el('button', 'pbtn primary', 'Rematch same pod');
+        const rematch = el('button', 'pbtn primary', this.turnPractice ? 'Retry turn '+this.turnPractice.turn : 'Rematch same pod');
         rematch.onclick = () => MTG.rematchLastGame();
         actions.appendChild(rematch);
       }
-      const setup = el('button', 'pbtn', 'Main menu');
-      setup.onclick = () => typeof MTG.exitToMainMenu === 'function' ? MTG.exitToMainMenu() : location.reload();
+      const setup = el('button', 'pbtn', this.turnPractice ? 'Back to recording' : 'Main menu');
+      setup.onclick = () => this.turnPractice ? location.assign('?replay='+encodeURIComponent(this.turnPractice.link)) : typeof MTG.exitToMainMenu === 'function' ? MTG.exitToMainMenu() : location.reload();
       if (!this.standardMatch) actions.appendChild(setup);
       const log = el('button', 'pbtn', 'View full log');
       log.onclick = () => { this.showLog = true; ov.remove(); this.render(); };
       actions.appendChild(log);
-      const timeline = el('button', 'pbtn', 'Match timeline');
+      const timeline = el('button', 'pbtn', this.turnPractice ? 'Compare runs' : 'Match timeline');
       timeline.onclick = () => U.openMatchTimeline(this);
       actions.appendChild(timeline);
       if (!this.standardMatch && globalThis.MTGAccount?.user) {

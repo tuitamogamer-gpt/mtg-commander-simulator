@@ -1,0 +1,94 @@
+/* The practice dialog sits above the originating list or editor.
+   Keep a whole opening seven in view, even when art is unavailable. */
+.std-modal.std-hands {
+  width: min(1080px, calc(94 * var(--vwu)));
+  max-height: calc(94 * var(--dvhu));
+  padding: clamp(12px, 2.2vw, 25px);
+}
+.std-hands header { margin-bottom: 12px; }
+.std-hands header small {
+  color: var(--ds-accent); font: 760 12px/1.6 var(--ds-font-display);
+  text-transform: uppercase; letter-spacing: .1em;
+}
+.std-hands header h2 { font-size: clamp(21px,2.2vw,30px); }
+.std-hands-mode,.std-hands-actions {
+  display: flex; flex-wrap: wrap; justify-content: space-between;
+  align-items: center; gap: 8px; margin-block: 12px;
+}
+.std-hands-mode { color: var(--ds-copy); min-height: 42px; }
+.std-hands-mode .std-options { margin: 0; }
+.std-hands :is([aria-pressed=true],[aria-expanded=true]) {
+  border-color: var(--ds-accent);
+  background: rgba(var(--ds-accent-rgb),.1); color: var(--ds-accent-bright);
+}
+.std-hands-cards,.std-hands-draws,.std-hands-odds {
+  display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 8px;
+}
+.std-hands .std-hands-cards button {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px;
+  overflow: hidden; text-align: left; padding: 0 0 9px; font-size: 13px;
+  min-width: 0; overflow-wrap: anywhere;
+}
+.std-hands-cards button:disabled { opacity: 1; }
+.std-hands-cards button[aria-pressed=true] {
+  box-shadow: inset 0 0 0 1px var(--ds-accent);
+}
+.std-hands-art {
+  display: grid; place-items: center; position: relative; overflow: hidden;
+  width: 100%; aspect-ratio: 1.55; background: var(--ds-panel-raised);
+}
+.std-hands-art .gameicon { width: 28px; height: 28px; color: var(--ds-muted); }
+.std-hands-art img {
+  position: absolute; width: 100%; height: 100%; object-fit: cover;
+  object-position: center 26%; transform: scale(1.15);
+}
+.std-hands-art .std-hands-scan {
+  height: 264%; top: -36%; width: auto; max-width: none; left: 50%;
+  transform: translateX(-50%);
+}
+.std-hands-cards [aria-pressed=true] img { opacity: .55; }
+.std-hands-cards strong { font: 700 14px/1.15 var(--ds-font-display); padding-inline: 8px; }
+.std-hands-cost {
+  display: flex; flex-wrap: wrap; gap: 2px; align-items: center; margin-top: auto;
+  min-height: 18px; padding-inline: 8px; font-size: 12px; color: var(--ds-accent-bright);
+}
+.std-hands-draws { grid-template-columns: repeat(5,minmax(0,1fr)); margin-top: 10px; }
+.std-hands .std-hands-draws button {
+  text-align: left; font-size: 13px; padding: 8px; overflow-wrap: anywhere;
+}
+.std-hands-draws small { display: block; color: var(--ds-accent); }
+.std-hands aside { margin-top: 12px; padding-left: 12px; border-left: 2px solid var(--ds-accent); }
+.std-hands aside b { color: var(--ds-accent-bright); }
+.std-hands-actions { margin-block: 18px; }
+.std-hands-actions button:first-child { margin-right: auto; }
+.std-hands-actions b { color: var(--ds-good); }
+.std-hands section { border-top: 1px solid var(--ds-line); padding-top: 14px; }
+.std-hands-odds { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; margin: 12px 0; }
+.std-hands-odds>div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 13px; }
+.std-hands-odds b { color: var(--ds-text); font: 700 15px/1.3 var(--ds-font-mono); margin-left: auto; }
+.std-hands-odds i { width: 100%; height: 5px; border-radius: 3px; background: linear-gradient(to right,var(--ds-accent) var(--chance),var(--ds-line) var(--chance)); }
+@media (max-width: 900px) {
+  .std-hands-cards { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .std-hands .std-hands-cards button {
+    display: grid; position: relative; grid-template-columns: 26% minmax(0,1fr);
+    grid-template-rows: 1fr auto; min-height: 64px; padding: 0; gap: 4px;
+  }
+  .std-hands-art { grid-row: span 2; aspect-ratio: auto; min-height: 100%; }
+  .std-hands-cards strong { align-self: center; padding: 6px 5px 0 1px; font-size: 13px; }
+  .std-hands-cost { padding: 0 4px 5px 1px; }
+  .std-hands-odds { gap: 12px; }
+}
+@media (max-width: 650px) {
+  .std-hands { font-size: 13px; }
+  .std-hands-cards,.std-hands-draws { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 5px; }
+  .std-hands-mode { min-height: 0; }
+  .std-hands-mode,.std-hands-actions { margin-block: 10px; gap: 5px; }
+  .std-hands-actions button,.std-hands-actions .std-primary,.std-hands-mode button { padding: 6px 9px; font-size: 13px; }
+  .std-hands-odds { gap: 10px; margin-block: 9px; }
+  .std-hands-odds>div { flex-direction: column; gap: 3px; align-items: start; font-size: 12px; }
+  .std-hands-odds b { margin-left: 0; }
+  .std-hands section { padding-top: 10px; }
+}
+@media (max-width: 360px) {
+  .std-hands-actions button,.std-hands-actions .std-primary { font-size: 12px; padding-inline: 6px; }
+}

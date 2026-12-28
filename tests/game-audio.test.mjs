@@ -54,6 +54,28 @@ function audioFixture({ asyncEnded = false } = {}) {
   return { audio, game, env, sources, downloads, events, saved };
 }
 
+// Drain the fixture's serial prompt, batch and fade timers independently
+// of the cooldown clock. Under load a real 100 ms sleep can finish before
+// a 45 ms batch followed by a 30 ms fade has admitted its replacement.
+function captureAudioTimers(env) {
+  const timers = new Set();
+  env.setTimeout = (callback, delay) => {
+    const timer = { callback, delay };
+    timers.add(timer);
+    return timer;
+  };
+  env.clearTimeout = timer => timers.delete(timer);
+  return async (budget = Infinity) => {
+    for (const timer of timers) {
+      timers.delete(timer);
+      budget -= timer.delay;
+      assert.ok(budget >= 0, 'audio timers fit the simulated playback window');
+      timer.callback();
+      await new Promise(resolve => setImmediate(resolve));
+    }
+  };
+}
+
 test('audio preferences validate corrupt storage and clamp independent levels', () => {
   const p = U.normalizeAudioPreferences({ track: '../secret', music: -5, effects: Infinity, muted: 'true' });
   assert.equal(p.track, 'council-at-dusk'); assert.equal(p.music, 0); assert.equal(p.effects, 38); assert.equal(p.muted, false);
@@ -132,15 +154,7 @@ test('only a live opening hand or local block choice gets prompted, and redraws 
   f.env.performance = { now: () => now };
   f.audio.configure({ narrator: 'ethan', narration: 35 });
   await f.audio.unlock();
-  // Advance prompt and effect batching separately from the cooldown clock.
-  const timers = [];
-  f.env.setTimeout = callback => timers.push(callback);
-  const runTimers = async () => {
-    while (timers.length) {
-      timers.shift()();
-      await new Promise(resolve => setImmediate(resolve));
-    }
-  };
+  const runTimers = captureAudioTimers(f.env);
   const opening = { type: 'mulligan', free: true, mulls: 0 };
   const ids = () => Array.from(f.audio.history, cue => cue.id);
   f.audio.prompt(f.game, opening, () => false);
@@ -189,17 +203,18 @@ test('attack, guard and hit use one short contact each and keep the effects leve
   f.env.performance = { now: () => 0 };
   f.audio.configure({ effects: 21, music: 0 });
   await f.audio.unlock();
+  const runTimers = captureAudioTimers(f.env);
   const hit = amount => ({ type: 'gameEffect', kind: 'damage', combat: true, combatIndex: 0, amount });
   for (const event of [{ type: 'combat', kind: 'attackersDeclared', count: 24 },
     { type: 'combat', kind: 'blockersDeclared', blocks: Array(24).fill({}) }, hit(1)]) {
     f.audio.handle(event, f.game);
-    await flush();
+    await runTimers(100);
   }
   assert.deepEqual(f.sources.map(source => source.audioCueId), ['combat', 'guard', 'strike']);
   assert.ok(f.sources.every(source => source.offset > 0 && source.offset < .1 && source.playbackRate.value > 1));
   assert.equal(f.audio.effectsBus.gain.value, .21);
   f.audio.handle(hit(15), f.game);
-  await flush();
+  await runTimers(100);
   assert.equal(f.sources.length, 3, 'Different damage tiers share a contact cooldown');
   f.audio.configure({ muted: true });
   assert.equal(f.audio.voices.size, 0);
@@ -212,6 +227,7 @@ test('a combat batch uses its largest confirmed hit and a deeper accent only aft
   f.env.performance = { now: () => clock };
   f.audio.configure({ music: 0 });
   await f.audio.unlock();
+  const runTimers = captureAudioTimers(f.env);
   const strike = (amount, targetPlayer, combatIndex = 0) => f.audio.handle({
     type: 'gameEffect', kind: 'damage', combat: true, combatIndex, amount,
     targetKind: targetPlayer ? 'player' : 'permanent', targetPlayer,
@@ -220,13 +236,13 @@ test('a combat batch uses its largest confirmed hit and a deeper accent only aft
   strike(7, protectedPlayer);
   for (let i = 1; i < 30; i++) strike(1, protectedPlayer, i);
   protectedPlayer.life = 1;
-  await flush();
+  await runTimers(100);
   assert.equal(f.sources.length, 1);
   assert.equal(f.sources[0].audioCueId, 'strike');
   assert.ok(f.sources[0].playbackRate.value < 1, 'Trailing small hits cannot erase the seven-point impact');
   clock += 3000;
   strike(12);
-  await flush();
+  await runTimers(100);
   assert.equal(f.sources.at(-1).audioCueId, 'heavy-impact');
   clock += 3000;
   const M = loadEngine(), game = new M.Game({ seed: 9031, paced: false });
@@ -246,7 +262,7 @@ test('a combat batch uses its largest confirmed hit and a deeper accent only aft
   await game.damageBatch(hits, { combat: true, deferSBA: true });
   assert.equal(target.life, 0);
   assert.equal(other.life, 32);
-  await flush();
+  await runTimers(100);
   assert.deepEqual(f.sources.map(source => source.audioCueId), ['strike', 'heavy-impact', 'heavy-impact']);
   assert.ok(f.sources[2].playbackRate.value < f.sources[1].playbackRate.value);
   assert.equal(f.audio.history.length, 3, 'No separate follow-up sound');

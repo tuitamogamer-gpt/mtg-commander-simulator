@@ -8,7 +8,7 @@ const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const out = 'output/standard-qa';
 mkdirSync(out,{recursive:true});
 const server = express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null}))
-  .get('/api/ws',(_req,res)=>res.json({ok:true,tables:[]})).use(express.static('.')).listen(0,'127.0.0.1');
+  .get('/api/ws',(_req,res)=>res.json({ok:true,tables:[]})).use(express.static(process.env.GAME_BUILD?'dist/web':'.')).listen(0,'127.0.0.1');
 await once(server,'listening');
 const browser = await chromium.launch();
 const page = await browser.newPage({viewport:{width:1440,height:910},reducedMotion:'reduce'});
@@ -16,7 +16,9 @@ const errors = [];
 // Exercise the existing printing resolver offline. No third-party images
 // are needed for the test. Other requests stay on the local server.
 await page.route('https://api.scryfall.com/**',route=>route.fulfill({status:204}));
-page.on('console', msg => { if (msg.type()==='error') errors.push(msg.text().slice(0,400)); });
+page.on('console', msg => {
+  if (msg.type() === 'error') errors.push({url: msg.location().url, text: msg.text().slice(0, 400)});
+});
 page.on('pageerror', e=>errors.push(e.stack || e.message));
 page.on('dialog', d=>d.accept());
 page.setDefaultTimeout(15000);

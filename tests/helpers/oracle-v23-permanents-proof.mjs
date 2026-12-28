@@ -150,7 +150,8 @@ export async function operationProofV23(M,entry,op,role,h){
    const oldCounter=host.counters['-1/-1']||0,oldLife=a.life;
    await g.emit(op.event,{player:b});assert.equal(g.pendingTriggers.length,0,'other player phase does not trigger');
    const before=total(a);await g.emit(op.event,{player:a});assert.ok(g.pendingTriggers.length);await h.resolveAll(g);
-   if(entry.raw.name==='Unstable Mutation')assert.equal(host.counters['-1/-1'],oldCounter+1);
+   if(op.effects?.[0]?.counter==='-0/-1')assert.equal(host.counters['-0/-1'],1);
+   else if(entry.raw.name==='Unstable Mutation')assert.equal(host.counters['-1/-1'],oldCounter+1);
    else if(entry.raw.name==='Venarian Gold')assert.equal(host.counters.sleep,1);
    else if(entry.raw.name==='Lingering Death')assert.equal(host.zone,'graveyard');
    else if(entry.raw.name==='Curse Artifact'){assert.equal(host.zone,pay?'graveyard':'battlefield');assert.equal(a.life,pay?oldLife:oldLife-2);}

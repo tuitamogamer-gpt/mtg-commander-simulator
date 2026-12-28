@@ -1,6 +1,17 @@
 # Landing imagery
 
-The menu offers three original backgrounds. Dragonfall (ImageGen) and the
+The menu offers four original backgrounds. Astral Harbor (`harbor.webp`,
+2042 × 770) is a new OpenAI ImageGen illustration of a city on the water,
+made for the landing page on 2026-12-27. The matching `compass.svg` is
+original vector linework. The dial, colors and selected commander are
+separate interface elements.
+
+`observatory.webp` (1983 × 793) is a separate OpenAI ImageGen illustration
+created for Turn trials on 2026-12-27. Its brass hourglass and coastal
+observatory form the background. The scene is static and the trial has no
+time limit. The interface supplies all copy, controls and commander art.
+
+Dragonfall (ImageGen) and the
 arcane duelist (OpenArt, Nano Banana 3) are WebP illustrations. The
 observatory is a five-second silent H.264 clip (Higgsfield, Muse Video 2.0)
 with a WebP still. Reduced motion and data saver use the still. The video
@@ -29,14 +40,22 @@ The existing `invisible-woman.webp`, `galadriel-elven-queen.webp`, and
 `zimone-infinite-analyst.webp` are the original Scryfall card images. Their image
 files are unchanged by the Command Table redesign.
 
-On 2026-12-21 we captured three unedited Chromium screenshots of the same
-turn using a board fixture adapted from `tests/browser/command-table.mjs`.
+On 2026-12-27 we captured three unedited Chromium screenshots of the same
+turn on the Astral Harbor playmat. Run `node tests/browser/table-previews.mjs`
+to preview all three in `output/table-previews`. Append `--update` to replace
+the published screenshots after reviewing them.
 The Quick Draw player has seven cards in hand in the first main phase of
 turn eight, facing Temur Roar, Squirreled Away and Blood Rites. The table
 and focus views (`command-table-preview.jpg` and `command-focus-preview.jpg`)
 are 1440 × 1024. The phone view (`command-mobile-preview.jpg`) is 390 × 844.
 All three use the game's local card and commander images and were captured
 directly at JPEG quality 88.
+
+The JSON files in `pods/`, `harbor-replay.json` and `formations.json` are
+generated from the local engine. `atlas.json` indexes only the nonland card
+names that connect at least two printed libraries. Open Deck atlas to
+load it. See [Table experience](../../docs/table-experience.md)
+for the generation and verification commands.
 
 Card and commander illustrations remain original Scryfall imagery. Screenshots
 should be recaptured when the interface changes.

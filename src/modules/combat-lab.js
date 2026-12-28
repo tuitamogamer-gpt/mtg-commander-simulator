@@ -28,13 +28,19 @@
       explain:'Gisela is the opposing commander. Her four damage would bring you to 21 commander damage, even with life to spare. Block her and take the other seven.'},
   ];
   const bestKey = 'mtgCombatLabBest.v1';
-  function run() {
-    if (document.querySelector('.combat-lab')) return;
+  let activeTraining;
+  U.combatTrainingState = () => activeTraining?.() || null;
+  function run(start) {
+    if (document.querySelector('dialog[open]')) return;
     const lab = document.createElement('dialog');
     lab.className = 'combat-lab';
     lab.setAttribute('aria-labelledby','lab-title');
     document.body.append(lab);
     let current = 0, score = 0, missed = false;
+    let formations, stage = start ?? 0;
+    activeTraining = () => lab.classList.contains('formation-mode')
+      ? formations?.state() || {mode:'loading'}
+      : {mode:'lessons',position:current+1,score};
     // Practice is available before the game mixer or a match exists. Reuse
     // its local clips and levels, keeping lab mute independent of the match.
     const soundPrefs = U.readPreference('mtgAudioPreferences', {});
@@ -52,7 +58,42 @@
     const get = selector => lab.querySelector(selector);
     const stars = () => Math.max(0,Math.min(lessons.length,Number(U.readPreference(bestKey,0)) || 0));
     const photo = c => `<img src="./assets/cards/${c.image}.webp" alt="" draggable="false">`;
+    async function showFormations(on) {
+      lab.classList.toggle('formation-mode',on);
+      get('.lab-basic').setAttribute('aria-pressed',String(!on));
+      get('.lab-advanced').setAttribute('aria-pressed',String(on));
+      lab.scrollTop=0;
+      lab.setAttribute('aria-labelledby',on?'formation-title':'lab-title');
+      if (!on) {
+        get('#lab-title').focus({preventScroll:true});
+        return;
+      }
+      if (formations) {
+        get('#formation-title').focus({preventScroll:true});
+        return;
+      }
+      const host=get('.formation-host');
+      const loading = document.createElement('p');
+      loading.id='formation-title'; loading.role='status';
+      loading.textContent='Preparing the battlefield…';
+      host.replaceChildren(loading);
+      try {
+        await U.loadFormationLab?.();
+        const puzzles = await U.loadFormationPuzzles();
+        if (!loading.isConnected || !lab.open) return;
+        formations = U.mountFormations(host,puzzles,stage,impact,n=>stage=n);
+      } catch {
+        if (!loading.isConnected) return;
+        loading.textContent='Could not load these positions.';
+        const retry=document.createElement('button');
+        retry.type='button'; retry.textContent='Try again';
+        retry.onclick=()=>showFormations(true);
+        host.append(retry);
+      }
+    }
     function panel(body) {
+      formations?.dispose();
+      formations=null;
       lab.innerHTML = `<header><div><span>MTG Pod</span><b>Combat Lab</b></div>
         <small>Best ${Math.max(score,stars())}/${lessons.length}</small>
         ${volume ? `<button class="lab-sound" type="button" aria-label="Practice sounds" aria-pressed="${sound}">
@@ -60,8 +101,14 @@
             <path d="M3 9h4l5-4v14l-5-4H3z"/><path class="sound-waves" d="M16 9q3 3 0 6m3-9q6 6 0 12"/><path class="sound-off" d="m16 10 5 5m0-5-5 5"/>
           </svg></button>` : ''}
         <button type="button" class="lab-close" aria-label="Close Combat Lab">×</button></header>
+        <div class="lab-modes" role="group" aria-label="Combat practice mode">
+          <button type="button" class="lab-basic" aria-pressed="true">Quick lessons</button>
+          <button type="button" class="lab-advanced" aria-pressed="false">Formations <span>8</span></button>
+        </div>
         <div class="lab-progress" aria-hidden="true">${lessons.map((_,i)=>`<i class="${i<current?'done':i===current?'active':''}"></i>`).join('')}</div>
-        ${body}`;
+        ${body}<div class="formation-host"></div>`;
+      get('.lab-basic').onclick = () => showFormations(false);
+      get('.lab-advanced').onclick = () => showFormations(true);
       get('.lab-close').onclick = () => lab.close();
       const toggle = get('.lab-sound');
       if (toggle) toggle.onclick = () => {
@@ -141,14 +188,15 @@
         const spark = document.createElement('span'); spark.className = 'duel-muse'; art.append(spark);
       };
     }
-    lab.addEventListener('close', () => { clip?.pause(); lab.remove(); });
+    lab.addEventListener('close', () => { activeTraining=null; formations?.dispose(); clip?.pause(); lab.remove(); });
     lab.addEventListener('click', e => {
       const r = lab.getBoundingClientRect();
       if (e.target === lab && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)) lab.close();
     });
     present();
     lab.showModal();
-    get('#lab-title').focus({preventScroll:true});
+    if (start!=null) showFormations(true);
+    else get('#lab-title').focus({preventScroll:true});
   }
   U.bindCombatLab = page => {
     const link = page.querySelector('[data-combat-lab]');
@@ -158,8 +206,12 @@
       e.preventDefault(); run();
     };
     const url = new URL(location.href);
-    if (url.searchParams.get('practice') !== 'combat' || ['room','daily','smokeDeck','view','onlineSmoke'].some(k=>url.searchParams.has(k))) return;
-    url.searchParams.delete('practice'); history.replaceState(null,'',url);
-    run();
+    const mode = url.searchParams.get('practice');
+    if (!['combat','formations'].includes(mode) || ['room','daily','smokeDeck','view','onlineSmoke'].some(k=>url.searchParams.has(k))) return;
+    const index = Number(url.searchParams.get('puzzle')) - 1;
+    url.searchParams.delete('practice');
+    if (mode==='formations') url.searchParams.delete('puzzle');
+    history.replaceState(null,'',url);
+    run(mode==='formations' ? (Number.isInteger(index) && index>=0 && index<8 ? index : 0) : null);
   };
 })();

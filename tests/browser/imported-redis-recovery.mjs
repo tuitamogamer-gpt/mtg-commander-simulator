@@ -5,6 +5,7 @@ import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import {privateTables} from './helpers/solo-app.mjs';
 import { createAccountHandler, UpstashAccountStore } from '../../api/account.js';
 import { loadEngine } from '../helpers/load-engine.mjs';
 import { startLocalAccountRedis } from '../helpers/local-account-redis.mjs';
@@ -40,7 +41,7 @@ expectedRecovered.auxiliaryV87.draft = {};
 
 const redis = await startLocalAccountRedis();
 const store = new UpstashAccountStore(redis.adapter);
-const app = express();
+const app = express().get('/api/ws', privateTables);
 app.use('/api/account', createAccountHandler({ store, limiter: null }));
 app.use(express.static(root));
 const server = app.listen(0, '127.0.0.1');
@@ -118,6 +119,9 @@ try {
   currentPage = page;
   await page.setViewportSize(proof.viewport);
   page.on('pageerror', error => errors.push(error.message));
+  page.on('response', response => {
+    if (response.status() >= 400) console.warn(response.status(), new URL(response.url()).pathname);
+  });
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
   await page.addInitScript(() => {
     localStorage.setItem('mtgOnboardingComplete', '1');

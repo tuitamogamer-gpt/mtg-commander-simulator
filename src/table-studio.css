@@ -1,0 +1,228 @@
+/* Table studio is a preview. Only the Apply button touches preferences. */
+#setup .ts-actions {display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px}
+#setup[data-app-view="home"] .mainmenu .ts-open {
+  display:inline-flex; align-items:center; justify-content:center; gap:10px; min-height:46px; margin-top:3px;
+  padding:10px 19px; border-radius:30px; cursor:pointer; font:700 15px/1.3 var(--ds-font-body);
+  background:var(--ds-panel); border:1px solid var(--ds-line); color:var(--ds-text);
+}
+#setup[data-app-view="home"] .mainmenu .ts-open:is(:hover,:focus-visible) {
+  color:var(--ds-accent-bright); border-color:var(--ds-accent);
+}
+#setup .ts-message {color:var(--ds-copy); font-size:14px}
+body:has(.table-studio[open]) {overflow:hidden}
+
+.table-studio,.table-studio * {box-sizing:border-box}
+.table-studio {
+  --studio-gold:var(--ds-accent-bright);
+  width:min(1010px,calc(100vw - 32px)); max-width:none; max-height:calc(100dvh - 28px);
+  margin:auto; padding:0; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain;
+  color-scheme:dark; color:var(--ds-text); font:550 14px/1.45 var(--ds-font-body);
+  background:var(--ds-table); border:1px solid var(--ds-line); border-radius:18px;
+  box-shadow:0 30px 100px #020610ce;
+}
+.table-studio::backdrop {background:#010710d4; backdrop-filter:blur(10px)}
+.table-studio button,.table-studio select {
+  color:inherit; font:inherit; font-weight:750; cursor:pointer; appearance:none;
+  border:1px solid var(--ds-line); border-radius:9px; background:var(--ds-panel);
+}
+.table-studio [hidden] {display:none!important}
+.table-studio :is(button,select,input):focus-visible {outline:2px solid var(--studio-gold); outline-offset:3px}
+.table-studio button:hover {border-color:var(--studio-gold)}
+.ts-header,.table-studio footer,.ts-deck-row,.ts-heading,.ts-strength,.ts-pair,.ts-captain,.table-studio .ts-flip {
+  display:flex; align-items:center; gap:12px;
+}
+.ts-header,.table-studio footer {background:var(--ds-panel); padding:12px 22px}
+.ts-header {border-bottom:1px solid var(--ds-line-soft)}
+.ts-header h2 {font:600 28px/1.13 Spectral,Georgia,serif; margin:0; letter-spacing:-.04em}
+.ts-header > span {font-size:11px; border:1px solid var(--ds-line); padding:3px 9px; border-radius:18px; color:var(--ds-copy)}
+.table-studio .ts-close {margin-left:auto; width:42px; height:42px; font:400 21px/1 var(--ds-font-body); border-radius:50%; background:var(--ds-panel-raised)}
+.ts-inner {display:grid; grid-template-columns:minmax(0,1.13fr) minmax(0,1fr); min-height:min(60dvh,546px)}
+.ts-show {display:flex; flex-flow:column; background:#0b1120; border-right:1px solid var(--ds-line-soft); min-width:0}
+.ts-scene {
+  --ts-height:clamp(224px,35dvh,345px);
+  position:relative; isolation:isolate; display:grid; align-content:center; justify-items:center; gap:16px;
+  min-height:calc(var(--ts-height) + 108px); flex:auto; padding:24px 10px 14px; background:var(--ds-table); overflow:hidden;
+}
+.ts-scene::before,.ts-light {position:absolute; inset:0; content:''; pointer-events:none; z-index:-1}
+.ts-scene::before {background:var(--playmat-art) center/100% 100% no-repeat; opacity:var(--ts-opacity)}
+.ts-light {background:radial-gradient(ellipse at center,#80b8d61c,transparent 67%),linear-gradient(#06091530,transparent 12%,transparent 80%,#080c16c4)}
+.table-studio .ts-card {
+  display:block; width:auto; height:var(--ts-height); aspect-ratio:5/7; position:relative;
+  background:transparent; padding:0; border:0; border-radius:6%; perspective:1200px; transform:rotate(-4deg);
+}
+.ts-rotation {display:block; width:100%; height:100%; transform-style:preserve-3d; transition:transform .52s cubic-bezier(.22,.73,.27,1)}
+.ts-rotation img {
+  width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; position:absolute; inset:0;
+  border-radius:5.3% / 3.8%; backface-visibility:hidden; box-shadow:0 1px var(--ds-muted),0 4px #040914,0 18px 35px #000c;
+}
+.ts-rotation .ts-front {transform:rotateY(180deg)}
+.ts-card[aria-pressed=true] .ts-rotation {transform:rotate(4deg) rotateY(180deg)}
+.table-studio .ts-flip {
+  min-height:39px; padding:7px 16px; gap:8px; border-radius:24px; font-weight:700; font-size:13px;
+  background:#0b1422ef; box-shadow:0 3px 12px #0008;
+}
+.ts-flip svg,.ts-deck-row svg {color:var(--studio-gold)}
+.ts-deck-row {justify-content:space-between; gap:9px; padding:14px 24px 4px; border-top:1px solid var(--ds-line-soft)}
+.ts-deck-row button {height:44px; width:44px; display:grid; flex:none; place-items:center; border-radius:50%}
+.ts-left svg {transform:rotate(180deg)}
+.ts-deck-row label {display:flex; flex-flow:column; flex:1; min-width:0; align-items:center; gap:0}
+.ts-deck-row label span {color:var(--studio-gold); font:650 11px/1.4 var(--ds-font-mono,monospace); text-transform:uppercase; letter-spacing:.11em}
+.ts-deck-row select {
+  text-align:center; text-align-last:center; text-overflow:ellipsis; width:100%; padding:0 18px 0 5px; min-height:40px;
+  background:transparent; border-color:transparent; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18' fill='none' stroke='%23ffda98' stroke-width='1.5'%3E%3Cpath d='m3 6 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat:no-repeat; background-position:right center; background-size:16px; font:600 24px/1.2 Spectral,Georgia,serif;
+}
+.ts-deck-row select:hover {border-color:var(--ds-line)}
+.ts-deck-row option {background:var(--ds-panel); color:var(--ds-text); font:550 15px/1.4 var(--ds-font-body)}
+.ts-captain {justify-content:center; text-align:center; gap:6px; padding:0 14px 18px; color:var(--ds-muted); font-size:13px}
+.table-studio .ts-partner {padding:4px 10px; min-height:36px; line-height:1.2; font-size:12px; font-weight:650; color:var(--ds-copy)}
+.ts-captain .ts-partner[aria-pressed=true] {color:var(--studio-gold); border-color:currentColor}
+.ts-choices {display:flex; flex-flow:column; gap:20px; justify-content:center; padding:26px; background:linear-gradient(150deg,#141e30,#080c16)}
+.ts-heading {justify-content:space-between; margin-bottom:13px}
+.ts-heading b {font-size:18px; letter-spacing:-.035em}
+.ts-heading span {color:var(--studio-gold); font-size:13px}
+.ts-mats,.ts-backs {display:grid; gap:9px}
+.ts-mats {grid-template-columns:repeat(2,minmax(0,1fr))}
+.ts-backs {grid-template-columns:repeat(7,minmax(0,1fr)); gap:7px}
+.ts-mats .ts-mat,.ts-backs .ts-frame {position:relative; overflow:hidden; padding:0; background-color:var(--ds-panel)}
+.ts-mats .ts-mat {height:clamp(58px,8.6dvh,88px); background:linear-gradient(transparent 38%,#040b18e6),var(--playmat-art) center/100% 100%; text-shadow:0 1px 4px #000}
+.ts-mats .ts-mat span {display:block; position:absolute; bottom:6px; left:8px; font-size:12px}
+.ts-backs .ts-frame {border-radius:5px; aspect-ratio:5/7}
+.ts-frame img {display:block; width:100%; height:100%}
+.table-studio :is(.ts-mat,.ts-frame)[aria-pressed=true] {border-color:var(--studio-gold); box-shadow:0 0 0 1px var(--studio-gold)}
+.table-studio :is(.ts-mat,.ts-frame)[aria-pressed=true]::after {
+  content:"✓"; position:absolute; top:4px; right:4px; width:18px; height:18px; display:grid; place-items:center;
+  color:var(--ds-accent-ink); border-radius:50%; background:var(--studio-gold); font:800 12px/1 var(--ds-font-body); text-shadow:none;
+}
+.ts-strength,.ts-pair {color:var(--ds-copy); font-size:13px; min-height:42px; margin-top:7px; cursor:pointer}
+.ts-strength input,.ts-pair input {accent-color:var(--studio-gold); cursor:pointer; margin:0}
+.ts-strength input {flex:1; min-width:0; height:34px}
+.ts-strength output {text-align:right; min-width:38px; font-variant-numeric:tabular-nums}
+.ts-pair {gap:10px}
+.ts-pair input {width:19px; height:19px}
+.ts-block + .ts-block {border-top:1px solid var(--ds-line-soft); padding-top:18px}
+.table-studio .ts-note {font-size:13px; line-height:1.55; color:var(--ds-muted); margin:0}
+.table-studio footer {justify-content:space-between; border-top:1px solid var(--ds-line-soft)}
+.table-studio .ts-status {font-size:13px; line-height:1.38; color:var(--ds-copy); margin:0}
+.table-studio.ts-saved .ts-status {color:#9ee2d0}
+.table-studio footer button {
+  min-height:46px; flex:none; padding:8px 22px; display:flex; gap:5px; align-items:center;
+  background:linear-gradient(115deg,var(--studio-gold),var(--ds-accent)); border:0; color:var(--ds-accent-ink); font-weight:800;
+}
+.table-studio footer button:hover {filter:brightness(1.1)}
+
+@media(min-width:761px) and (max-height:770px), (min-width:761px) and (max-width:960px) {
+  .ts-inner {grid-template-columns:minmax(0,1fr) minmax(342px,1fr); min-height:0}
+  .ts-header,.table-studio footer {padding-block:8px}
+  .ts-scene {--ts-height:clamp(175px,33dvh,292px); min-height:calc(var(--ts-height) + 88px); padding-block:15px 10px}
+  .ts-choices {gap:10px; padding:16px; justify-content:space-evenly}
+  .ts-heading {margin-bottom:9px}
+  .ts-heading b {font-size:16px}
+  .ts-block + .ts-block {padding-top:12px}
+  .ts-mats .ts-mat {height:clamp(48px,8.6dvh,74px)}
+  .ts-mats .ts-mat span {font-size:11px}
+  .ts-strength,.ts-pair {margin-top:4px}
+  .ts-deck-row {padding:9px 14px 4px}
+  .ts-deck-row select {font-size:21px}
+  .ts-captain {padding-bottom:12px}
+  .table-studio .ts-note {font-size:12px}
+}
+@media(max-width:760px) {
+  .table-studio {width:min(540px,calc(100vw - 12px)); max-height:calc(100dvh - 12px); border-radius:14px}
+  .ts-inner {display:block}
+  .ts-header {padding:5px 12px; gap:8px}
+  .ts-header h2 {font-size:23px}
+  .ts-header > span {font-size:10px}
+  .ts-scene {--ts-height:clamp(152px,26dvh,252px); min-height:0; padding:14px 6px}
+  .table-studio .ts-flip {position:absolute; bottom:8px; right:8px; padding:5px 8px; min-height:40px; gap:5px; font-size:11px}
+  .ts-flip svg {width:15px}
+  .ts-deck-row {padding:7px 12px 0; gap:4px}
+  .ts-deck-row label span {font-size:10px; line-height:1}
+  .ts-deck-row select {font-size:20px; min-height:36px}
+  .ts-captain {padding:3px 7px 9px; font-size:12px}
+  .table-studio .ts-partner {flex:1; padding:3px 4px; font-size:11px}
+  .ts-choices {padding:12px 14px; gap:8px; border-top:1px solid var(--ds-line-soft)}
+  .ts-heading {margin-bottom:8px}
+  .ts-heading b {font-size:15px}
+  .ts-heading span {font-size:12px}
+  .ts-mats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
+  .ts-mats .ts-mat {height:65px; background-size:cover; background-position:12% center}
+  .ts-mats .ts-mat span {font-size:10px; line-height:1.12; left:3px; right:3px; bottom:4px; text-wrap:balance}
+  .table-studio :is(.ts-mat,.ts-frame)[aria-pressed=true]::after {width:15px; height:15px; font-size:10px; right:2px; top:2px}
+  .ts-strength,.ts-pair {margin-top:3px; min-height:36px; font-size:12px}
+  .ts-block + .ts-block {padding-top:9px}
+  .table-studio .ts-note {font-size:12px; line-height:1.38}
+  .table-studio footer {position:sticky; bottom:0; z-index:2; padding:8px 12px; gap:8px}
+  .table-studio footer button {font-size:13px; padding:7px 14px}
+  .table-studio .ts-status {font-size:12px}
+  .ts-choices :is(input,button) {scroll-margin-bottom:70px}
+}
+@media(max-width:370px) {
+  .ts-backs {gap:5px}
+  .ts-choices {padding:10px}
+  .ts-deck-row select {font-size:17px}
+  .ts-scene {--ts-height:158px}
+  .ts-flip span {position:absolute; width:1px; height:1px; clip-path:inset(50%)}
+  .table-studio .ts-flip {width:40px; justify-content:center}
+  .table-studio footer {padding:7px 8px}
+  .table-studio footer button {padding-inline:10px}
+}
+@media(max-height:530px) and (min-width:575px) {
+  .table-studio {width:min(928px,calc(100vw - 10px)); max-height:calc(100dvh - 10px)}
+  .ts-inner {display:grid; grid-template-columns: minmax(0,.9fr) minmax(290px,1fr)}
+  .ts-header,.table-studio footer {padding:4px 10px}
+  .ts-choices {gap:5px; padding:10px}
+  .ts-scene {--ts-height:146px}
+  .ts-block + .ts-block {padding-top:5px}
+  .ts-choices .ts-note {font-size:11px}
+  .table-studio .ts-flip {position:absolute; right:10px; bottom:8px; width:39px; padding:4px; justify-content:center}
+  .ts-flip span {position:absolute; width:1px; height:1px; clip-path:inset(50%)}
+  .ts-deck-row select {font-size:17px}
+  .ts-deck-row {padding:5px 8px; gap:4px}
+  .ts-mats {grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px}
+  .ts-mats .ts-mat {height:56px; background-size:cover}
+  .ts-mats .ts-mat span {font-size:10px; line-height:1.1; left:2px; right:2px; bottom:2px}
+  .ts-heading b {font-size:14px}
+  .ts-heading {margin-bottom:6px}
+  .ts-captain {padding-block:2px 8px}
+  .ts-strength,.ts-pair {margin-top:3px; min-height:35px}
+  .table-studio footer {position:sticky; bottom:0; z-index:2}
+}
+@media(prefers-reduced-motion:reduce) {.table-studio .ts-rotation {transition:none}}
+body.reduced-motion .table-studio .ts-rotation {transition:none}
+
+/* Short screens keep the footer outside of the scrollable area, so it never
+   hides the deck selector or the last sleeve on keyboard navigation. */
+@media(max-height:730px) {
+  .table-studio[open] {display:flex; flex-direction:column; overflow:hidden}
+  .table-studio .ts-inner {flex:1 1 auto; overflow:auto; min-height:0; overscroll-behavior:contain; scrollbar-width:thin}
+  .ts-header,.table-studio footer {flex:none; padding-block:4px}
+  .table-studio footer {position:static}
+  .ts-choices :is(input,button) {scroll-margin-bottom:6px}
+}
+@media(max-width:574px) and (max-height:730px), (min-width:575px) and (max-height:460px) {
+  .table-studio .ts-note {font-size:11px; line-height:1.28}
+  .table-studio .ts-note:not(.ts-warning) {display:none}
+  .ts-choices {gap:4px; padding:8px 11px}
+  .ts-mats .ts-mat {height:clamp(46px,8.6dvh,60px)}
+  .ts-block + .ts-block {padding-top:5px}
+  .ts-heading {margin-bottom:5px; line-height:1.15}
+  .ts-heading b {font-size:14px}
+  .ts-strength,.ts-pair {min-height:33px; margin-top:2px; font-size:12px}
+  .ts-strength input {height:30px}
+  .ts-deck-row {padding-block:2px; gap:5px}
+  .ts-deck-row select {font-size:17px; min-height:31px}
+  .ts-captain {padding-block:0 6px; font-size:11px; line-height:1.2}
+  .ts-deck-row button {height:40px; width:40px}
+  .ts-scene {--ts-height:clamp(108px,23dvh,158px); padding:8px 6px}
+  .table-studio .ts-status {font-size:11px}
+  .table-studio .ts-partner {min-height:32px}
+  .table-studio footer button {min-height:40px}
+}
+@media(min-width:575px) and (max-height:460px) {
+  .ts-scene {--ts-height:clamp(99px,37dvh,159px); min-height:0; padding:10px}
+  .ts-backs {grid-template-columns:repeat(7,minmax(0,40px)); justify-content:space-between}
+  .ts-choices {justify-content:center}
+  .ts-show {justify-content:center}
+  .ts-captain {padding-bottom:4px}
+}

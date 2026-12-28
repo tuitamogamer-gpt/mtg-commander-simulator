@@ -47,9 +47,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
   };
 
-  // Chance of two through four lands in a fresh seven, before mulligans.
+  // Chance of the requested land counts in a fresh seven before mulligans.
+  // The deck comparison uses two through four by default.
   // The command zone is outside the library, including partner commanders.
-  MTG.openingLandOdds = function (library, lands) {
+  MTG.openingLandOdds = function (library, lands, counts = [2, 3, 4]) {
     if (library < 7) return null;
     const choose = (n, k) => {
       if (k > n) return 0;
@@ -57,7 +58,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       for (let i = 1; i <= k; i++) value = value * (n - i + 1) / i;
       return value;
     };
-    return [2, 3, 4].reduce((sum, k) => sum + choose(lands, k) * choose(library - lands, 7 - k), 0) / choose(library, 7);
+    return counts.reduce((sum, k) => sum + choose(lands, k) * choose(library - lands, 7 - k), 0) / choose(library, 7);
   };
 
   MTG.compareDecks = (first, second) => {

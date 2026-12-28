@@ -706,7 +706,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const usefulReaction = q.type === 'priority' && (
             !g.stack.length && (q.acts || []).some(entry => MTG.sacrificePumpPlan(g, this.p, entry)?.score > 0) ||
             (q.acts || []).some(entry => MTG.botReactionPlan(g, this.p, {kind: 'activate', entry})?.score > 0) ||
-            (q.casts || []).some(entry => MTG.botReactionPlan(g, this.p, {kind: 'cast', ...entry})?.score > 0));
+            (q.casts || []).some(entry => MTG.botReactionPlan(g, this.p, {kind: 'cast', ...entry})?.score > 0) ||
+            this._v2PrioritySessionUsed === prioritySessionKey && MTG.standardBurnFinish(g, this.p, q.casts));
           if (prioritySessionKey && this._v2PrioritySessionUsed === prioritySessionKey && !usefulReaction) return { kind: 'pass' };
           if (emptyPriorityKey && this._v2EmptyPriorityUsed === emptyPriorityKey && !usefulReaction) return { kind: 'pass' };
           this.lastV2Decision = await MTG.chooseBotAction({

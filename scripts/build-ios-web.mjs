@@ -24,8 +24,11 @@ async function copyRuntimeTree(source, destination) {
     if (entry.isSymbolicLink()) throw new Error(`Refusing to bundle symlink: ${join(source, entry.name)}`);
     const from = join(source, entry.name);
     const to = join(destination, entry.name);
+    // Jump in and Turn trials use numbered bot positions. Other archives
+    // stay outside the offline runtime allowlist.
+    const position = source === join(repository, 'assets', 'practice') && /^\d{2}\.json\.gz$/.test(entry.name);
     if (entry.isDirectory()) await copyRuntimeTree(from, to);
-    else if (allowedExtensions.has(extname(entry.name))) await cp(from, to);
+    else if (position || allowedExtensions.has(extname(entry.name))) await cp(from, to);
   }
 }
 

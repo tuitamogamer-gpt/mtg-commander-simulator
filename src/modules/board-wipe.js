@@ -69,7 +69,9 @@ const glyphs = {
 };
 function beginScene(state) {
   const host = state.root;
-  if ((state.mode === 'destroy' || state.mode === 'damage') && U.playEclipse) {
+  // The eclipse film decodes 56 frames from one sheet. Keep it on the
+  // desktop and use only the animated seal and hits on a phone.
+  if (!phone.matches && (state.mode === 'destroy' || state.mode === 'damage') && U.playEclipse) {
     const backdrop = node('div', 'wipefx-eclipse', host);
     try { state.endEclipse = U.playEclipse(backdrop, state.timing.build); }
     catch { backdrop.remove(); } // Missing artwork cannot hold up the game.
@@ -91,12 +93,21 @@ function sizeScene(state) {
   if (!s) return;
   // Card marks already use the arena's logical coordinates (body zoom).
   const {width, height} = state.ui.fxViewport();
-  if (!width || !height || (s.w === width && s.h === height)) return;
-  s.w = width; s.h = height;
-  const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt((phone.matches ? 500000 : 1600000) / (width * height)));
+  const compact = phone.matches;
+  if (!width || !height || (s.w === width && s.h === height && s.compact === compact)) return;
+  if (compact && !s.compact && state.root.querySelector('.wipefx-eclipse')) endEclipse(state);
+  s.w = width; s.h = height; s.compact = compact;
+  // Skip the phone header and hand. The drawing still uses viewport
+  // coordinates so its threads land on the actual cards after a resize.
+  const top = compact ? Math.round(height * .10) : 0;
+  const areaHeight = compact ? Math.round(height * .72) : height;
+  const scale = Math.min(window.devicePixelRatio || 1, Math.sqrt((compact ? 360000 : 1600000) / (width * areaHeight)));
+  s.canvas.style.top = compact ? top + 'px' : '';
+  s.canvas.style.height = compact ? areaHeight + 'px' : '';
   s.canvas.width = Math.floor(width * scale);
-  s.canvas.height = Math.floor(height * scale);
+  s.canvas.height = Math.floor(areaHeight * scale);
   s.ctx.scale(scale, scale);
+  s.ctx.translate(0, -top);
   s.ctx.lineJoin = 'round';
   s.ctx.lineCap = 'round';
   s.cx = width * .5; s.cy = height * .46;
@@ -203,6 +214,9 @@ function endScene(state) {
     state.scene.canvas.remove();
     state.scene = null;
   }
+  endEclipse(state);
+}
+function endEclipse(state) {
   if (typeof state.endEclipse === 'function') {
     try { state.endEclipse(); } catch { /* The host is removed below either way. */ }
   }

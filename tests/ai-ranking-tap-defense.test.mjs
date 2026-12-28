@@ -97,3 +97,61 @@ test('an actual mana payment outside a ranking still orders the blockers afresh'
   order();
   assert.ok(counter.calls > 0, 'the changed board is forecast again');
 });
+
+test('alternative tap plans look up each attacker and blocker pair once, then discard the permissions',()=>{
+  const {game,bot,elves,left,right}=fixture();
+  bot.life=120; // no lethal fallback or final declaration check in this fixture
+  const canBlock=game.canBlock;
+  const calls=new Map();
+  const read=()=>{
+    calls.clear();
+    M.botManaTapOrder(game,bot,elves);
+    assert.equal(calls.size,elves.length*(game.creatures(left).length+game.creatures(right).length));
+    assert.ok([...calls.values()].every(x=>x.count===1),'no repeated legality probes while varying just the tap payment');
+    return new Map(calls);
+  };
+  game.canBlock=function(blocker,attacker) {
+    const ok=canBlock.call(this,blocker,attacker);
+    const key=blocker.iid+'/'+attacker.iid;
+    calls.set(key,{ok,count:(calls.get(key)?.count||0)+1});
+    return ok;
+  };
+  const first=read();
+  const dragon=game.creatures(left).find(c=>c.name==='Shivan Dragon');
+  const key=elves[0].iid+'/'+dragon.iid;
+  assert.equal(first.get(key).ok,false);
+  elves[0].cur.kw.add('reach');
+  assert.equal(read().get(key).ok,true);
+  elves[0].cur.kw.delete('reach');
+  assert.equal(read().get(key).ok,false);
+});
+
+test('combat protection is directional and scoped to the current defense forecast',()=>{
+  const {game,bot,elves,left}=fixture();
+  bot.life=120;
+  const attack=game.creatures(left).find(card=>card.name==='Grizzly Bears');
+  const protectedFrom=game.isProtectedFrom;
+  const calls=new Map();
+  game.isProtectedFrom=function(target,source,...args) {
+    const answer=protectedFrom.call(this,target,source,...args);
+    if(elves.includes(target) && source?.ctrl!==bot) {
+      const key=target.iid+'/'+source.iid;
+      calls.set(key,{answer,count:(calls.get(key)?.count||0)+1});
+    }
+    return answer;
+  };
+  const key=elves[0].iid+'/'+attack.iid;
+  const read=()=>{
+    calls.clear();
+    M.botManaTapOrder(game,bot,elves);
+    assert.ok(calls.size>=elves.length);
+    assert.ok([...calls.values()].every(row=>row.count===1),'a blocker receives multiple hypothetical hits from the same source');
+    return calls.get(key).answer;
+  };
+  assert.equal(read(),false);
+  const original=elves[0].cur.protectionFrom;
+  elves[0].cur.protectionFrom=[(_game,source)=>source===attack];
+  assert.equal(read(),true);
+  elves[0].cur.protectionFrom=original;
+  assert.equal(read(),false);
+});

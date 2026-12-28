@@ -935,6 +935,40 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // ============================================================
   // KLASIFIKACIJA PRIJETNJE — šta mi je bot upravo uperio u glavu?
   // ============================================================
+  // A physical card can represent several different spells. Return only
+  // public, printable fields. Live clients need neither scripts nor a full
+  // catalog entry to describe the spell actually aimed at them.
+  MTG.spellAlertFace = function (definition, stackObject) {
+    const opts=stackObject?.castOpts || {};
+    if (!definition || opts.faceDownCast) return null;
+    const labels=(definition.oracle || '').split('\n');
+    const textFor=(face,names)=>{
+      if (face.oracle || face.displayOracle) return face.oracle || face.displayOracle;
+      const prefix=face.name+':';
+      const start=labels.findIndex(s=>s.startsWith(prefix));
+      if (start<0) return '';
+      let end=start+1;
+      while (end<labels.length && !names.some(name=>labels[end].startsWith(name+':'))) end++;
+      return labels.slice(start,end).join('\n').slice(prefix.length).trim();
+    };
+    const words=value=>Array.isArray(value) ? value.slice() : String(value||'').split(/\s+/).filter(Boolean);
+    if (opts.adventure && definition.adventure) {
+      const spell=definition.adventure, printed=definition.alt;
+      const face=printed?.name===spell.name ? printed : spell;
+      return {name:spell.name,cost:face.cost||spell.cost||'',types:words(face.types||spell.types),
+        subtypes:words(face.subtypes || (spell.omen?'Omen':'Adventure')),oracle:textFor(face,[spell.name])};
+    }
+    if ((opts.splitHalf || opts.splitFuse) && definition.oracleSplit?.faces) {
+      const all=definition.oracleSplit.faces;
+      const active=all.filter(face=>opts.splitFuse || opts.splitHalf===face.key);
+      if (!active.length) return null;
+      return {name:active.map(f=>f.name).join(' // '),cost:active.map(f=>f.cost).join(''),
+        types:[...new Set(active.flatMap(f=>words(f.types)))],subtypes:[],
+        oracle:active.map(face=>textFor(face,all.map(f=>f.name))).join('\n')};
+    }
+    return null;
+  };
+
   MTG.THREAT_KINDS = {
     counter: { icon: '🚫', label: 'Counterspell', cls: 'counter', hint: 'This counters your spell. If you have a response, now is the time.' },
     exile: { icon: '🌀', label: 'Exile', cls: 'exile', hint: 'Exiled cards do not go to the graveyard. Regeneration and graveyard recursion do not help.' },
@@ -952,18 +986,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   // vraća {key, icon, label, cls, hint} — najspecifičnija kategorija koja se poklopi
   MTG.threatKind = function (def, targets) {
-    const o = ((def && def.oracle) || '').replace(/\s+/g, ' ');
+    // Reminder text about returning the caster's Omen to their library is
+    // not an instruction to return the target to hand.
+    const o = ((def && def.oracle) || '').replace(/\([^()]*\)/g, ' ').replace(/\s+/g, ' ');
     const t = s => new RegExp(s, 'i').test(o);
     const hitsSpell = (targets || []).flat().some(x => x && x.kind && !x.zone);
-    if (hitsSpell || t('counter target') || t('counter (?:that|it)\\b') || t('counter all')) return kind('counter');
+    if (t('counter target') || t('counter (?:that|it)\\b') || t('counter all') || (hitsSpell && !o.trim())) return kind('counter');
     if (t('exile target') || t('exile (?:all|each|any number of|up to)') || t('exile (?:that|it) (?:card|creature|permanent)')) return kind('exile');
     if (t('gain control of')) return kind('steal');
     if (t('goad')) return kind('goad');
     if (t('sacrific\\w+ (?:a|an|that|the|one|two|\\d)')) return kind('sacrifice');
     if (t('destroy target') || t('destroy (?:all|each|any number of|up to)')) return kind('destroy');
-    if (t('return target .* to .*hand') ||
-      t('shuffles? .* into (?:their|its owner\'s) library') ||
-      t('(?:on top|on the bottom) of (?:its owner\'s|their) library')) return kind('bounce');
+    if (t('return (?:target|all|up to) .* to .*hand')) return kind('bounce');
+    if (t('(?:shuffles?|put) (?:target|that|all|up to) .* (?:into|on top of|on the bottom of) .*library'))
+      return {...kind('target'),label:'Library',hint:'This moves the target into a library.'};
     if (t('deals? \\d+ damage') || t('deals? damage equal') || t('deals? X damage')) return kind('damage');
     if (t('discards? ')) return kind('discard');
     if (t('gets? [-−]\\d') || t('tap target') || t("(?:doesn't|does not) untap") || t('-1/-1 counter')) return kind('debuff');

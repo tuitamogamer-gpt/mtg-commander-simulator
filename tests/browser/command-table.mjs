@@ -12,6 +12,7 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const output = process.env.COMMAND_TABLE_QA_OUTPUT || `${root}output/web-game/command-table`;
 mkdirSync(output, { recursive: true });
 const server = process.env.GAME_URL ? null : express().use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }))
+  .get('/api/ws', (_, res) => res.json({ok:true, tables:[]}))
   .use(express.static(root)).listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
 const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`;
@@ -152,7 +153,7 @@ try {
     await page.locator('[data-settings-tab="appearance"]').click();
     await page.locator('.playmatsopen').click();
     const mat = page.locator('#game > .ct-playmat');
-    for (const id of ['cinder', 'tide', 'briar']) {
+    for (const id of ['cinder', 'tide', 'harbor', 'briar']) {
       await page.locator(`.playmatchoice[data-playmat="${id}"]`).click();
       assert.ok(await mat.evaluate((node, id) => {
         const css = getComputedStyle(node);
@@ -162,6 +163,7 @@ try {
       await page.locator('.playmatcaption .matchart').click();
       assert.equal(await page.evaluate(() => MTG.playerPreferences().cardBack), id);
       assert.ok(await page.locator('.playmatcaption .matchart').isDisabled());
+      if (id==='harbor') await shot(`harbor-${width}`);
     }
     await page.locator('#playmat-strength').press('Home');
     assert.equal(await mat.evaluate(node => getComputedStyle(node).opacity), '0');
@@ -359,6 +361,25 @@ try {
     }
     await assertPrimaryVisible('.actionstage .pbtn.primary');
     await shot(`response-${width}`);
+    if (width>900) {
+      const toggle=page.locator('.ct-review-toggle');
+      await toggle.click();
+      await assertPrimaryVisible('.actionstage .pbtn.primary');
+      const compact=await page.evaluate(()=>{
+        const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+        const rail=rect('.ct-decision-rail');
+        return {
+          reachable:rail.top>=rect('.handwrap').bottom-1 && rail.bottom<=innerHeight+1,
+          visible:rect('.ct-response-summary').width>100 && rect('.actionrespond').width>60,
+          priority:_ui.pending?.q.type || _ui.react?.q.type,
+          stillWaiting:!window.__ctPriorityAnswer
+        };
+      });
+      assert.deepEqual(compact,{reachable:true,visible:true,priority:'priority',stillWaiting:true});
+      await shot(`docked-${width}`);
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+    }
   }
   await page.locator('.actionstage .pbtn.primary').click();
   await page.waitForFunction(() => !!window.__ctPriorityAnswer);

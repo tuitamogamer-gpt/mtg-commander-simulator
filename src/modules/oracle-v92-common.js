@@ -16,7 +16,7 @@
  const exile=async(ctx,cards)=>{const out=[];for(const c of cards){const r=lock(c);await ctx.g.move(c,'exile');if(c.zone==='exile'&&c.zoneVersion===r.version+1)out.push(c);}return out;};
  const bottom=async(ctx,cards)=>{const rows=cards.map(lock);M.shuffle(rows,ctx.g.rnd);for(const r of rows)if(current(r))await ctx.g.move(r.card,'library',{toBottom:true});};
  const inspect=async(ctx,n,predicate)=>{const cards=ctx.you.library.slice(-n).reverse(),rows=cards.map(lock);if(cards.length)await ctx.g.revealToHuman({cards,ctrl:ctx.you,kind:'look',includeLands:true});const [c]=await pick(ctx,rows.filter(current).map(r=>r.card).filter(predicate));if(c){await ctx.g.revealToHuman({cards:[c],ctrl:ctx.you,kind:'reveal'});await ctx.g.move(c,'hand');}await bottom(ctx,rows.filter(current).map(r=>r.card));};
- const search=async(ctx,predicate,n=1,{graveyard=false,outside=false,to='hand',tapped=false}={})=>{const p=ctx.you,g=ctx.g,allowed=g.canSearchLibrary(p,p,ctx)!==false,library=allowed?g.searchableLibrary(p,p):[],pool=[...library,...(graveyard?p.graveyard:[]),...(outside?p.outsideGameV87||[]:[])].filter(predicate),cards=await(async()=>{if(allowed)await g.emit('searchedLibrary',{player:p,libraryOwner:p,source:ctx.src});return pick(ctx,pool,0,n,p,'Search for '+ctx.src.name);})();if(cards.length)await g.revealToHuman({cards,ctrl:p,kind:'reveal'});for(const c of cards)if(to==='battlefield')await g.putPermanentOntoBattlefield(c,p,{tapped});else{if(c.zone==='outside-game')p.outsideGameV87=p.outsideGameV87.filter(x=>x!==c);await g.move(c,to);}M.shuffle(p.library,g.rnd);return cards;};
+ const search=async(ctx,predicate,n=1,{graveyard=false,outside=false,to='hand',tapped=false}={})=>{const p=ctx.you,g=ctx.g,allowed=g.canSearchLibrary(p,p,ctx)!==false,library=allowed?g.searchableLibrary(p,p):[],pool=[...library,...(graveyard?p.graveyard:[]),...(outside?p.outsideGameV87||[]:[])].filter(predicate),cards=await(async()=>{if(allowed)await g.emit('searchedLibrary',{player:p,libraryOwner:p,source:ctx.src});return pick(ctx,pool,0,n,p,'Search for '+ctx.src.name);})();if(cards.length)await g.revealToHuman({cards,ctrl:p,kind:'reveal'});for(const c of cards)if(to==='battlefield')await g.putPermanentOntoBattlefield(c,p,{tapped});else await g.move(c,to);M.shuffle(p.library,g.rnd);return cards;};
  const follow=(ctx,targets,run)=>ctx.g.queueTrigger({src:ctx.src,ctrl:ctx.you,sourceZoneVersion:ctx.sourceZoneVersion,sourceMeta:ctx.sourceMeta,data:ctx.data,oracleReflexive:true,name:ctx.src.name+' — when you do',targets:H.genericTargetSpecs(targets,[]),run});
  const pump=(ctx,c,p,t,kw=[])=>M.E.pumpUntilEOT(ctx.g,c,p,t,kw);
  const x=ctx=>Number(ctx.oracleSourceCapture?.castMeta?.x??ctx.src.castMeta?.x??ctx.data?.card?.castMeta?.x??ctx.so?.x??ctx.x??0);
@@ -29,7 +29,7 @@
   if(op.kind!=='complete-face-v92')return false;
   const tr=(on,filter,run,targets=[],extra={})=>{const t={on,filter,run,targets:H.genericTargetSpecs(targets,[]),...extra};h.triggers.push(t);return t;};
   const self=(g,s,d)=>d.card===s,own=(g,s,d)=>d.player===s.ctrl;
-  const etb=(run,targets=[])=>tr('etb',self,run,targets),a=(cost,run,targets=[],extra={})=>{const ab=H.compileGenericAbility({kind:'generic-ability',cost,effects:[],targets,optional:false,...extra});ab.run=run;h.abilities.push(ab);return ab;};
+  const etb=(run,targets=[])=>tr('etb',self,run,targets),a=(cost,run,targets=[],extra={})=>{const ab=H.compileGenericAbility({kind:'generic-ability',cost,effects:[],targets,optional:false,...extra});ab.run=run;if(extra.cond)ab.cond=extra.cond;h.abilities.push(ab);return ab;};
   const loyalty=(n,run,targets=[],extra={})=>a({loyalty:n},run,targets,{loyalty:n,sorceryOnly:true,...extra});
   const st=(apply,phase=5)=>h.statics.push({phase,apply});
   const A={script,h,tr,self,own,etb,a,loyalty,st};
@@ -106,6 +106,6 @@
  }
  const spellCost=G.spellCost;G.spellCost=function(p,c,opts={}){const cost=spellCost.call(this,p,c,opts);if(c.meta.v92Gobakhan===c.zoneVersion&&c.zone==='exile')cost.generic+=2;return cost;};
  M.oracleConvokeV92=(g,p,so)=>!g.castHasType(so.card,so.castOpts||{},'Creature')&&g.bf().some(s=>active(s)&&s.ctrl===p&&s.def.v92Caetus);
- const emit=G.emit;G.emit=async function(event,d,...args){if(event==='cardToGraveyard'&&d.from==='battlefield'||event==='lto'&&d.died)this.v92PermanentToGraveTurn=this.turnNo;if(event==='dealtDamage'&&d.combat&&d.n>0&&d.target instanceof M.Player)d.target.v92LastCombatDamageTurn=this.turnNo;return emit.call(this,event,d,...args);};
+ const emit=G.emit;G.emit=async function(event,d,...args){if(event==='cardToGraveyard'&&d.from==='battlefield'||event==='lto'&&d.died)this.v92PermanentToGraveTurn=this.turnNo;if(event==='damageToPlayer'&&d.combat&&d.n>0&&d.player instanceof M.Player)d.player.v92LastCombatDamageTurn=this.turnNo;return emit.call(this,event,d,...args);};
  const beginning=G.runBeginningPhase;G.runBeginningPhase=async function(p,opts={}){if(!opts.additional){p.v92PreviousTurnStart=p.v92CurrentTurnStart??-Infinity;p.v92CurrentTurnStart=this.turnNo;}return beginning.call(this,p,opts);};
 })(globalThis.MTG||={});

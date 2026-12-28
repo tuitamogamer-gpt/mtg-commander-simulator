@@ -58,6 +58,21 @@ export function installFaceProof(MTG, game) {
       return;
     }
     const frontDefinition=MTG.DEFS[scope.canonicalName]?.oracleFaces?.faces[0]?.def;
+    // Defeating a Siege exiles it and offers a free cast of its other face.
+    // Start an isolated back-face proof at that permission. Transforming a
+    // Battle in play would fire the wrong ETB and omit starting loyalty.
+    // The defeat tests cover the complete front, damage and choice sequence.
+    if(frontDefinition?.siegeV92){
+      const cast=game.castSpell;
+      game.castSpell=async function(player,card,options={}){
+        if(!sourceMatches(card,scope)||card.zone!=='hand'||options.alt)return cast.call(this,player,card,options);
+        await this.move(card,'exile');
+        if(card.zone!=='exile')return false;
+        const ctx={g:this,you:player,src:card,sourceZoneVersion:card.zoneVersion};
+        return !!await MTG.OracleV8PlayPermissions.castOne(ctx,[card],{free:true,oracleFace:'back',selected:true},MTG.OracleV20.helpers);
+      };
+      return;
+    }
     if(frontDefinition?.abilities?.some(ability=>ability.oracleCraftV20)){
       const resolve=game.resolveTop;
       game.resolveTop=async function(...args){

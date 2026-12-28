@@ -9,8 +9,28 @@ import './modules/tables-entry.js';
 import './modules/landing.js';
 import './modules/combat-lab.js';
 import './modules/daily-decks.js';
+import './deck-compass-index.js';
+import './modules/deck-compass.js';
 import './modules/daily-pod.js';
 import './modules/quick-match.js';
+
+// Keep the interactive replay independent of the card catalog and rules.
+MTG.loadAtlasView = () => import('./modules/deck-atlas.js');
+MTG.loadPracticeView = () => import('./modules/replay-practice.js');
+MTG.loadTrialsView = () => Promise.all([
+  MTG.loadReplayView(), MTG.loadPracticeView(), import('./modules/turn-trial-rules.js'),
+  import('./modules/turn-trials.js'),
+]);
+MTG.loadPracticeGame = async position => {
+  if (await loadGame('practice')) return MTG.startReplayPractice(position);
+};
+MTG.loadFormationLab = () => import('./modules/combat-formations.js');
+MTG.loadStudioView = () => Promise.all([
+  import('./modules/sleeve-art.js'), import('./modules/solo-rewards.js'), import('./modules/table-studio.js'),
+]);
+MTG.loadReplayView = () => Promise.all([
+  import('./modules/table-compass.js'), import('./modules/table-replay.js'),
+]);
 
 const root = document.querySelector('#setup');
 const page = root && root.querySelector('.mainmenu');
@@ -25,14 +45,13 @@ MTG.bindSpellShowcase(page, () => void showEffects());
 MTG.bindDailyPod(page, async date => {
   if (await loadGame('daily')) MTG.startDailyPod(date);
 });
-MTG.bindQuickMatch(page, async code => {
+const previewMatch = MTG.bindQuickMatch(page, async code => {
   if (await loadGame('quick')) MTG.startQuickMatch(code);
 }, () => {
   if (!navigator.connection?.saveData) preloadTable();
 });
 MTG.renderRecentShelf(page, async deck => {
-  await loadGame('solo');
-  MTG.showSetup?.({ mode: 'solo', deck });
+  if (await loadGame('solo')) MTG.showSetup?.({ mode: 'solo', deck });
 });
 document.body.classList.toggle('high-contrast', MTG.playerPreferences().contrast);
 root.removeAttribute('aria-busy');
@@ -55,9 +74,8 @@ let loadPhase = 'catalog';
 // The rest of the card collection, about four of five definitions, is used
 // only by imported decks and loads when one needs it (MTG.ensureFullCatalog).
 // A player who already has saved imported lists gets it before the table
-// opens, and so does a Live room, which builds every seat's deck: completing
-// it stops the page for several seconds, and that belongs behind the loading
-// message. The address can decide instead:
+// opens, and so does a Live room, which builds every seat's deck. The
+// address can decide instead:
 //   ?catalog=full     everything before the table opens, as every page did;
 //   ?catalog=startup  never at entry;
 //   ?catalog=visitor  as for a visitor, also on a page under automation.
@@ -99,6 +117,10 @@ function showLoading(mode) {
   veil.setAttribute('role', 'status');
   veil.setAttribute('aria-live', 'polite');
   veil.innerHTML = `<div class="mainmenu-load-panel"><i aria-hidden="true"></i><span>OPENING THE TABLE</span><h2>${mode === 'daily' ? 'Dealing the daily pod…' : mode === 'online' || mode === 'tables' ? 'Preparing Commander Live.' : mode === 'import' ? 'Opening your deck library.' : `Your next deck is waiting.`}</h2><p>This first visit may take a moment. Your decks and settings stay in place.</p><ol class="mainmenu-load-steps" aria-label="Loading steps"><li data-load-step="catalog"><b aria-hidden="true">1</b><span>Card collection<small>${MTG.landingCounts().decks} ready-to-play decks</small></span></li><li data-load-step="table"><b aria-hidden="true">2</b><span>Your table<small>Controls, rules and saved choices</small></span></li></ol><p class="mainmenu-load-status"></p></div>`;
+  if (mode === 'practice') {
+    veil.querySelector('h2').textContent='Restoring the table…';
+    veil.querySelector('p').textContent='Your practice game has its own board. Your Solo save stays in place.';
+  }
   if (mode === 'effects') veil.querySelector('h2').textContent = 'Preparing the spell showcase…';
   if (mode === 'adventure') veil.querySelector('h2').textContent = 'Charting your solo adventure…';
   if (mode === 'standard') {
@@ -117,7 +139,7 @@ function showLoading(mode) {
   return veil;
 }
 
-function showLoadError(veil) {
+function showLoadError(veil, retry = null) {
   root.removeAttribute('aria-busy');
   page.querySelectorAll('[data-menu-action]').forEach(button => { button.disabled = false; });
   veil.classList.add('is-error');
@@ -129,7 +151,14 @@ function showLoadError(veil) {
   // Browsers cache rejected module imports. Retrying the same import in this
   // document can never recover; a fresh page clears that failed module graph.
   reload.onclick = () => window.location.reload();
+  if (retry) {
+    veil.querySelector('#table-load-error-title').textContent = 'The card download stopped.';
+    veil.querySelector('#table-load-error-hint').textContent = 'Check your connection and try again. Your saved decks and settings are safe.';
+    reload.textContent = 'Try again';
+    reload.onclick = () => retry(true);
+  }
   const dismiss = () => {
+    if (retry) retry(false);
     hideLoading();
     if (loadTrigger?.isConnected) loadTrigger.focus({ preventScroll: true });
   };
@@ -161,31 +190,49 @@ function preloadTable() {
 
 async function loadGame(mode = null) {
   if (mode === 'solo' || mode === 'online') window.__mtgPendingSetupMode = mode;
-  const veil = showLoading(mode);
+  loadPhase = 'catalog';
+  let veil = showLoading(mode);
   try {
     if (!gameLoad) {
       gameLoad = (async () => {
         preloadTable();
         await import('./data.js');
-        updateLoadPhase('table');
         // main.js leaves the entry to this page, which first decides whether
         // the table opens with the complete collection.
         window.__mtgDeferEntry = true;
         await import('./app-startup.js');
+        delete window.__mtgDeferEntry;
         const complete = await wantsFullCatalogAtEntry(mode);
-        if (complete) {
-          try { await globalThis.MTG.ensureFullCatalog(); }
-          catch (error) {
-            // Saved lists alone do not keep the table closed: the built-in
-            // decks open, and My Library reports that it could not load.
-            if (complete === 'required') throw error;
-            console.error('The complete card collection failed to load.', error);
+        // Build the starter set first, even on a direct Standard/Live link.
+        // That puts the remaining definitions on the same incremental path
+        // as a later My Library load and keeps a cancelled retry reusable.
+        if (complete && MTG.DB !== MTG.RAW_DATA) MTG.initData(MTG.RAW_DATA);
+        while (complete && !MTG.oracleCatalogComplete()) {
+          try {
+            await MTG.CatalogTransfer.withProgress(veil.querySelector('.mainmenu-load-panel'));
+            break;
+          } catch (error) {
+            // Saved lists alone do not keep the table closed. A player can
+            // start a built-in deck and retry their library later.
+            if (complete !== 'required') {
+              console.warn('Could not load the complete card collection.', error);
+              break;
+            }
+            if (!error.catalogRetry) throw error;
+            if (!await new Promise(resolve => showLoadError(veil, resolve))) return false;
+            veil = showLoading(mode);
           }
         }
+        updateLoadPhase('table');
         globalThis.MTG.initializeEntry();
+        return true;
       })();
     }
-    await gameLoad;
+    if (!await gameLoad) {
+      gameLoad = null;
+      delete window.__mtgPendingSetupMode;
+      return false;
+    }
     if ((mode === 'solo' || mode === 'online') && document.querySelector('#setup')?.dataset.appView === 'home') {
       globalThis.MTG?.showSetup?.({ mode });
     }
@@ -210,7 +257,7 @@ globalThis.MTGAccount?.setGameLoader(async (save, options) => {
   // checkpoint that no longer restores used to leave the deck loading message
   // on screen with the page inert, hiding the real error.
   try {
-    await loadGame(null);
+    if (!await loadGame(null)) throw new Error('Opening the saved table was cancelled.');
     if (!globalThis.MTG?.resumeAccountSave) throw new Error('The saved-game module did not finish loading.');
     // A saved table with an imported deck is rebuilt from the complete collection.
     if (save?.setup?.importedDecks?.length) await globalThis.MTG.ensureFullCatalog();
@@ -286,14 +333,15 @@ function openGuide(continueMode = null, deck = null) {
 }
 
 page.querySelectorAll('[data-menu-action="tour"]').forEach(button => { button.onclick = () => openGuide(); });
+function openSolo(deck) {
+  if (!onboardingComplete()) return openGuide('solo', deck);
+  void loadGame('solo').then(loaded => {
+    if (loaded && deck) MTG.showSetup?.({ mode: 'solo', deck });
+  });
+}
+MTG.bindLandingCompass(page, openSolo, previewMatch);
 page.querySelectorAll('[data-menu-action="solo"]').forEach(button => {
-  button.onclick = () => {
-    const deck = button.dataset.menuDeck || null;
-    if (!onboardingComplete()) return openGuide('solo', deck);
-    void loadGame('solo').then(loaded => {
-      if (loaded && deck) MTG.showSetup?.({ mode: 'solo', deck });
-    });
-  };
+  button.onclick = () => openSolo(button.dataset.menuDeck || null);
 });
 page.querySelectorAll('[data-menu-action="live"]').forEach(button => { button.onclick = () => void loadGame('online'); });
 async function showStandard() {
@@ -305,13 +353,19 @@ page.querySelector('[data-menu-action="adventure"]').onclick = async () => {
 };
 page.querySelectorAll('[data-menu-action="import"]').forEach(button => {
   button.onclick = async () => {
-    await loadGame('import');
-    globalThis.MTG?.showDeckImport?.();
+    if (await loadGame('import')) globalThis.MTG?.showDeckImport?.();
   };
 });
 
 window.render_game_to_text = () => JSON.stringify({
   mode: 'menu',
+  compass: MTG.deckCompassState(page),
+  atlas: MTG.deckAtlasState?.() || null,
+  replay: MTG.tableCompassState?.() || null,
+  turnPractice: MTG.turnPracticeState?.() || null,
+  trial: MTG.trialPickerState?.() || null,
+  training: MTG.combatTrainingState(),
+  studio: MTG.tableStudioState?.() || null,
   deckCount: MTG.landingCounts().decks,
   actions: [...page.querySelectorAll('#primary-actions [data-menu-action] b, .solo-formats b')].map(label => label.textContent.trim()).concat('Guide'),
   onboardingOpen: !!page.querySelector('.mainmenu-onboarding'),
@@ -334,6 +388,8 @@ if (initialParams.get('room') || initialParams.get('onlineSmoke') || initialPara
   void showStandard();
 } else if (initialParams.get('practice') === 'effects' && !['view','match','daily'].some(key => initialParams.has(key))) {
   void showEffects(initialParams.get('scene') || undefined);
+} else if (initialParams.get('compass') === '1' && !['view','match','daily','practice'].some(key => initialParams.has(key))) {
+  page.querySelector('.dc-expand').click();
 }
 
 // A player who left a lost table asked for their profile, so the entry page

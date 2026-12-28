@@ -5,8 +5,7 @@ import {mkdirSync,readFileSync,writeFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {join,relative} from 'node:path';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {soloApp, openSoloDeckPicker} from './helpers/solo-app.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const out=join(root,'output/extended-engine-audit-2026-10-10-second/highlights',`browser-${Date.now()}-${process.pid}`);
@@ -19,7 +18,7 @@ function fingerprint(){
   return {inventorySha256:createHash('sha256').update(JSON.stringify(inventory)).digest('hex'),inventory};
 }
 const sourceBefore=fingerprint(),driverSha256=sha(fileURLToPath(import.meta.url));
-const server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');
+const server=soloApp(root).listen(0,'127.0.0.1');
 await once(server,'listening');
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
@@ -88,7 +87,7 @@ async function reachRecap(kind){
 }
 let failure=null;
 try{
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.locator('[data-menu-action="solo"]').first().click();await page.waitForFunction(()=>MTG.DEFS?.['Sol Ring'],null,{timeout:90000});
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);await openSoloDeckPicker(page);await page.waitForFunction(()=>MTG.DEFS?.['Sol Ring'],null,{timeout:90000});
   for(const kind of ['yuriko-one','yuriko-zero','swords','lantern','blink','gonti-private']){
     try{
       await install(kind);const s=await reachRecap(kind);const modal=page.locator('[data-testid="resolution-recap"]');const text=await modal.innerText();

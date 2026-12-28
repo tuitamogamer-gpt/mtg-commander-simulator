@@ -65,7 +65,7 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
 .std-seat>div,.std-tile>div { display: flex; margin: 0 16px 12px; gap: 8px; }
 .std-shell :is(.std-seat,.std-tile)>div button,.std-shell footer button { color: var(--ds-accent-bright); background: none; min-height: 34px; border: 0; padding: 6px 10px; font-size: 13px; }
 .std-shell :is(.std-seat,.std-tile)>div button:hover,.std-shell footer button:hover { text-decoration: underline; }
-.std-vs { position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--ds-line); border-radius: 50%; color: var(--ds-accent); background: var(--ds-table); font: 800 15px var(--ds-font-display); }
+.std-vs { position: absolute; z-index: 1; top: 50%; left: 50%; transform: translate(-50%,-50%); width: 42px; height: 42px; display: grid; place-items: center; border: 1px solid var(--ds-line); border-radius: 50%; color: var(--ds-accent); background: var(--ds-table); font: 800 15px var(--ds-font-display); }
 .std-settings { padding: 19px 0 26px; border-bottom: 1px solid var(--ds-line-soft); flex-wrap: wrap; align-items: end; }
 .std-settings>div { display: flex; gap: 14px; align-items: center; }
 .std-settings .std-primary { min-width: 190px; }

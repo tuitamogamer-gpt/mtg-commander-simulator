@@ -26,8 +26,9 @@ async function hit(M,f,source,op,h,state){
   const to=op.destination.damageSourceController?attacker.ctrl:witness(M,f,source,op.destination,'destination',h,state),life=to.life,damage=to.damage||0,oldLife=target.life,oldDamage=target.damage||0;
   assert.ok(to&&to!==target,'redirection has a distinct live destination '+JSON.stringify({source:source.name,attacker:attacker.name,controller:attacker.ctrl?.idx,target:target.name,destination:to?.name}));
   assert.equal(await game.damageAny(attacker,target,2,{combat:op.combat==='combat',deferSBA:true}),2,'redirection preserves damage amount');
-  if(to instanceof M.Player)assert.equal(to.life,life-2);else assert.equal(to.damage||0,damage+2);
-  if(target instanceof M.Player)assert.equal(target.life,oldLife);else assert.equal(target.damage||0,oldDamage);
+  const redirected=Number.isInteger(op.n)?Math.min(2,op.n):2;
+  if(to instanceof M.Player)assert.equal(to.life,life-redirected);else assert.equal(to.damage||0,damage+redirected);
+  if(target instanceof M.Player)assert.equal(target.life,oldLife-(2-redirected));else assert.equal(target.damage||0,oldDamage+2-redirected);
   return {attacker,target,checks:4};
  }
  const before={damage:target.damage||0,life:target.life,battlefield:game.bf().filter(card=>card.ctrl===a),targetLibrary:target.library?.length,targetExile:target.exile?.length,counter:target.counters?.[op.counter||'-1/-1']||0,plus:target.counters?.['+1/+1']||0,sourceHand:attacker.ctrl.hand.length,ownLife:a.life,library:a.library.length,exile:a.exile.length,opponentLibrary:b.library.length,sourceCounter:source.counters[op.rider?.counter]||0};

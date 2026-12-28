@@ -5,9 +5,7 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const output = process.env.REPORT_OUTPUT || join(tmpdir(), 'mtg-problem-report');
@@ -16,8 +14,7 @@ mkdirSync(output, { recursive: true });
 let server, base = process.env.GAME_URL;
 const local = !base;
 if (local) {
-  const app = express().use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }));
-  server = app.use(express.static(fileURLToPath(new URL('../../', import.meta.url)))).listen(0, '127.0.0.1');
+  server = soloApp().listen(0, '127.0.0.1');
   await once(server, 'listening');
   base = `http://127.0.0.1:${server.address().port}`;
 }

@@ -1,0 +1,429 @@
+/* Astral Harbor. The central island is left open between the title and dial. */
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-kicker {
+  display:flex; align-items:center; gap:7px; font:720 12px/1.5 var(--ds-font-body);
+  color:var(--ds-accent-bright); text-transform:uppercase; letter-spacing:.16em;
+}
+#setup[data-app-view="home"] .mainmenu .mainmenu-kicker span {color:inherit; font:inherit}
+.mainmenu-kicker i {width:5px; height:5px; background:currentColor; transform:rotate(45deg); margin-inline:6px}
+#setup[data-app-view="home"] .mainmenu .mainmenu-hero-copy > p {max-width:42ch; text-wrap:pretty}
+.lobby-scene[data-scene="harbor"] img {object-position:51% 46%}
+#setup[data-app-view="home"] .mainmenu :is(.mainmenu-actions,.solo-formats) {grid-template-columns:1fr 1fr}
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] {white-space:normal}
+#setup[data-app-view="home"] .mainmenu .mainmenu-actions .mainmenu-primary {
+  border-color:var(--ds-accent-glow); background:linear-gradient(112deg,var(--ds-accent-bright),var(--ds-accent));
+}
+#setup .mainmenu-hero .watch-spells {right:calc(var(--lobby-edge) + 225px)}
+@media(min-width:781px) {
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"])::before {
+    background:linear-gradient(0deg,var(--ds-table),transparent 30%),
+      linear-gradient(90deg,rgba(var(--ds-table-rgb),.95),rgba(var(--ds-table-rgb),.72) 26%,transparent 48% 58%,rgba(var(--ds-table-rgb),.48) 87%);
+  }
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"]) {
+    justify-content:space-between; padding-block:34px 68px;
+  }
+  #setup .mainmenu-hero:has([data-scene="harbor"]) .lobby-scenes {
+    left:50%; right:auto; translate:-50% 0; bottom:52px;
+  }
+  #setup .mainmenu-hero:has([data-scene="harbor"]) .watch-spells {
+    position:absolute; left:50%; right:auto; translate:-50% 0; bottom:101px;
+    min-height:38px; width:max-content; font-size:13px;
+  }
+}
+@media(max-width:1199px) and (min-width:781px) {
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"]) {padding-bottom:103px}
+  #setup .mainmenu-hero:has([data-scene="harbor"]) .watch-spells {left:var(--lobby-edge); translate:none; bottom:49px}
+  #setup .mainmenu-hero:has([data-scene="harbor"]) .lobby-scenes {bottom:46px; right:var(--lobby-edge); left:auto; translate:none}
+}
+
+/* Shared celestial dial. Five native toggles sit on the WUBRG pentagon. */
+.harbor-compass,.deck-compass {
+  --dc-rule:rgba(var(--ds-accent-rgb),.38);
+  --dc-shadow:0 2px 14px var(--ds-table),0 1px 4px var(--ds-table);
+  --dc-serif:Spectral,Georgia,serif;
+  --dc-inlay:linear-gradient(115deg,rgba(var(--ds-panel-raised-rgb),.92),rgba(var(--ds-table-rgb),.93));
+  color:var(--ds-text); font:550 14px/1.35 var(--ds-font-body);
+}
+#setup .harbor-compass button,.deck-compass button {
+  display:inline-flex; justify-content:center; align-items:center; gap:7px; cursor:pointer;
+  padding:0 12px; margin:0; min-width:0; min-height:44px;
+  color:var(--ds-text); border:1px solid var(--ds-line); border-radius:var(--ds-r-sm);
+  font:700 13px/1.22 var(--ds-font-body); text-transform:none; letter-spacing:normal;
+  background:var(--dc-inlay); box-shadow:none;
+}
+:is(#setup .harbor-compass,.deck-compass) button:is(:hover,:focus-visible) {border-color:var(--ds-accent-bright); color:var(--ds-accent-glow)}
+:is(#setup .harbor-compass,.deck-compass) :is(button,input,select):focus-visible,#setup .dc-gallery:focus-visible {
+  outline:2px solid var(--ds-focus); outline-offset:2px; box-shadow:0 0 0 5px rgba(var(--ds-accent-rgb),.22); z-index:4;
+}
+:is(#setup .harbor-compass,.deck-compass) button:disabled {opacity:.53; cursor:default; transform:none}
+:is(#setup .harbor-compass,.deck-compass) [hidden] {display:none}
+.dc-orbit {position:relative; width:100%; max-width:var(--dial,338px); margin-inline:auto; aspect-ratio:1; touch-action:pan-y pinch-zoom; user-select:none}
+.dc-frame {position:absolute; inset:0; overflow:clip; pointer-events:none}
+.dc-dial,.dc-lens {position:absolute; pointer-events:none; border-radius:50%}
+.dc-dial {
+  inset:0; width:100%; height:100%; filter:drop-shadow(0 0 13px rgba(var(--ds-table-rgb),.8));
+  rotate:var(--dial-turn,0deg);
+}
+.dc-lens {inset:19.45%; overflow:hidden; background:var(--ds-panel); box-shadow:0 0 0 1px var(--ds-accent-glow)}
+.dc-lens img {width:100%; height:100%; display:block; object-fit:cover; object-position:50% 30%}
+.dc-lens::after {content:''; position:absolute; inset:0; border-radius:50%; box-shadow:inset 0 0 30px rgba(var(--ds-table-rgb),.88),inset 0 0 2px 1px var(--ds-accent-bright)}
+#setup .harbor-compass .dc-open-lens {position:absolute; inset:19.45%; border-radius:50%; background:transparent; border:0}
+#setup .harbor-compass .dc-open-lens:hover {box-shadow:0 0 22px rgba(var(--ds-accent-rgb),.6)}
+:is(#setup .harbor-compass,.deck-compass) .dc-orbit [data-compass-color] {
+  --gem:var(--ds-accent-rgb); position:absolute; left:50%; top:9%; translate:-50% -50%;
+  background:radial-gradient(closest-side,rgba(var(--gem),.38),var(--ds-table) 87%);
+  width:clamp(44px,16%,57px); aspect-ratio:1; border-radius:50%; padding:0;
+  border:2px solid var(--ds-accent); box-shadow:0 2px 6px var(--ds-table),0 0 0 2px var(--ds-table),inset 0 0 0 2px var(--ds-table),inset 0 0 0 3px rgba(var(--gem),.7);
+}
+:is(#setup .harbor-compass,.deck-compass) .dc-orbit [data-compass-color] img {width:60%; height:60%; pointer-events:none; border-radius:50%}
+:is(#setup .harbor-compass,.deck-compass) .dc-orbit [data-compass-color="U"] {left:89%; top:37.3%; --gem:var(--ds-spell-rgb)}
+:is(#setup .harbor-compass,.deck-compass) .dc-orbit [data-compass-color="B"] {left:74.1%; top:83.2%; --gem:var(--ds-violet-rgb)}
+:is(#setup .harbor-compass,.deck-compass) .dc-orbit [data-compass-color="R"] {left:25.9%; top:83.2%; --gem:var(--ds-flame-rgb)}
+:is(#setup .harbor-compass,.deck-compass) .dc-orbit [data-compass-color="G"] {left:11%; top:37.3%; --gem:var(--ds-jade-rgb)}
+:is(#setup .harbor-compass,.deck-compass) [data-compass-color]:is(:hover,[aria-pressed="true"]) {
+  border-color:var(--ds-accent-glow); box-shadow:0 0 0 2px var(--ds-table),0 0 0 4px rgb(var(--gem)),0 0 22px 6px rgba(var(--gem),.66);
+}
+:is(#setup .harbor-compass,.deck-compass) [data-compass-color][aria-pressed="true"]::after {
+  content:"✓"; position:absolute; right:-4px; bottom:-4px; display:grid; place-items:center;
+  border-radius:50%; background:var(--ds-accent-bright); color:var(--ds-table); font-size:13px;
+  width:19px; height:19px; border:1px solid var(--ds-table);
+}
+.dc-caption {
+  width:100%; display:grid; align-items:center; grid-template-columns:44px 1fr 44px;
+  gap:6px; min-height:62px; text-align:center;
+}
+:is(#setup .harbor-compass,.deck-compass) :is(.dc-caption,.dc-pages) button:not(.dc-curve-toggle) {
+  width:44px; height:44px; padding:0; border-color:var(--dc-rule); border-radius:50%;
+  background:rgba(var(--ds-table-rgb),.64); color:var(--ds-accent-bright);
+}
+:is(.dc-prev,.dc-before) svg {rotate:180deg}
+.dc-current {min-width:0; text-shadow:var(--dc-shadow)}
+.dc-current b {display:block; color:var(--ds-text); font:600 clamp(22px,2 * var(--vwu),30px)/1.04 var(--dc-serif); letter-spacing:-.038em; text-wrap:balance; overflow-wrap:anywhere}
+.dc-current span {display:block; margin-block-start:6px; color:var(--ds-accent-bright); font:600 12px/1.25 var(--ds-font-mono)}
+.dc-identity,.dc-results i {display:flex; gap:3px; align-items:center; justify-content:center; flex-wrap:wrap}
+:is(.dc-identity,.dc-results i) img {border-radius:50%}
+.harbor-compass {
+  flex:none; position:relative; display:grid; justify-items:center; gap:8px; width:min(37%,414px);
+  --dial:clamp(256px, min(25 * var(--vwu), 39 * var(--svhu)),360px);
+  isolation:isolate;
+}
+.harbor-compass::before {
+  content:''; position:absolute; inset:-3% -6% -12%; z-index:-1; pointer-events:none;
+  background:radial-gradient(closest-side,rgba(var(--ds-table-rgb),.91),rgba(var(--ds-table-rgb),.52) 60%,transparent);
+}
+#setup .harbor-compass .dc-expand {
+  font:750 12px var(--ds-font-body); letter-spacing:.15em; text-transform:uppercase;
+  background:transparent; color:var(--ds-accent-bright); border-color:transparent; text-shadow:var(--dc-shadow);
+}
+#setup .harbor-compass .dc-expand:hover {background:rgba(var(--ds-table-rgb),.67); border-color:var(--dc-rule)}
+.dc-mini,.dc-expand small {display:none}
+.harbor-compass[data-long="true"] .dc-current b {font-size:clamp(17px,1.55vw,23px)}
+.deck-compass[data-long="true"] .dc-current b {font-size:22px}
+.dc-expand .lobby-arrow {width:18px; height:18px}
+.dc-launch {display:flex; justify-content:center; gap:8px; flex-wrap:wrap}
+#setup .harbor-compass .dc-deal {border-color:var(--dc-rule); color:var(--ds-accent-bright)}
+#setup .harbor-compass .dc-deal .gameicon {width:17px; height:17px}
+.dc-launch .dc-identity img {width:15px; height:15px}
+.lobby-scene:not([data-scene="harbor"]) ~ .harbor-compass {position:absolute; right:var(--lobby-edge); top:6%; width:auto}
+.lobby-scene:not([data-scene="harbor"]) ~ .harbor-compass > :not(.dc-expand) {display:none}
+#setup .lobby-scene:not([data-scene="harbor"]) ~ .harbor-compass .dc-expand {
+  background:rgba(var(--ds-table-rgb),.84); border-color:var(--dc-rule);
+}
+@media(min-width:781px) and (max-width:1150px) {
+  .harbor-compass {width:39%; --dial:clamp(225px,27vw,292px)}
+  #setup .harbor-compass .dc-launch button {padding-inline:9px; font-size:12px}
+  .dc-launch .dc-identity {display:none}
+  .dc-current b {font-size:22px}
+}
+@media(min-width:781px) and (max-height:620px) {
+  .harbor-compass {--dial:210px; gap:2px}
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"]) {padding-top:10px}
+}
+@media(max-width:780px) {
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero {flex-direction:column; align-items:flex-start}
+  #setup .mainmenu-hero .harbor-compass {
+    position:relative; top:auto; right:auto; width:100%; margin:12px 0 10px;
+  }
+  .harbor-compass::before,.harbor-compass > :not(.dc-expand) {display:none}
+  #setup .mainmenu-hero .harbor-compass .dc-expand {
+    width:100%; padding:3px 14px 3px 5px; gap:9px; text-transform:none; text-align:left; font-size:14px;
+    background:linear-gradient(100deg,rgba(var(--ds-panel-rgb),.98) 9%,rgba(var(--ds-panel-rgb),.38)),url('../assets/menu/harbor.webp') 62% 55%/cover;
+    border-color:var(--dc-rule); letter-spacing:0; justify-content:flex-start; min-height:50px;
+  }
+  .dc-expand .lobby-arrow {margin-left:auto}
+  .dc-expand > svg:first-child {display:none}
+  .dc-expand small {display:block; margin-top:4px; color:var(--ds-copy); font:550 12px/1.3 var(--ds-font-body); text-shadow:var(--dc-shadow)}
+  .dc-mini {display:grid; flex:none; place-items:center; width:54px; aspect-ratio:1; background:url('../assets/menu/compass.svg') center/contain no-repeat}
+  .dc-mini img {border:1px solid var(--ds-accent); object-fit:cover; border-radius:50%}
+  #setup .mainmenu-hero .watch-spells {right:auto; position:absolute; left:var(--lobby-edge); top:calc(var(--sky) - 12px); bottom:auto; margin:0}
+  #setup .mainmenu-hero .lobby-scenes {top:calc(var(--sky) - 16px)}
+  #setup .lobby-scenes button {width:32px}
+  #setup .lobby-scenes button[data-art] {width:25px}
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-kicker {margin-top:36px; font-size:11px}
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 {margin-block:13px}
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] b {font-size:14px}
+}
+@media(max-width:360px) {
+  #setup .mainmenu-hero .watch-spells {font-size:11px; padding-inline:4px}
+  #setup .watch-spells svg {display:none}
+  #setup .lobby-scenes button {width:27px}
+  #setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 {font-size:14vw}
+  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] b {font-size:13px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.reduced-motion) .dc-dial {transition:rotate var(--ds-t-travel) var(--ds-ease-out)}
+  body:not(.reduced-motion) .dc-orbit {animation:dc-rise .62s var(--ds-ease-out) backwards}
+  body:not(.reduced-motion) .dc-orbit [data-compass-color] {transition:scale var(--ds-t-base) var(--ds-ease-out),box-shadow var(--ds-t-base)}
+  body:not(.reduced-motion) .dc-orbit [data-compass-color]:hover {scale:1.08}
+}
+@media(min-width:781px) and (min-height:560px) and (prefers-reduced-motion:no-preference) {
+  .mainmenu.sm-ready [data-scene="harbor"] ~ .harbor-compass:not(:has(:focus-visible)) {
+    opacity:clamp(0,1 - var(--summon) * 2.5,1);
+    visibility:var(--compass-visibility,visible);
+    scale:calc(1 - .12 * var(--summon));
+  }
+  .mainmenu:has(.harbor-compass :focus-visible) .summoning {opacity:0}
+}
+@keyframes dc-rise {from {opacity:0; scale:.93; translate:0 10px}}
+
+/* Full browser. The dial works as a color picker and a preview of the list. */
+html:has(.deck-compass[open]) {overflow:hidden}
+.deck-compass,.deck-compass * {box-sizing:border-box}
+.deck-compass {
+  width:min(1010px,calc(100% - 28px)); max-width:none; margin:auto; padding:0; overflow:hidden;
+  max-height:calc(100 * var(--dvhu) - 32px); background-color:var(--ds-table); color-scheme:dark;
+  border:1px solid var(--ds-line); border-radius:var(--ds-r-lg); box-shadow:var(--ds-shadow-dialog);
+}
+.deck-compass[open] {display:flex; flex-direction:column}
+.deck-compass::backdrop {background:rgba(var(--ds-table-rgb),.86); backdrop-filter:blur(7px)}
+.deck-compass :is(header, footer) {
+  display:flex; flex:none; gap:12px; align-items:center; padding:14px 24px;
+  color:var(--ds-accent-bright); background:var(--ds-panel);
+}
+.deck-compass header {border-bottom:1px solid var(--ds-line-soft)}
+.deck-compass header > svg {width:27px; height:27px}
+.deck-compass h2 {margin:0; font:600 30px/1.2 var(--dc-serif); letter-spacing:-.04em; color:var(--ds-text)}
+.deck-compass .dc-find {display:none; margin-left:auto; width:44px; min-height:44px; padding:0; border-radius:50%}
+.deck-compass .dc-close {width:44px; margin-left:auto; border-radius:50%; font-size:24px; font-weight:500}
+.dc-body {display:grid; grid-template-columns:46% 54%; overflow:auto; scrollbar-width:thin; overscroll-behavior:contain}
+.dc-inspect,.dc-browser {padding:20px 25px; min-width:0}
+.dc-inspect {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px;
+  --dial:clamp(250px,36 * var(--svhu),330px);
+  background:linear-gradient(to top,var(--ds-table),rgba(var(--ds-table-rgb),.54) 63%,rgba(var(--ds-table-rgb),.84)),url('../assets/menu/harbor.webp') 60% 50%/cover;
+}
+.dc-inspect p {margin:0; font-size:14px; color:var(--ds-accent-glow); text-shadow:var(--dc-shadow)}
+.dc-inspect .dc-caption {min-height:60px}
+.dc-inspect .dc-current b {font-size:27px}
+.dc-summary {display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:6px; text-align:center}
+.dc-leader {font-size:14px; font-weight:750}
+.dc-type {width:100%; color:var(--ds-copy); font-size:13px; text-wrap:balance}
+.dc-facts {
+  width:100%; display:flex; justify-content:center; align-items:flex-start; gap:18px; padding-top:12px;
+  border-top:1px solid var(--dc-rule); margin-top:7px;
+}
+.dc-facts span {flex:1 1 auto; font-size:12px; color:var(--ds-copy); text-wrap:balance}
+.dc-facts b {display:block; color:var(--ds-accent-bright); font:550 20px/1.35 var(--ds-font-mono)}
+.deck-compass[data-empty="true"] :is(.dc-summary,.dc-lens img) {visibility:hidden}
+.dc-no-results {margin-block:20px; text-align:center; color:var(--ds-copy); text-wrap:balance}
+.deck-compass:not([data-empty="true"]) .dc-no-results {display:none}
+.dc-browser {display:flex; flex-direction:column; gap:12px; border-left:1px solid var(--ds-line-soft)}
+.dc-options {display:flex; gap:18px; align-items:center}
+.dc-options label {display:inline-flex; align-items:center; min-height:42px; font-size:13px; gap:6px; cursor:pointer}
+.dc-options input {margin:0; width:18px; height:18px; accent-color:var(--ds-accent-bright); cursor:pointer}
+.deck-compass .dc-reset {margin-left:auto; padding-inline:7px; background:transparent; border-color:transparent; color:var(--ds-accent-bright)}
+.dc-filters {display:grid; grid-template-columns:1fr 1.3fr; gap:9px}
+.dc-filters :is(input,select) {
+  background:var(--ds-panel); color:var(--ds-text); font:600 14px/1.4 var(--ds-font-body);
+  border:1px solid var(--ds-line); border-radius:var(--ds-r-sm); width:100%;
+  min-width:0; height:44px; padding:0 10px;
+}
+.dc-filters select {cursor:pointer}
+.dc-filters input::placeholder {color:var(--ds-muted)}
+.dc-search {grid-column:1/-1; display:flex; gap:10px}
+.deck-compass .dc-search button {--gem:var(--ds-accent-rgb); width:44px; flex:none; padding:0; position:relative; border-radius:50%}
+.dc-pages {display:flex; align-items:center; gap:6px}
+.dc-pages span {font:500 12px/1.4 var(--ds-font-mono); margin-right:auto; color:var(--ds-copy)}
+.dc-results {display:grid; gap:6px}
+.deck-compass .dc-results button {
+  display:grid; grid-template-columns:60px minmax(0,1fr) auto; align-items:center; text-align:left;
+  gap:12px; padding:6px 12px 6px 6px; background:var(--ds-panel); border-color:transparent;
+}
+.deck-compass .dc-results button[aria-pressed="true"] {
+  color:var(--ds-accent-glow); background:rgba(var(--ds-accent-rgb),.1); border-color:var(--ds-accent);
+}
+.dc-results button > img {height:46px; width:100%; object-fit:cover; border-radius:5px}
+.dc-results button span {min-width:0}
+.dc-results b,.dc-results small {display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dc-results b {font:750 15px/1.4 var(--ds-font-body); color:inherit}
+.dc-results small {font:550 12px/1.6 var(--ds-font-body); color:var(--ds-copy)}
+.dc-results i {max-width:100px}
+.dc-note {margin:auto 0 0; font-size:12px; color:var(--ds-muted); text-wrap:pretty}
+.deck-compass footer {justify-content:flex-end; border-top:1px solid var(--ds-line-soft)}
+.deck-compass footer button {font-size:14px; min-height:46px; padding-inline:23px}
+.deck-compass footer .dc-chosen {display:none}
+.deck-compass footer .gameicon {width:18px; height:18px}
+.deck-compass .dc-play {background:linear-gradient(115deg,var(--ds-accent-bright),var(--ds-accent)); color:var(--ds-accent-ink); border-color:var(--ds-accent-bright)}
+.deck-compass .dc-play:is(:hover,:focus-visible) {color:var(--ds-accent-ink); background:var(--ds-accent-glow)}
+#setup .deckexplorerhead .deckdiscovery[open] > summary {padding-right:425px}
+#setup .deckexploreractions .dc-gallery {
+  flex:none; display:flex; gap:8px; align-items:center; justify-content:center; padding:0 14px; font:730 13px var(--ds-font-body);
+  color:var(--ds-accent-bright); background:linear-gradient(104deg,rgba(var(--ds-panel-rgb),.95),rgba(var(--ds-table-rgb),.7)),url('../assets/menu/harbor.webp') 55% 50%/cover;
+  border:1px solid rgba(var(--ds-accent-rgb),.5); border-radius:9px; min-height:44px; cursor:pointer;
+}
+#setup .deckexploreractions .dc-gallery:hover {border-color:var(--ds-accent-bright)}
+#setup .dc-gallery .gameicon {width:18px; height:18px}
+@media(max-width:740px) and (min-height:450px), (min-width:741px) and (max-height:590px) {
+  .deck-compass footer {flex-wrap:wrap}
+  .deck-compass footer .dc-chosen:not([hidden]) {
+    flex:1 0 100%; display:flex; justify-content:flex-start; border:0; gap:10px;
+    padding:0; background:none; min-height:40px; text-align:left;
+  }
+  .dc-chosen img {object-fit:cover; border-radius:6px}
+  .dc-chosen b {font-weight:700; overflow-wrap:anywhere}
+  .dc-chosen svg {margin-left:auto; rotate:-90deg; color:var(--ds-accent-bright)}
+}
+@media(min-width:741px) and (max-height:590px) {
+  .deck-compass footer .dc-chosen:not([hidden]) {flex:1 0 180px}
+}
+@media(max-width:850px) {
+  .dc-inspect,.dc-browser {padding:16px}
+  .dc-options {gap:10px}
+  .dc-filters :is(input,select) {font-size:13px}
+  .dc-results i {max-width:58px}
+  #setup .deckexplorerhead .deckdiscovery > summary span {display:none}
+}
+@media(max-height:768px) and (min-width:741px) {
+  .deck-compass :is(header, footer) {padding-block:8px}
+  .dc-body :is(.dc-inspect,.dc-browser) {padding-block:10px; gap:5px}
+  .dc-inspect {--dial:235px}
+  .dc-results button > img {height:40px}
+  .dc-facts {margin-top:2px; padding-top:6px}
+}
+@media(max-width:740px) {
+  .deck-compass {
+    width:100%; height:calc(100 * var(--dvhu)); max-height:100%; padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    border:none; border-radius:0;
+  }
+  .deck-compass :is(header,footer) {padding:8px 14px; gap:8px}
+  .deck-compass header > svg {width:21px; height:21px}
+  .deck-compass h2 {font-size:clamp(21px,7vw,24px)}
+  .deck-compass .dc-find {display:flex}
+  .deck-compass .dc-close {margin-left:0}
+  .dc-body {display:block; flex:1}
+  .dc-inspect {--dial:clamp(190px,54vw,248px); padding:12px 14px; gap:6px}
+  .dc-inspect .dc-caption {min-height:48px}
+  .dc-inspect .dc-current b {font-size:23px}
+  .deck-compass[data-long="true"] .dc-current b {font-size:19px}
+  .dc-current span {margin-top:4px; font-size:11px}
+  .dc-inspect p,.dc-leader {font-size:13px}
+  .dc-summary {gap:4px 8px; width:100%}
+  .dc-type {font-size:12px}
+  .dc-facts {margin-top:4px; padding-top:7px; gap:7px; max-width:420px}
+  .dc-facts b {font-size:17px}
+  .dc-browser {border:0; gap:8px; padding:2px 14px 12px}
+  /* Keep search above the virtual keyboard when a filter leaves one result. */
+  .deck-compass[data-finding] .dc-browser {min-height:100%}
+  .dc-filters {grid-template-columns:1fr 1.15fr}
+  .dc-filters input {font-size:16px}
+  .dc-options label {font-size:12px; gap:5px}
+  .deck-compass .dc-results button {grid-template-columns:50px minmax(0,1fr) auto; gap:9px}
+  .dc-results b {font-size:14px}
+  .deck-compass footer button {flex:1; font-size:13px; padding-inline:4px}
+  #setup[data-setup-stage="deck"] .deckexplorerhead {flex-wrap:wrap; gap:6px}
+  #setup[data-setup-stage="deck"] .deckexplorerhead .deckexploreractions {flex-direction:row; align-items:stretch; justify-content:stretch}
+  #setup .deckexplorerhead .deckexploreractions button {min-height:44px}
+  #setup .deckexplorerhead + .wk-actions {display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:8px 0 10px}
+  #setup .deckexplorerhead + .wk-actions button {font-size:12px; min-height:44px; text-align:center; padding-inline:3px}
+  #setup .deckexplorerhead .deckdiscovery[open] > summary {padding-right:0}
+  #setup .deckexplorerhead:has(.deckdiscovery[open]) .deckexploreractions {position:static}
+  #setup .deckexploreractions .dc-gallery {padding-inline:8px; font-size:12px}
+}
+@media(max-width:510px) {
+  #setup[data-setup-stage="deck"] .deckexplorerhead .deckexploreractions {width:100%; display:grid; grid-template-columns:1.36fr 1fr 1.2fr}
+  #setup .deckexplorerhead + .wk-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #setup .deckexplorerhead .deckexploreractions button {display:flex; align-items:center; justify-content:center; width:100%}
+  #setup .deckexplorerhead .deckexploreractions button {font-size:12px; padding-inline:6px}
+  #setup .deckexplorerhead .deckdiscovery > summary span {display:inline; font-size:11px; margin-left:6px}
+}
+@media(max-width:359px) {
+  .dc-options {gap:7px}
+  .dc-options input {width:16px; height:16px}
+  .deck-compass .dc-reset {padding-inline:2px}
+  .dc-filters :is(input,select) {padding-inline:6px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  body:not(.reduced-motion) .deck-compass[open] {animation:dc-rise var(--ds-t-base) var(--ds-ease-out)}
+}
+
+.deck-compass footer .dc-watch {margin-right:auto; color:var(--ds-copy); border-color:var(--ds-line)}
+.dc-watch svg {color:var(--ds-accent-bright); flex:none}
+.deck-compass footer .dc-watch[aria-busy=true] {cursor:progress}
+@media(max-width:740px) {
+  .deck-compass footer {gap:6px; padding-inline:9px}
+  .deck-compass footer button:is(.dc-watch,.dc-play,.dc-guide) {font-size:12px; white-space:nowrap; gap:5px; padding:5px 3px}
+}
+@media(max-width:411px) {
+  .deck-compass footer button:is(.dc-guide,.dc-play) svg {display:none}
+  .deck-compass footer .dc-watch svg {width:15px; height:15px}
+}
+@media(max-width:358px) {
+  .deck-compass footer {gap:4px; padding-inline:6px}
+  .deck-compass footer .dc-watch svg {display:none}
+  .deck-compass footer button:is(.dc-watch,.dc-play,.dc-guide) {font-size:11px}
+}
+@media(min-width:741px) and (max-height:590px) {
+  .deck-compass footer button:is(.dc-watch,.dc-play,.dc-guide) {font-size:12px; padding-inline:10px}
+}
+
+/* Browse the printed curve and compare the chances of drawing lands. */
+.deck-compass .dc-curve-toggle {
+  flex:none; border-radius:var(--ds-r-sm); padding-inline:11px;
+  color:var(--ds-copy); font-size:13px; gap:7px;
+}
+.deck-compass .dc-curve-toggle svg {color:var(--ds-accent-bright)}
+.deck-compass .dc-curve-toggle[aria-pressed=true] {
+  border-color:var(--ds-accent); background:rgba(var(--ds-accent-rgb),.12); color:var(--ds-accent-glow);
+}
+.dc-analysis {
+  flex:auto; display:grid; align-content:center; gap:14px;
+  border:1px solid var(--ds-line-soft); border-radius:var(--ds-r-md);
+  padding:18px; background:linear-gradient(155deg,var(--ds-panel),rgba(var(--ds-panel-rgb),.25));
+}
+.dc-curve-head {display:flex; align-items:baseline; gap:8px; justify-content:space-between}
+.dc-curve-head b {color:var(--ds-text); font:700 16px/1.3 var(--ds-font-body); text-wrap:balance; overflow-wrap:anywhere}
+.dc-curve-head span {flex:none; color:var(--ds-copy); font:550 12px/1.5 var(--ds-font-body)}
+.dc-curve-head .dc-mv {font:600 14px/1.45 var(--ds-font-mono); color:var(--ds-accent-bright)}
+.dc-bars {
+  display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); list-style:none;
+  gap:7px; margin:0; padding:0 0 36px; border-bottom:1px solid var(--ds-line-soft);
+}
+.dc-bars li {
+  display:flex; flex-direction:column; justify-content:flex-end; align-items:center;
+  margin:20px 0 0; padding:0; height:clamp(48px,9 * var(--svhu),86px); position:relative;
+  border-bottom:1px solid var(--ds-line); font:600 13px/1.25 var(--ds-font-mono); color:var(--ds-text);
+}
+.dc-bars i {flex:none; width:min(100%,28px); border-radius:4px 4px 0 0; background:linear-gradient(var(--ds-accent-bright),rgba(var(--ds-accent-rgb),.46))}
+.dc-bars b {margin-bottom:3px}
+.dc-bars small {position:absolute; top:calc(100% + 6px); font-size:12px; color:var(--ds-copy)}
+.dc-chances {display:grid; grid-template-columns:repeat(3,1fr); text-align:center; margin:0}
+.dc-chances div {display:flex; flex-direction:column-reverse; align-items:center; gap:5px}
+.dc-chances div+div {border-left:1px solid var(--ds-line)}
+.dc-chances dd {font:600 21px/1.2 var(--ds-font-mono); color:var(--ds-copy); margin:0}
+.dc-chances div:nth-child(2) dd {color:var(--ds-accent-bright)}
+.dc-chances dt,.dc-analysis > small {font-size:12px; color:var(--ds-copy)}
+.dc-analysis > small {text-align:center; color:var(--ds-muted); text-wrap:balance}
+@media(max-width:850px), (max-height:768px) {
+  .dc-analysis {padding:12px; gap:10px}
+  .dc-curve-head b {font-size:14px}
+  .dc-chances dd {font-size:18px}
+  .dc-bars li {height:60px}
+  .dc-bars {padding-bottom:30px}
+  .deck-compass .dc-curve-toggle {font-size:12px; padding-inline:8px; gap:5px}
+}
+@media(max-width:379px), (min-width:741px) and (max-width:769px) {
+  .dc-pages span {font-size:11px}
+  .deck-compass .dc-curve-toggle svg {display:none}
+  .dc-bars {gap:5px}
+  .dc-curve-head span {font-size:11px}
+  .dc-chances dd {font-size:16px}
+}

@@ -318,6 +318,32 @@ test('old device button callbacks cannot read or resume another owner or a repla
   assert.equal(c.api.getLocalRecovery().save.matchId, matchN);
 });
 
+function installPublicLoader(c) {
+  const registration = publicEntrySource.match(/globalThis\.MTGAccount\?\.setGameLoader\(async \(save, options\) => \{[\s\S]*?\n\}\);/)?.[0];
+  assert.ok(registration, 'exercise the actual public-entry lazy loader callback');
+  vm.runInContext(registration, c.context, { filename: 'src/public-entry.js:device-loader' });
+}
+
+test('cancelling a public load preserves the device checkpoint for a later retry', async () => {
+  const c = client({ ownerId: 'owner-a' });
+  await c.api.whenReady();
+  const { revision } = c.api.saveLocalRecovery(checkpoint(), 'owner-a');
+  const receipt = { matchId: matchM, revision };
+  let ready = false, resumed = 0, hidden = 0;
+  c.context.loadGame = async () => ready;
+  c.context.hideLoading = () => { hidden++; };
+  c.context.MTG.resumeAccountSave = () => { resumed++; return true; };
+  installPublicLoader(c);
+  await assert.rejects(c.api.resumeLocalRecovery('owner-a', receipt), /could not be restored/);
+  assert.equal(resumed, 0);
+  assert.equal(hidden, 1);
+  assert.equal(c.api.getLocalRecovery().revision, revision);
+  ready = true;
+  await c.api.resumeLocalRecovery('owner-a', receipt);
+  assert.equal(resumed, 1);
+  assert.equal(hidden, 2);
+});
+
 test('a lazy public-loader receives the captured device revision and cannot commit a replaced same-owner checkpoint', async () => {
   const c = client({ ownerId: 'owner-a' }); await c.api.whenReady();
   const first = c.api.saveLocalRecovery(checkpoint(), 'owner-a');
@@ -336,14 +362,12 @@ test('a lazy public-loader receives the captured device revision and cannot comm
     committed++;
     return true;
   };
-  const registration = publicEntrySource.match(/globalThis\.MTGAccount\?\.setGameLoader\(async \(save, options\) => \{[\s\S]*?\n\}\);/)?.[0];
-  assert.ok(registration, 'exercise the actual public-entry lazy loader callback');
-  vm.runInContext(registration, c.context, { filename: 'src/public-entry.js:device-loader' });
+  installPublicLoader(c);
   const pending = c.api.resumeLocalRecovery('owner-a', { matchId: matchM, revision: first.revision });
   const rejection = assert.rejects(pending, /could not be restored/);
   const newerSave = checkpoint(); newerSave.summary.turn = 5;
   const newer = c.api.saveLocalRecovery(newerSave, 'owner-a');
-  loading.resolve();
+  loading.resolve(true);
   await rejection;
   assert.deepEqual(copy(supplied), { expectedOwnerId: 'owner-a', localRecovery: true,
     matchId: matchM, revision: first.revision });

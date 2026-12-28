@@ -31,12 +31,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const ap = a.ctrl, bp = b.ctrl; M.OracleV8Control.gain(ctx.g, a, bp); M.OracleV8Control.gain(ctx.g, b, ap); ctx.g.recalc();
     }}]};
   S["Jeleva, Nephalia's Scourge"] = {kws: ['flying'], triggers: [C.enterTrigger('Exile cards equal to the mana spent to cast Jeleva', async ctx => {
-    const rows = [], n = ctx.data.lcCastMeta?.manaSpent ?? ctx.src.castMeta?.manaSpent ?? 0;
-    if (n > 0) for (const p of ctx.g.apnapFrom(ctx.you)) for (const c of await C.exileTop(ctx, n, p)) rows.push(C.row(c));
-    if (C.same(ctx)) ctx.src.meta.c13Jeleva = rows;
+    const cards = [], n = ctx.data.lcCastMeta?.manaSpent ?? ctx.src.castMeta?.manaSpent ?? 0;
+    const key = M.OracleV24Permanents.binding(ctx.src, ctx);
+    if (n > 0) for (const p of ctx.g.apnapFrom(ctx.you)) {
+      for (const card of await C.exileTop(ctx, n, p)) cards.push({card, zoneVersion: card.zoneVersion});
+    }
+    // Bind both zone incarnations. The shared linked-exile records also
+    // survive a checkpoint, unlike card references stored in scratch data.
+    if (C.same(ctx) && cards.length) (ctx.g.oracleLinkedExiles ||= []).push({
+      source: ctx.src, sourceIid: key.iid, sourceZoneVersion: key.version,
+      lifetime: key.lifetime, link: 'jeleva-spells', cards,
+    });
   }), C.attack('Cast an exiled instant or sorcery for free', async ctx => {
-    if (!C.same(ctx)) return;
-    const pool = (ctx.src.meta.c13Jeleva || []).filter(C.current).map(r => r.card).filter(c => c.is('Instant') || c.is('Sorcery'));
+    const pool = M.OracleV24Permanents.linked(ctx.g, ctx.src, 'jeleva-spells', ctx)
+      .filter(c => c.is('Instant') || c.is('Sorcery'));
     await C.immediate(ctx, pool, {free: true});
   })]};
   S['Baleful Force'] = {triggers: [C.upkeep('Draw a card and lose one life', async ctx => {await C.draw(ctx); await ctx.g.loseLife(ctx.you, 1, ctx.src.name);}, {filter: () => true})]};

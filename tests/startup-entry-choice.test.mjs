@@ -1,8 +1,7 @@
 // Before the table opens, the page decides whether to load the complete card
 // collection first (src/public-entry.js, wantsFullCatalogAtEntry), and asks
 // the engine whether the player has saved imported lists (src/modules/main.js,
-// MTG.playerHasImportedLists). Completing the collection later stops the page
-// for several seconds, so a player with saved lists and a Live room get it
+// MTG.playerHasImportedLists). A player with saved lists and a Live room get it
 // behind the loading message; everyone else opens with the cards of built-in
 // decks. Both functions are read from the source and run with stand-ins.
 import test from 'node:test';
@@ -123,11 +122,36 @@ test('the page starts the entry itself, after the decision', () => {
   const entry = read('../src/public-entry.js');
   const load = block(entry, "await import('./data.js');", 'globalThis.MTG.initializeEntry();');
   const order = ['window.__mtgDeferEntry = true;', "await import('./app-startup.js');", 'await wantsFullCatalogAtEntry(mode)',
-    'await globalThis.MTG.ensureFullCatalog()', 'globalThis.MTG.initializeEntry();'].map(step => load.indexOf(step));
+    'MTG.initData(MTG.RAW_DATA)', 'await MTG.CatalogTransfer.withProgress(', 'globalThis.MTG.initializeEntry();'].map(step => load.indexOf(step));
   assert.ok(order.every((position, index) => position >= 0 && (index === 0 || position > order[index - 1])), JSON.stringify(order));
   // Saved lists alone do not keep the table closed when the collection fails.
-  assert.match(load, /if \(complete === 'required'\) throw error;/);
+  assert.match(load, /if \(complete !== 'required'\) \{\s*console\.warn\([^\n]+\);\s*break;\s*\}\s*if \(!error\.catalogRetry\) throw error;/);
+  const transfer = read('../src/modules/catalog-transfer.js');
+  assert.match(transfer, /async function withProgress\(host\)[\s\S]*?try \{ return await U\.ensureFullCatalog\(\); \}/);
   const main = read('../src/modules/main.js');
   assert.match(main, /MTG\.initializeEntry = initializeEntry;\s*const entryLeftToPage = window\.__mtgDeferEntry === true;\s*delete window\.__mtgDeferEntry;/);
   assert.match(main, /if \(document\.readyState === 'loading'\) \{\s*if \(!entryLeftToPage\) window\.addEventListener\('DOMContentLoaded', initializeEntry, \{ once: true \}\);\s*\} else if \(!entryLeftToPage\) \{\s*initializeEntry\(\);/);
+});
+
+test('startup recovers a download, honors cancellation and only tolerates optional list failures', async () => {
+  const section = block(read('../src/public-entry.js'), 'const complete = await wantsFullCatalogAtEntry(mode);',
+    'globalThis.MTG.initializeEntry();');
+  const run = (complete, error, retry) => {
+    const calls = [];
+    const area = {querySelector() {return this;}};
+    const U = {
+      RAW_DATA:{}, initData(raw) {calls.push('start'); this.DB=raw;}, oracleCatalogComplete:()=>false,
+      CatalogTransfer:{async withProgress() {calls.push('cards'); if (error) {const reason=error; error=null; throw reason;}}},
+      initializeEntry() {calls.push('table');},
+    };
+    return vm.runInNewContext(`(async()=>{${section}})()`,{
+      MTG:U, mode:'solo', veil:area, wantsFullCatalogAtEntry:async()=>complete, console:{warn(){}},
+      updateLoadPhase(){}, showLoading:()=>area, showLoadError:(_,resolve)=>{calls.push('prompt');resolve(retry);},
+    }).then(()=>calls);
+  };
+  assert.deepEqual(await run(null),['table']);
+  assert.deepEqual(await run('for-saved-lists',new Error('offline')),['start','cards','table']);
+  await assert.rejects(run('required',new Error('compile')),/compile/);
+  assert.deepEqual(await run('required',{catalogRetry:true},false),['start','cards','prompt']);
+  assert.deepEqual(await run('required',{catalogRetry:true},true),['start','cards','prompt','cards','table']);
 });

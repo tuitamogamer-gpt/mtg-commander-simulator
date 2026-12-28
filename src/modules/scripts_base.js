@@ -644,6 +644,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       defs[name] = d;
     }
+    // A sliced catalog load updates shared token templates once, on its last slice.
+    if (options.registerTokens === false) return defs;
     // Token defovi ne prolaze kroz petlju iznad, pa im keywordi koji se
     // implementiraju kao triger ostaju mrtvi (Dragon Elemental ima prowess u
     // kws, ali bez ovoga nikad ne dobije +1/+1).

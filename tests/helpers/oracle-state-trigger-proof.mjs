@@ -27,6 +27,11 @@ export async function stateTriggerProof(M,entry,operation,role,h){
  const transferTrigger=state.kind==='not'&&state.condition.kind==='source-quality'&&entry.implementation.find(op=>op.kind==='generic-trigger'&&op.event==='upkeep'&&op.eventFilter==='your-upkeep'&&op.effects?.some(effect=>effect.action==='move-counters-v8'&&effect.sourceTarget==='self'&&effect.counter===state.condition.filter.hasCounter&&effect.n===1));
  if(transferTrigger)h.permanent(M,game,a,'Grizzly Bears');
  const cast=async(player,name,targets=[])=>{const card=h.zoneCard(M,player,name,'hand');fund(player);const before=total(player);assert.equal(await game.castSpell(player,card,{from:'hand',quickTargets:targets}),true,entry.raw.name+': paid cast '+name);assert.ok(total(player)<before);return card;};
+ if(entry.raw.name==='Mana Vortex'){
+  const payment=h.permanent(M,game,a,'Forest'),decide=a.controller.decide.bind(a.controller);
+  a.controller.decide=(g,q)=>decide(g,q.type==='chooseCards'&&q.from.includes(payment)
+    ?{...q,from:[payment],min:1,max:1}:q);
+ }
  const source=h.zoneCard(M,a,entry.raw.name,'hand');
  if(source.is('Land')){const before=a.landsPlayed;assert.equal(await game.playLand(a,source),true,entry.raw.name+': legal land play');assert.equal(a.landsPlayed,before+1);}
  else {fund(a);const before=total(a);assert.equal(await game.castSpell(a,source,{from:'hand'}),true,entry.raw.name+': paid source cast');assert.ok(total(a)<before);}

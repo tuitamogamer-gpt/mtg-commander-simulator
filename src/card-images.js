@@ -3636,6 +3636,7 @@ MTG.CARD_IMAGE_PATHS = Object.freeze({
   "Manifold Insights": "./assets/cards/manifold-insights-3630dd5f2c.webp",
   "Manor Gate": "./assets/cards/manor-gate-5f9c696b0e.webp",
   "Mantle of the Ancients": "./assets/cards/mantle-of-the-ancients-d9dc5c11e3.webp",
+  "Map": "./assets/cards/map-astral-harbor.webp",
   "Map the Frontier": "./assets/cards/map-the-frontier-8ed508807a.webp",
   "Marang River Prowler": "./assets/cards/marang-river-prowler-77423148c8.webp",
   "Marath, Will of the Wild": "./assets/cards/marath-will-of-the-wild-558249f2d2.webp",

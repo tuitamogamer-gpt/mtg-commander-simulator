@@ -2,7 +2,7 @@
 
 **Play Magic: The Gathering Commander in your browser, with local AI opponents or friends at a private table.**
 
-Choose **Play Standard** for a Solo duel against one local bot. Pick from 22 ready lists, build or import a deck, and play a single game or a match with sideboarding. [Standard guide and card coverage](docs/standard.md)
+Choose **Play Standard** for a Solo duel against one local bot. Pick from 22 ready lists or bring your own. Try a **Practice hand**, play a duel or enter the **Gauntlet**. Beat five different AI strategies with one deck before your second match loss. [Standard guide and card coverage](docs/standard.md)
 
 Choose **Solo adventure** for the Commander campaigns, challenges, quests and collection. Use **Play solo** to build a custom table. Both count toward the same device progress.
 
@@ -24,6 +24,22 @@ Choose a ready-to-play precon, [build or draft a Solo deck](#build-or-draft-a-so
 Both campaigns use the normal Solo save slot. **Continue** in the adventure opens a saved encounter. The journal, endings, best turns, streaks and cosmetics stay in this browser, including when signed in. A match ID can earn credit once. A game spanning midnight counts on the UTC date it finishes.
 
 ## More ways to play
+
+**Turn trials** gives you one turn with a goal for each of the 180 printed decks. Try Blight Curse to learn how to build a board. Select **Goal** during the turn for a hint. When the turn ends, retry with the same hand or keep playing. The solved list stays on this device.
+
+**Deck compass** opens from the home page or the deck gallery. Select colors on the dial, press `/` to search for a commander or theme, or filter by experience and favorites. **Mana curve** lets you step through the matches one deck at a time. Its opening odds use a fresh seven before mulligans and leave the commanders out of the library.
+
+Open **Deck atlas** from the compass to see how the 180 lists overlap. Compare two decks, enlarge shared cards, follow a card to every other deck that plays it or share the comparison. **Review pod** builds a four-player lineup with your selection in the first seat.
+
+Select **Watch match** for a recorded four-bot game featuring the selected deck. The 45 small, local recordings cover all 180 printed lists. Select a player, switch between life, power, creatures and lands, or jump to a highlight. **Copy turn link** lets another visitor open that public moment. **Play this deck** starts a fresh Quick match with the same four decks and the selected deck in your seat.
+
+Select **Jump in** in a recording to take any surviving seat after a turn. Play on from the recorded board, retry the same position and compare the two games in **Match timeline**. These [practice modes](docs/table-experience.md) leave your Solo save and rewards alone.
+
+**Combat Lab** has five guided puzzles and eight formations. In a formation, select a blocker and then an attacker. Try another plan to see how the damage changes. Keyboard users can select a blocker with the arrow keys and assign it with a number key.
+
+When you defend in Solo or Live, open **Forecast** to see which creatures could die and how much damage could get through. Select **Pin plan**, change your blocks and open **Compare**. You can switch between the plans before confirming your blocks. Spells, triggers and later choices can change the result.
+
+In **Table preview**, open **Table studio** to pair a playmat with a sleeve, flip a commander card and try other decks. You can preview the two commanders of a partner deck separately. Apply the design to save it on this device.
 
 **[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck, draw a random unused deck or swap two seats. The lightning button on a featured deck puts it in your seat and keeps your last difficulty and table size. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview and waits for Start match. Starting a game uses your Solo save slot.
 
@@ -377,6 +393,10 @@ Target choices show the source card, the full current instruction, and progress 
 
 ### Table views and combat
 
+**Compass** (key `V`) shows public life totals, untapped power, lands, creatures and Commander damage. Select a player to inspect their creatures or damage received and dealt. **See table** moves a supported review out of the center. **Full review** brings it back. Either way, the action waits for your answer.
+
+**Board replay** opens the public turns observed in this session from the match timeline or results. **Key turns** on the results screen jump to large changes. Missed turns leave gaps. Older creature details may leave memory before the 400-turn chart fills up. These local replays have no share link. See [public replays and table controls](docs/table-experience.md) for examples, privacy boundaries and verification commands.
+
 Solo players and all Live players use the **Command Table** interface. **Table** shows the opponents together; **Focus** gives a selected opponent more room. The decision panel keeps the current action visible, and target/combat choices reveal the relevant players. Live hosts and guests share the same gameplay controls, including HOLD, mana selection, card actions, Stack responses, combat and Last Resort. Each player sees their own hand and chooses their own priority and display preferences. The landing-page Table/Focus preview shows screenshots of the interface; it does not start a game.
 
 **Commander dock:** your commander has a separate panel to the left of your hand, with a raised card and gold aura while in the command zone. Hover it to bring the card forward and show the large card preview; click or tap it to open its actions. After it leaves, the panel shows its location and keeps its space; partner commanders each have their own card. The Ring remains beside the hand tools. System and in-game **Reduced motion** turn off the tilt and animated aura.
@@ -387,7 +407,7 @@ Confirmed attacks send brief ember trails toward their declared defenders, and d
 
 **Lands · Mana column:** tapped copies of the same land share one pile with a count (two Swamps tapped for {B}{B} read as one ×2 stack); untapped lands keep their own cells. Every copy in a pile stays individually clickable, and a pile opens up while one of its lands is a legal or chosen target.
 
-**Playmats and deck sleeves** live in **Menu → Appearance**. Jade Drake, Cinderbird and Moonray each have a shared playmat and matching sleeve. Select either one, then use the matching button to equip its partner or mix designs. New tables start with Jade Drake when no choice has been saved. High contrast hides the playmat and keeps your preference.
+**Playmats and deck sleeves** live in **Menu → Appearance**. Astral Harbor, Jade Drake, Cinderbird and Moonray each have a shared playmat and matching sleeve. Select either one, then use the matching button to equip its partner or mix designs. New tables start with Jade Drake when no choice has been saved. High contrast hides the playmat and keeps your preference.
 
 **Card backs** previews every seat's sleeve. Each frame, including the classic Obsidian, Astral and Ember designs, takes the deck's colors and public commander portrait. Two copies of one deck get different frames. Random seats in setup keep the plain design. On desktop, select the pile beside your hand to change sleeves. Drawn cards turn over in flight. Private opposing draws stay hidden.
 

@@ -3,14 +3,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 import {precons} from '../../scripts/import-ltc-cmm-precons.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const remote=process.env.PRECON_BASE_URL;
 const out=root+'output/precon-ltc-cmm-2026-09-10/deep/'+(remote?'production-browser':'browser');fs.mkdirSync(out,{recursive:true});
-const server=remote?null:express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');if(server)await once(server,'listening');
+const server=remote?null:soloApp(root).listen(0,'127.0.0.1');if(server)await once(server,'listening');
 const base=remote||`http://127.0.0.1:${server.address().port}`;
 const browser=await chromium.launch({headless:true,channel:'chrome'}),results=[],errors=[];
 try{for(const width of [1440,390])for(const deck of precons){

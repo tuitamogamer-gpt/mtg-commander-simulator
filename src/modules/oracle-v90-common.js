@@ -37,7 +37,7 @@
   compile(op,script,entry,h){
    if(op.kind!=='legend-rule-v90')return false;
    script.legendV90=op.mode;
-   const tr=(event,filter,mode=op.mode,targets=[],extra={})=>{const t=H.compileGenericTrigger({kind:'generic-trigger',event:Array.isArray(event)?event[0]:event,eventFilter:null,effects:[E(mode)],targets,optional:false,...extra}),prior=t.filter;t.filter=(g,s,d)=>prior(g,s,d)&&(!filter||filter(g,s,d));h.triggers.push(t);for(const on of (Array.isArray(event)?event.slice(1):[]))h.triggers.push(Object.assign(Object.create(t),{on}));return t;};
+   const tr=(event,filter,mode=op.mode,targets=[],extra={})=>{const t=H.compileGenericTrigger({kind:'generic-trigger',event:Array.isArray(event)?event[0]:event,eventFilter:filter?'any-player':null,effects:[E(mode)],targets,optional:false,...extra}),prior=t.filter;t.filter=(g,s,d)=>prior(g,s,d)&&(!filter||filter(g,s,d));h.triggers.push(t);for(const on of (Array.isArray(event)?event.slice(1):[]))h.triggers.push(Object.assign(Object.create(t),{on}));return t;};
    const self=(g,s,d)=>d.card===s,own=(g,s,d)=>d.player===s.ctrl;
    const etb=(mode=op.mode,targets=[],extra={})=>tr('etb',self,mode,targets,extra),attack=(mode=op.mode,targets=[],extra={})=>tr('attacks',self,mode,targets,extra),combat=(mode=op.mode,targets=[],extra={})=>tr('combatDamageToPlayer',self,mode,targets,extra),a=(cost,mode=op.mode,targets=[],extra={})=>customAbility(h,cost,mode,targets,extra);
    const stat=(apply,phase=5)=>h.statics.push({phase,apply});
@@ -53,7 +53,7 @@
     case 'Azula, Cunning Usurper':etb('azula',[target('player','opponent')]);break;
     case 'Yorion, Sky Nomad':script.companionV90='yorion';etb('yorion');break;
     case 'Bolg of the North':etb('bolg-sacrifice');break;
-    case 'The Fourteenth Doctor':tr('cast',self,'doctor-reveal');script.asEnters=(g,s)=>copyAsEnters(g,s,'doctor');break;
+    case 'The Fourteenth Doctor':tr('cast',self,'doctor-reveal',[],{zone:'stack'});script.asEnters=(g,s)=>copyAsEnters(g,s,'doctor');break;
     case 'Codie, Vociferous Codex':{const m=H.compileGenericMana({kind:'mana-source',produce:[{W:1,U:1,B:1,R:1,G:1}],activationCost:{mana:'{4}',tap:true}});m.afterProduce=async(g,c,p)=>H.runGenericEffect(ctxFor(g,c),E('codie-mana',{skipProduce:true}));h.mana.push(m);break;}
     case 'Aang, Airbending Master':etb('aang-airbend',[target('creature','any',{excludeSelf:true})]);tr('lto',(g,s,d)=>d.to!=='graveyard'&&d.snap?.ctrl===s.ctrl&&d.snap.types.includes('Creature'),'aang-experience',[],{oncePerBatch:true});tr('upkeep',own,'aang-allies');break;
     case 'Ambassador Blorpityblorpboop':etb('ambassador-sticker');tr('beginCombat',null,'ambassador-pt');break;
@@ -72,8 +72,8 @@
     case 'Lutri, the Spellchaser':script.companionV90='lutri';etb('lutri',[target('spell','you',{zone:'stack',v20:{kind:'instant-sorcery-stack-v90'}})],{condition:{kind:'cast-self-v90'}});break;
     case 'Maralen, Fae Ascendant':tr('etb',(g,s,d)=>d.card.ctrl===s.ctrl&&(d.card===s||d.card.hasSub('Elf')||d.card.hasSub('Faerie')),'maralen-exile',[target('player','opponent')]);break;
     case 'Katara, Seeking Revenge':script.v90WaterbendAdditional=2;etb('katara-loot');stat((g,s)=>{const n=s.ctrl.graveyard.filter(c=>c.hasSub('Lesson')).length;s.cur.power+=n;s.cur.toughness+=n;},2);break;
-    case 'The Fantastic Four':{const t=tr(['etb','cast'],(g,s,d)=>d.card===s&&d.card.zone==='battlefield'||d.player===s.ctrl&&[d.card.power,d.card.toughness,g.stackSpellManaValue(d.so)].includes(4),'fantastic');t.modes={list:['Create a 0/4 Wall','Deal 3 damage to each opponent','Two +1/+1 counters','Draw a card'].map((label,index)=>({label,targets:index===2?H.genericTargetSpecs([target('creature')],[E('fantastic')]):[],cond:(g,s)=>!s.meta.fantasticModesV90?.[g.turnNo]?.includes(index)}))};const prepare=t.prepareTargets;t.prepareTargets=async ctx=>{if(await prepare(ctx)===false)return false;const list=(ctx.src.meta.fantasticModesV90||={})[ctx.g.turnNo]||=[];if(list.includes(ctx.mode))return false;list.push(ctx.mode);return true;};break;}
-    case 'Varolz, the Scar-Striped':script.grantsGraveyardAbility={filter:(g,s,c,p)=>active(s)&&s.ctrl===p&&c.is('Creature')&&!!c.def.cost,make:(g,s,c,p)=>({label:'Scavenge',cost:c.def.cost,sorcery:true,targets:[M.T.creature()],exileSelf:true,run:ctx=>H.runGenericEffect(ctx,{action:'counters',kind:'+1/+1',target:0,n:Math.max(0,ctx.graveyardSourcePower||0)})})};a({sacN:1,sacFilter:target('creature','you',{excludeSelf:true})},'varolz-regen');break;
+    case 'The Fantastic Four':{const t=tr(['etb','cast'],(g,s,d)=>d.so?d.player===s.ctrl&&[d.card.power,d.card.toughness,g.stackSpellManaValue(d.so)].includes(4):d.card===s,'fantastic');t.modes={list:['Create a 0/4 Wall','Deal 3 damage to each opponent','Two +1/+1 counters','Draw a card'].map((label,index)=>({label,targets:index===2?H.genericTargetSpecs([target('creature')],[E('fantastic')]):[],cond:(g,s)=>!s.meta.fantasticModesV90?.[g.turnNo]?.includes(index)}))};const prepare=t.prepareTargets;t.prepareTargets=async ctx=>{if(await prepare(ctx)===false)return false;const list=(ctx.src.meta.fantasticModesV90||={})[ctx.g.turnNo]||=[];if(list.includes(ctx.mode))return false;list.push(ctx.mode);return true;};break;}
+    case 'Varolz, the Scar-Striped':script.grantsGraveyardAbility={filter:(g,s,c,p)=>active(s)&&s.ctrl===p&&c.is('Creature')&&!!c.def.cost,make:(g,s,c,p)=>({label:'Scavenge',cost:c.def.cost,sorcery:true,targets:[M.T.creature()],exileSelf:true,run:ctx=>H.runGenericEffect(ctx,{action:'counter',counter:'+1/+1',target:0,n:Math.max(0,ctx.graveyardSourcePower||0)})})};a({sacN:1,sacFilter:target('creature','you',{excludeSelf:true})},'varolz-regen');break;
     case 'Valgavoth, Terror Eater':script.ward={oraclePaymentV16:{kind:'sacrifice',zone:'battlefield',n:3,filter:target('permanent','you',{excludedTypes:['Land']})},labelV16:'Sacrifice three nonland permanents'};script.v90Valgavoth=true;break;
     case 'Tinybones, Bauble Burglar':tr('discarded',(g,s,d)=>d.player!==s.ctrl,'tinybones');a({mana:'{3}{B}',tap:true},'tinybones-discard',[],{sorceryOnly:true});break;
     case 'Lurrus of the Dream-Den':script.companionV90='lurrus';break;
@@ -100,7 +100,7 @@
     case 'Rosheen, Roaring Prophet':etb('rosheen-mill');h.mana.push({cost:{tap:true},manual:true,possibleProduce:[{C:2}],handRevealV20:{filter:(g,c)=>c.def.cost?.includes('{X}'),produce:{C:2}},produce:(g,s,p)=>[{C:2*p.hand.filter(c=>c.def.cost?.includes('{X}')).length}],restrictAbilities:true,restrict:(g,a)=>a?.isAbility?!!a.cdkCostHasX:!!a?.card&&g.castDefinition(a.card,a.castOpts||{}).cost?.includes('{X}')});break;
     case 'Casey & Raph, Hotheads':{const t=etb('casey'),sets=[[0],[1],[0,1]];t.modes={list:sets.map(modes=>({label:modes.map(i=>i===0?'Exile a top card for free play':'Create two Treasures').join('; '),targets:H.genericTargetSpecs(modes.map((i,n)=>target('player','any',{differentFromAllPrevious:n>0})),[E('casey')])}))};const prepare=t.prepareTargets;t.prepareTargets=async ctx=>{if(await prepare(ctx)===false)return false;ctx.caseyModesV90=sets[ctx.mode].slice();return true;};break;}
     case 'Satoru Umezawa':tr('abilityActivated',(g,s,d)=>d.player===s.ctrl&&d.ability?.ninjutsu,'satoru-look',[],{onceEachTurn:true});break;
-    case 'Emrakul, the Promised End':script.selfCostAdjust=(g,c,p)=>-typesIn(p.graveyard).size;tr('cast',self,'emrakul-control',[target('player','opponent')]);break;
+    case 'Emrakul, the Promised End':script.selfCostAdjust=(g,c,p)=>-typesIn(p.graveyard).size;tr('cast',self,'emrakul-control',[target('player','opponent')],{zone:'stack'});break;
     case "Tolsimir, Midnight's Light":etb('tolsimir-voja');tr('attacks',(g,s,d)=>d.card.ctrl===s.ctrl&&d.card.hasSub('Wolf')&&g.combat?.attackers?.includes(s),'tolsimir-block',[target('creature','opponent')]);break;
     case "Thrasta, Tempest's Roar":script.selfCostAdjust=(g,c,p)=>-3*(g.players.reduce((n,q)=>n+(q.turnState.spellsCast||0),0));stat((g,s)=>{s.cur.trampleOverWalkersV90=true;if(s.meta._enteredTurn===g.turnNo)s.cur.kw.add('hexproof');});break;
     case 'Ian Malcolm, Chaotician':tr('draw',(g,s,d)=>d.nth===2,'ian-exile');break;
@@ -186,7 +186,7 @@
     case 'sanar':{const colors=[...new Set(g.bf().filter(x=>x.ctrl===p).flatMap(x=>x.colors))],n=colors.length,cards=[];let count=0;for(const card of p.library.slice().reverse()){if(count>=n)break;cards.push(card);if(!card.is('Land'))count++;}const rows=cards.map(lock);await look(ctx,cards,'reveal');const selected=[];for(const color of colors){const [card]=await pick(ctx,rows.filter(current).map(r=>r.card).filter(x=>x.colors.includes(color)&&!selected.includes(x)),0,1,p,'Exile a '+color+' card?');if(card)selected.push(card);}const exiled=await exile(ctx,selected);M.shuffle(p.library,g.rnd);grant(ctx,exiled,{duration:'eot',spellsOnly:true});break;}
     case 'noctis-attach':{const host=subjects(1)[0];if(c&&host&&await yes(ctx,'Attach this Equipment?')&&g.legalEntryAttachment(c,host,p))await g.attach(c,host);break;}
     case 'noctis-exile':if(same(ctx)){const rows=(await exile(ctx,[s])).map(lock),owner=s.owner;delay(ctx,'declareAttackersStepV82',rows,async(next,left)=>{for(const r of left){await g.putPermanentOntoBattlefield(r.card,r.card.owner,{tapped:true,chooseAttacking:(game,entrant)=>game.chooseAttackingDestination(owner,null,entrant,s.name)});if(r.card.zone==='battlefield'){const record=lock(r.card);g.untilEffects.push({expires:'combat',apply:()=>{if(current(record))record.card.cur.unblockable=true;}});g.recalc();}}},(game,d)=>d.player===owner);}break;
-    case 'mizzix':{const so=getEventSpell(ctx);if(!g.stack.includes(so)||!await pay(ctx,'{1}{U/R}'))break;let oracleDefinition=so.oracleDefinition||g.castDefinition(so.card,so.castOpts||{});if(!g.isInstantSorcerySpell(so)){const sacrifice=H.compileGenericTrigger({kind:'generic-trigger',event:'endStep',eventFilter:null,effects:[{action:'sacrifice-self'}],targets:[],optional:false,contract:'generic-trigger-effect'});const prior=sacrifice.filter;sacrifice.filter=(game,source,data)=>prior(game,source,data)&&data.player===source.ctrl;oracleDefinition={...oracleDefinition,kws:[...new Set([...(oracleDefinition.kws||[]),'haste'])],triggers:[...(oracleDefinition.triggers||[]),sacrifice]};}await g.copySpell(so,p,{mayNewTargets:true,oracleDefinition});break;}
+    case 'mizzix':{const so=getEventSpell(ctx);if(!g.stack.includes(so)||!await pay(ctx,'{1}{U/R}'))break;let oracleDefinition=so.oracleDefinition||g.castDefinition(so.card,so.castOpts||{});if(!g.isInstantSorcerySpell(so)){const sacrifice=H.compileGenericTrigger({kind:'generic-trigger',event:'endStep',eventFilter:null,effects:[{action:'sacrifice-source'}],targets:[],optional:false,contract:'generic-trigger-effect'});const prior=sacrifice.filter;sacrifice.filter=(game,source,data)=>prior(game,source,data)&&data.player===source.ctrl;oracleDefinition={...oracleDefinition,kws:[...new Set([...(oracleDefinition.kws||[]),'haste'])],triggers:[...(oracleDefinition.triggers||[]),sacrifice]};}await g.copySpell(so,p,{mayNewTargets:true,oracleDefinition});break;}
     case 'krang-exile':for(const q of g.apnapFrom(g.turnPlayer).filter(x=>x!==p&&!x.lost)){while(q.library.length){const card=q.library.at(-1),nonland=!card.is('Land'),cards=await exile(ctx,[card]);link(ctx,cards);if(nonland||card.zone==='library')break;}}break;
     case 'krang-cast':await M.BOM.immediate(ctx,linked(g,s,ctx.sourceZoneVersion),{free:true});break;
     case 'triad-emblem':p.emblems.push({name:'The Capitoline Triad emblem',v90Triad:true,source:s,timestamp:g.nextOracleTimestamp()});g.recalc();break;
@@ -234,7 +234,7 @@
     case 'orcus':{const n=ctx.data.v90CastX??ctx.oracleSourceCapture?.castX??s.castMeta?.x??ctx.x??0;if(ctx.mode===0){for(const card of g.creatures())if(card!==s||!same(ctx))M.E.pumpUntilEOT(g,card,-n,-n,[]);await g.loseLife(p,n,s.name);}else{const cards=subjects(0);if(cards.length>n||cards.reduce((sum,x)=>sum+x.mv,0)>n)throw Error('Orcus creature targets exceed X');await g.withBattlefieldEntryBatch(async()=>{for(const card of cards){await g.putPermanentOntoBattlefield(card,p);if(card.zone==='battlefield')M.E.pumpUntilEOT(g,card,0,0,['haste']);}});}break;}
     case 'grolnok-mill':await g.mill(p,3,s);break;
     case 'grolnok-exile':{const card=ctx.data.card;if(card.zone==='graveyard'&&card.zoneVersion===ctx.data.v90GraveVersion){const cards=await exile(ctx,[card]);for(const x of cards)await g.putCountersV91(x,'croak',1,{by:p,effect:true});}break;}
-    case 'carnage':if(c){await g.putPermanentOntoBattlefield(c,p);if(c.zone==='battlefield'){const r=lock(c);g.untilEffects.push({expires:'permanent',apply:()=>{if(current(r))c.cur.mustAttack=true;}});await H.runGenericEffect({...ctx,src:c,sourceZoneVersion:c.zoneVersion},{action:'grant-operation',target:'self',duration:'object-v10',operation:{kind:'generic-trigger',event:'combatDamageToPlayer',eventFilter:'self',effects:[{action:'sacrifice-self'}],targets:[],optional:false,contract:'generic-trigger-effect'}});g.recalc();}}break;
+    case 'carnage':if(c){await g.putPermanentOntoBattlefield(c,p);if(c.zone==='battlefield'){const r=lock(c);g.untilEffects.push({expires:'permanent',apply:()=>{if(current(r))c.cur.mustAttack=true;}});await H.runGenericEffect({...ctx,src:c,sourceZoneVersion:c.zoneVersion},{action:'grant-operation',target:'self',duration:'object-v10',operation:{kind:'generic-trigger',event:'combatDamageToPlayer',eventFilter:'self',effects:[{action:'sacrifice-source'}],targets:[],optional:false,contract:'generic-trigger-effect'}});g.recalc();}}break;
     case 'wonder-grow':if(same(ctx))await g.putCountersV91(s,'+1/+1',2,{by:p,effect:true});break;
     case 'cloak-dagger':{const q=c,creature=subjects(1)[0];if(!q)break;await look(ctx,q.hand.slice(),'reveal',q);if(!same(ctx))break;const pool=[...q.hand.filter(x=>!x.is('Land')),...(creature&&creature.ctrl===q?[creature]:[])],[card]=await pick(ctx,pool,0,1,p,'Exile a nonland hand card or the chosen creature');if(card&&same(ctx)){(g.oracleExileDurations||=[]).push({source:s,sourceZoneVersion:ctx.sourceZoneVersion,cards:[{card,zoneVersion:card.zoneVersion+1}],returnZone:card===creature?'battlefield':'hand'});await exile(ctx,[card]);}}break;
     case 'ketramose':await g.draw(p,1,s);await g.loseLife(p,1,s.name);break;
@@ -397,7 +397,7 @@
  // underlying copiable definition rather than the exchanged text.
  const textDefinition=M.C1719.textDefinition;M.C1719.textDefinition=function(c){textDefinition(c);const row=c.meta.textBoxV90;if(row?.version!==c.zoneVersion)return;const base=c.def.v90TextBase||c.def,next={...base};for(const key of Object.keys(next))if(!textCharacteristics.has(key))delete next[key];Object.assign(next,row.box);next.v90TextBase=base;c.def=next;};
  const tokenDefinition=M.OracleV8Faces.copyTokenDefinition;M.OracleV8Faces.copyTokenDefinition=function(c,modify){if(!c?.def?.v90TextBase)return tokenDefinition(c,modify);const view=Object.create(c,{def:{value:c.def.v90TextBase}});return tokenDefinition(view,modify);};
- const recalc=G.recalc;G.recalc=function(...args){this.untilEffects=this.untilEffects.filter(row=>!row.v90Attachment||(current(row.v90Attachment.ar)&&current(row.v90Attachment.hr)&&row.v90Attachment.ar.card.attachedTo===row.v90Attachment.hr.card.iid));this.untilEffects=this.untilEffects.filter(row=>!row.v90Blight||(row.v90Blight.card.zone==='battlefield'&&row.v90Blight.card.zoneVersion===row.v90Blight.version&&(row.v90Blight.card.counters.blight||0)>0));for(const row of this.untilEffects)if(row.v90Rex){const c=row.v90Rex.card;row.types=['Artifact',...(c.meta.crewedTurn===this.turnNo?['Creature']:[])];}const out=recalc.apply(this,args);let changed=false;this.untilEffects=this.untilEffects.filter(row=>{if(!row.v90Triad)return true;const c=this.byIid(row.iid),valid=c?.zone==='battlefield'&&c.zoneVersion===row.zoneVersion&&c.ctrl===row.v90Triad&&c.is('Creature');if(!valid)changed=true;return valid;});for(const p of this.players)for(const emblem of p.emblems||[])if(emblem.v90Triad)for(const c of this.creatures(p))if(!this.untilEffects.some(row=>row.v90Triad===p&&row.iid===c.iid&&row.zoneVersion===c.zoneVersion&&row.timestamp===emblem.timestamp)){this.untilEffects.push({kind:'oracleBasePT',expires:'object',iid:c.iid,zoneVersion:c.zoneVersion,timestamp:emblem.timestamp,power:9,toughness:9,v90Triad:p});changed=true;}if(changed)recalc.apply(this,args);for(const c of this.battlefield||[])if(c.commander&&c.def.v90Faceless&&c.meta.colorsV87?.length===1)c.cur.colors=c.meta.colorsV87.slice();return out;};
+ const recalc=G.recalc;G.recalc=function(...args){this.untilEffects=this.untilEffects.filter(row=>!row.v90Attachment||(current(row.v90Attachment.ar)&&current(row.v90Attachment.hr)&&row.v90Attachment.ar.card.attachedTo===row.v90Attachment.hr.card.iid));this.untilEffects=this.untilEffects.filter(row=>!row.v90Blight||(row.v90Blight.card.zone==='battlefield'&&row.v90Blight.card.zoneVersion===row.v90Blight.version&&(row.v90Blight.card.counters.blight||0)>0));for(const row of this.untilEffects)if(row.v90Rex){const c=row.v90Rex.card;row.types=['Artifact',...(c.meta.crewedTurn===this.turnNo?['Creature']:[])];}const out=recalc.apply(this,args);let changed=false;this.untilEffects=this.untilEffects.filter(row=>{if(!row.v90Triad)return true;const c=this.byIid(row.iid),valid=c?.zone==='battlefield'&&c.zoneVersion===row.zoneVersion&&c.ctrl===row.v90Triad&&c.is('Creature');if(!valid)changed=true;return valid;});for(const p of this.players)for(const emblem of p.emblems||[])if(emblem.v90Triad)for(const c of this.creatures(p))if(!this.untilEffects.some(row=>row.v90Triad===p&&row.iid===c.iid&&row.zoneVersion===c.zoneVersion&&row.timestamp===emblem.timestamp)){this.untilEffects.push({kind:'oracleBasePT',expires:'object',iid:c.iid,zoneVersion:c.zoneVersion,timestamp:emblem.timestamp,power:9,toughness:9,v90Triad:p});changed=true;}if(changed)recalc.apply(this,args);for(const c of this.battlefield||[])if(c.cur&&c.commander&&c.def.v90Faceless&&c.meta.colorsV87?.length===1)c.cur.colors=c.meta.colorsV87.slice();return out;};
  const castDefinition=G.castDefinition;G.castDefinition=function(c,a={}){const def=castDefinition.call(this,c,a);if(a.v90Mode!=='mavinda')return def;const previous=def.selfTargetCostAdjust;return {...def,selfTargetCostAdjust:(g,card,p,opts)=>{const prior=previous?.(g,card,p,opts)||0,refs=opts.targets?.flat(Infinity),tax=refs&&!refs.some(x=>x?.zone==='battlefield'&&x.ctrl===p&&x.is('Creature'))?8:0;return typeof prior==='object'?{...prior,generic:(prior.generic||0)+tax}:prior+tax;}};};
  const abilityHaste=M.C21Rules.abilityHaste;M.C21Rules.abilityHaste=(g,c)=>abilityHaste(g,c)||sources(g,'Dynaheir, Invoker Adept',c.ctrl).some(s=>s!==c);
  const connive=G.connive;G.connive=async function(c,n=1){if(c?.zone==='battlefield')for(const s of sources(this,'Leader, Super-Genius',c.ctrl))await this.draw(c.ctrl,1,s);return connive.call(this,c,n);};
@@ -423,9 +423,58 @@
  // remain independent of lifegain, replacement effects and turn totals.
  async function lifeBatch(g,run){if(g.v90LifeBatch)return run();const rows=new Map();g.v90LifeBatch=rows;let result;try{result=await run();}finally{g.v90LifeBatch=null;}if(rows.size)await g.emit('lifeLossGroupV90',{players:[...rows].map(([player,n])=>({player,n}))});return result;}
  const lossOpponents=G.loseLifeOpponents;G.loseLifeOpponents=function(...args){return lifeBatch(this,()=>lossOpponents.apply(this,args));};
- const damageBatch=G.damageBatch;G.damageBatch=function(...args){return lifeBatch(this,async()=>{const previous=this.v90DamageBatch,rows=[];this.v90DamageBatch=rows;let result;try{result=await damageBatch.apply(this,args);}finally{this.v90DamageBatch=previous;}if(previous)previous.push(...rows);else await emitExcess(this,rows);return result;});};
- const damageResult=G.recordDamageResult;G.recordDamageResult=function(src,c,n,opts){if(n>0){const snap=opts._damageBatch?.snapshots.get(src)||src?._oracleDamageSnapshot||(src?.def?this.snapshot(src,false):null),targetSnap=c instanceof M.CardInst?this.snapshot(c,false):null,thresholds=[];if(c.is?.('Creature')){const remaining=Math.max(0,this.lethalDamageThreshold(c)-c.damage);thresholds.push(this.damageSourceTrait(src,'deathtouch',opts)?Math.min(1,remaining):remaining);}if(c.is?.('Planeswalker'))thresholds.push(Math.max(0,c.counters.loyalty||0));const lethal=thresholds.length?Math.min(...thresholds):null;const record={turn:this.turnNo,target:c,targetVersion:c.zoneVersion,targetController:targetSnap?.ctrl,n,excess:lethal===null?0:Math.max(0,n-lethal),controller:snap?.ctrl||src?.ctrl,spell:src?.zone==='stack'||snap?.types?.some(t=>['Instant','Sorcery'].includes(t)),subtypes:snap?.subtypes||[]};(this.oracleDamageHistoryV90||=[]).push(record);if(this.v90DamageBatch)this.v90DamageBatch.push(record);}return damageResult.call(this,src,c,n,opts);};
- async function emitExcess(g,rows){const groups=new Map();for(const r of rows)if(r.excess>0){const key=r.target.iid+':'+r.targetVersion,old=groups.get(key);if(old)old.n+=r.excess;else groups.set(key,{turn:g.turnNo,target:r.target,targetVersion:r.targetVersion,targetController:r.targetController,n:r.excess});}for(const row of groups.values()){row.records=(g.oracleDamageHistoryV90||[]).filter(r=>r.turn===g.turnNo&&r.target===row.target&&r.targetVersion===row.targetVersion);(g.oracleExcessDamageV90||=[]).push(row);await g.emit('excessDamageV90',row);}}
+ const damageBatch=G.damageBatch;
+ G.damageBatch=function(...args){return lifeBatch(this,()=>damageBatch.apply(this,args));};
+ // Single-target burn can bypass damageBatch. Keep one cohort per damage
+ // instruction, with its pre-damage characteristics, until triggers are queued.
+ async function withExcess(g,run){
+  if(g.v90DamageBatch)return run();
+  const rows=[];g.v90DamageBatch=rows;
+  let result;
+  try{result=await run();}finally{g.v90DamageBatch=null;}
+  if(rows.length)await emitExcess(g,rows);
+  return result;
+ }
+ const together=G.withOracleDamageBatch,damageCreature=G.damageCreature;
+ G.withOracleDamageBatch=function(run){return withExcess(this,()=>together.call(this,run));};
+ G.damageCreature=async function(src,target,n,opts={}){
+  if(this.v90DamageBatch||n<=0||target.zone!=='battlefield'||target.phasedOut)return damageCreature.call(this,src,target,n,opts);
+  const result=await withExcess(this,()=>damageCreature.call(this,src,target,n,{...opts,deferSBA:true}));
+  if(!opts.deferSBA)await this.checkSBA();
+  return result;
+ };
+ const damageResult=G.recordDamageResult;
+ G.recordDamageResult=function(src,c,n,opts){
+  if(n>0&&this.v90DamageBatch&&(c.is?.('Creature')||c.is?.('Planeswalker'))){
+   const snap=opts._damageBatch?.snapshots.get(src)||src?._oracleDamageSnapshot||(src?.def?this.snapshot(src,false):null);
+   let lethal=Infinity;
+   if(c.is('Creature')){
+    lethal=Math.max(0,this.lethalDamageThreshold(c)-c.damage);
+    if(this.damageSourceTrait(src,'deathtouch',opts))lethal=Math.min(1,lethal);
+   }
+   if(c.is('Planeswalker'))lethal=Math.min(lethal,Math.max(0,c.counters.loyalty||0));
+   const record={turn:this.turnNo,target:c,targetVersion:c.zoneVersion,targetController:c.ctrl,n,excess:Math.max(0,n-lethal),
+    controller:snap?.ctrl||src?.ctrl,spell:src?.zone==='stack'||snap?.types?.some(t=>['Instant','Sorcery'].includes(t)),subtypes:snap?.subtypes||[]};
+   if(this.oracleDamageHistoryV90?.[0]?.turn!==this.turnNo)this.oracleDamageHistoryV90=[];
+   this.oracleDamageHistoryV90.push(record);
+   if(record.excess>0)this.v90DamageBatch.push(record);
+  }
+  return damageResult.call(this,src,c,n,opts);
+ };
+ async function emitExcess(g,rows){
+  const groups=new Map();
+  for(const r of rows){
+   const key=r.target.iid+':'+r.targetVersion,old=groups.get(key);
+   if(old)old.n+=r.excess;
+   else groups.set(key,{turn:g.turnNo,target:r.target,targetVersion:r.targetVersion,targetController:r.targetController,n:r.excess});
+  }
+  if(g.oracleExcessDamageV90?.[0]?.turn!==g.turnNo)g.oracleExcessDamageV90=[];
+  for(const row of groups.values()){
+   row.records=g.oracleDamageHistoryV90.filter(r=>r.target===row.target&&r.targetVersion===row.targetVersion);
+   g.oracleExcessDamageV90.push(row);
+   await g.emit('excessDamageV90',row);
+  }
+ }
  const fight=G.fight;G.fight=async function(...args){const previous=this.v90FightBatch;this.v90FightBatch={};try{return await fight.apply(this,args);}finally{this.v90FightBatch=previous;}};
  const emit=G.emit;G.emit=async function(event,d){if(event==='fight'&&this.v90FightBatch)d.oracleBatch=this.v90FightBatch;if(event==='lifeLost'&&!this._damageEventQueue){if(this.v90LifeBatch)this.v90LifeBatch.set(d.player,(this.v90LifeBatch.get(d.player)||0)+d.n);else{const result=await emit.call(this,event,d);await this.emit('lifeLossGroupV90',{players:[{player:d.player,n:d.n}]});return result;}}
   if(event==='etb'){d.v90CastX=d.card.castMeta?.x||0;d.v90Multikicker=d.card.castMeta?.alt?.oracleRepeatedAdditionalV24||0;d.v90WaterbendPaid=!!d.card.castMeta?.alt?.v90WaterbendPaid;}

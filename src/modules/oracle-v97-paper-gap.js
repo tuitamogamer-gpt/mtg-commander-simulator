@@ -138,7 +138,7 @@
     case "Tyrant's Choice":{const ballots=await M.VN.vote(ctx,[{key:'death',label:'Death'},{key:'torture',label:'Torture'}]),votes={death:ballots.filter(r=>r.key==='death').length,torture:ballots.filter(r=>r.key==='torture').length};if(votes.death>votes.torture){for(const q of players(g,p).filter(q=>q!==p)){const [card]=await pick(ctx,g.creatures(q).filter(c=>g.canSacrifice(c)),1,1,q,'Choose a creature to sacrifice');if(card)await g.sacrifice(q,card);}}else for(const q of players(g,p).filter(q=>q!==p))await g.loseLife(q,4,s);break;}
     case 'Winter Blast':{const cards=subjects(ctx);for(const c of cards)g.tap(c);await damage(ctx,cards.filter(c=>c.kw('flying')),2);break;}
     case 'Word of Command':if(c)await command(ctx,c);break;
-    case 'Word of Undoing':if(c){const cards=[c,...g.bf().filter(a=>a.hasSub('Aura')&&a.colors.includes('W')&&a.owner===p&&a.attachedTo===c.iid)];for(const card of cards)await g.move(card,'hand');}break;
+    case 'Word of Undoing':if(c){const cards=[c,...g.bf().filter(a=>a.hasSub('Aura')&&a.colors.includes('W')&&a.owner===p&&a.attachedTo===c.iid)];await g.bounceMany(cards);}break;
     case "Yawgmoth's Will":g.untilEffects.push({kind:'yawgmothV97',player:p,source:s,expires:'eot'});break;
     default:throw Error('Missing v97 executable spell: '+n);
    }

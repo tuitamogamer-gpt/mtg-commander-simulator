@@ -136,6 +136,26 @@ try {
   assert.equal(await page.evaluate(() => MTG.playerPreferences().playmat), 'cinder');
   await page.waitForFunction(() => document.querySelector('.cardbackheroimage').src.startsWith('blob:'));
   view = await picker();
+  await page.locator('[data-card-back="harbor"]').click();
+  await page.waitForFunction(previous=>{
+    const hero=document.querySelector('.cardbackheroimage');
+    return hero.dataset.frame==='harbor' && hero.complete && hero.src.startsWith('blob:') &&
+      [...document.querySelectorAll('.cardbacktablesleeve')].every(image=>image.src.startsWith('blob:') &&
+        !previous.includes(image.getAttribute('src')) && image.complete && image.naturalWidth===600);
+  },view.seats);
+  view=await picker();
+  assert.equal(view.hero,view.mine);
+  assert.equal(new Set(view.seats).size,4);
+  await page.locator('.cardbackcaption .matchart').click();
+  assert.equal(await page.locator('#game').getAttribute('data-playmat'),'harbor');
+  await page.mouse.move(0,0);
+  await page.screenshot({path:`${output}/harbor-picker.png`});
+  await page.keyboard.press('Escape');
+  await page.locator('.cardbackpicker').waitFor({state:'hidden'});
+  if (await page.locator('.experiencesettings').count()) await page.keyboard.press('Escape');
+  await composed();
+  await page.screenshot({path:`${output}/harbor-table.png`});
+  await page.locator('.ct-library-stack').click();
   await page.locator('[data-card-back="astral"]').click();
   assert.equal(await page.evaluate(() => document.activeElement.dataset.cardBack), 'astral');
   await page.waitForFunction(previous => {

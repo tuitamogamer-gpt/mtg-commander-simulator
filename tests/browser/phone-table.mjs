@@ -33,13 +33,21 @@ async function table(width, height, {scale = 2, motion = false} = {}) {
   await page.goto(`http://127.0.0.1:${server.address().port}`);
   await page.locator('[data-menu-action="solo"]').first().click();
   await page.locator('.deckentry').first().waitFor({timeout: 120000});
+  // Chromium only emits layerTreeDidChange on a compositor commit. Attach
+  // before the board is drawn so an idle table can also be measured.
+  const graphics = {layers:[]};
+  if (motion) {
+    const cdp = await context.newCDPSession(page);
+    cdp.on('LayerTree.layerTreeDidChange', event => { if (event.layers) graphics.layers = event.layers; });
+    await cdp.send('LayerTree.enable');
+  }
   await page.addScriptTag({content: fixture});
   await page.locator('#game .promptbar .ptext').first().waitFor();
   await page.evaluate(() => {
     window.__pending = _ui.pending;
     window.__box = selector => { const node = typeof selector === 'string' ? document.querySelector(selector) : selector; return node && node.getClientRects().length ? node.getBoundingClientRect().toJSON() : null; };
   });
-  return {context, page};
+  return {context, page, graphics};
 }
 const samePending = page => page.evaluate(() => _ui.pending === window.__pending);
 
@@ -282,13 +290,10 @@ try {
   // ── Graphics memory at device pixel ratio 3 (DESIGN.md, phones). ──
   {
     // With motion, as a game is played: the idle animations are part of the count.
-    const {context, page} = await table(390, 844, {scale: 3, motion: true});
+    const {context, page, graphics} = await table(390, 844, {scale: 3, motion: true});
     await page.waitForTimeout(2500);
-    const cdp = await context.newCDPSession(page);
-    let layers = [];
-    cdp.on('LayerTree.layerTreeDidChange', event => { if (event.layers) layers = event.layers; });
-    await cdp.send('LayerTree.enable');
-    for (let i = 0; i < 20 && !layers.length; i++) await page.waitForTimeout(150);
+    for (let i = 0; i < 20 && !graphics.layers.length; i++) await page.waitForTimeout(150);
+    const {layers} = graphics;
     const drawn = layers.filter(layer => layer.drawsContent);
     const megabytes = drawn.reduce((sum, layer) => sum + layer.width * layer.height * 9 * 4, 0) / 1048576;
     // The document itself is one screen. No other layer may come near it: the

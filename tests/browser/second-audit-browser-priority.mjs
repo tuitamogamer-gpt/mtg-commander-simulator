@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve,join,relative} from 'node:path';
 import express from 'express';
+import {privateTables, openSoloDeckPicker} from './helpers/solo-app.mjs';
 const {chromium}=await import(process.env.PLAYWRIGHT_MODULE||'playwright');
 const root=fileURLToPath(new URL('../../',import.meta.url));
 const sourceRoot=resolve(process.env.AUDIT_SOURCE_ROOT||root);
@@ -25,7 +26,7 @@ function fingerprint(){
   return {inventorySha256:createHash('sha256').update(JSON.stringify(inventory)).digest('hex'),inventory};
 }
 const sourceBefore=fingerprint(),driverSha256=createHash('sha256').update(readFileSync(fileURLToPath(import.meta.url))).digest('hex');
-const server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).get('/',(req,res)=>res.sendFile(indexPath)).use('/assets',express.static(assetRoot)).use(express.static(sourceRoot)).listen(0,'127.0.0.1');
+const server=express().get('/api/ws', privateTables).use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).get('/',(req,res)=>res.sendFile(indexPath)).use('/assets',express.static(assetRoot)).use(express.static(sourceRoot)).listen(0,'127.0.0.1');
 await once(server,'listening');
 const browser=await chromium.launch({headless:true,...(process.env.CHROMIUM_EXECUTABLE?{executablePath:process.env.CHROMIUM_EXECUTABLE}:{})});
 const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true,reducedMotion:'reduce'});
@@ -185,7 +186,7 @@ async function run(s){
 }
 let failure=null;
 try{
-  await page.goto(`http://127.0.0.1:${server.address().port}/`);await page.locator('[data-menu-action="solo"]').first().click();await page.waitForFunction(()=>window.MTG?.DEFS?.['Giant Growth'],null,{timeout:90000});
+  await page.goto(`http://127.0.0.1:${server.address().port}/`);await openSoloDeckPicker(page);await page.waitForFunction(()=>window.MTG?.DEFS?.['Giant Growth'],null,{timeout:90000});
   for(const s of scenarios.filter(s=>!process.env.AUDIT_SCENARIO||new RegExp(process.env.AUDIT_SCENARIO).test(s.label))){
     try{await run(s);}catch(e){const receipt=await state().catch(()=>null);caseFailures.push({label:s.label,error:e.stack,state:receipt});await shot(`${s.label}-failure`).catch(()=>{});console.error(`FAIL ${s.label}: ${e.stack}`);}
   }

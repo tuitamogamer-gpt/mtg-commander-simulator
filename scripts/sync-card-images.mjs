@@ -11,6 +11,9 @@ const cardsDir = path.join(root, 'assets', 'cards');
 const artDir = path.join(cardsDir, 'art');
 const manifestPath = path.join(root, 'src', 'card-images.js');
 const force = process.argv.includes('--force');
+// Original artwork supplied with the simulator. Keep these local, even
+// during an explicit refresh of the rest of the image manifest.
+const localTokens = new Map([['Map', './assets/cards/map-astral-harbor.webp']]);
 const API_HEADERS = {
   Accept: 'application/json;q=0.9,*/*;q=0.8',
   'User-Agent': 'MTGCommanderSimulator/0.1 (local card image sync)',
@@ -250,6 +253,12 @@ async function main() {
   const tokenNames = new Set(Object.values(MTG.TOKENS || {}).flatMap(token => [token?.name,token?.tokenImageName]).filter(Boolean).map(name=>faceName(name).replace(/ Token$/,'')));
   const tokenPrints = new Map(Object.entries(MTG.TOKEN_IMG || {}).filter(([name]) => tokenNames.has(name)));
   const names = new Set([...activeNames, ...tokenNames]);
+  for (const [name,local] of localTokens) {
+    if (!tokenNames.has(name)) continue;
+    await fsp.access(path.resolve(root,local));
+    names.delete(name);
+    tokenPrints.delete(name);
+  }
   const namedLookups = new Set([...names].filter(name => !tokenPrints.has(name)));
 
   await fsp.mkdir(artDir, { recursive: true });
@@ -261,7 +270,7 @@ async function main() {
   const resolved = new Map(namedCards);
   for (const [name, card] of tokenCards) resolved.set(name, card);
   const missing = [...names].filter(name => !resolved.has(name) || !imageURI(resolved.get(name), 'normal')).sort();
-  const cardPaths = new Map();
+  const cardPaths = new Map([...localTokens].filter(([name]) => tokenNames.has(name)));
   const artPaths = new Map();
   const jobs = [];
 

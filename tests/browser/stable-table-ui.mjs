@@ -117,7 +117,24 @@ try {
     const expanded = await geometry();
     receipt.geometry.push({width, before, expanded, visibleNames: names});
     await screenshot(`review-${width}`);
-    if (width > 900) assertGeometry(before, expanded, `${width}px Proceed review`);
+    if (width > 900) {
+      assertGeometry(before, expanded, `${width}px Proceed review`);
+      const toggle=page.locator('.ct-review-toggle');
+      await toggle.focus();
+      await page.keyboard.press('Enter');
+      await page.locator('#game.ct-review-docked').waitFor();
+      await screenshot(`docked-${width}`);
+      assertGeometry(before,await geometry(),`${width}px docked review`);
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      assert.equal(await toggle.evaluate(el=>el===document.activeElement),true);
+      assert.equal(await page.evaluate(()=>__stableAnswer),null);
+      await page.evaluate(()=>_ui.render());
+      assert.equal(await toggle.getAttribute('aria-expanded'),'false');
+      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+      assert.equal(await page.evaluate(()=>__stableAnswer),null);
+      assertGeometry(before,await geometry(),`${width}px restored review`);
+    } else assert.equal(await page.locator('.ct-review-toggle:visible').count(),0);
     assert.deepEqual(names, [], 'Loaded battlefield and hand art have no repeated name overlays');
     await page.locator('.actionstage .pbtn.primary').focus();
     await page.keyboard.press('Enter');

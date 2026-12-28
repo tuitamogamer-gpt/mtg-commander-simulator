@@ -325,7 +325,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return ordered.length === steps.length ? ordered : null;
   }
 
-  function manaActivationResourcePlan(game, player, steps, fixedAssignments, protectedSacrifices = [], excludedTaps = [], reservedCounters = [], reservedMill = 0, lifeOptions = {}) {
+  function manaActivationResourcePlan(game, player, steps, fixedAssignments, protectedSacrifices = [], excludedTaps = [], reservedCounters = [], reservedMill = 0, lifeOptions = {}, sacrificeCheck = card => game.canSacrificeCost(card)) {
     const protectedCards = new Set(protectedSacrifices);
     const reserved = new Set(protectedSacrifices);
     const tapped = new Set();
@@ -351,7 +351,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         tapped.add(card);
       }
       if (cost.sacSelf || cost.exileSelf) {
-        if (reserved.has(card) || cost.sacSelf && !game.canSacrificeCost(card) ||
+        if (reserved.has(card) || cost.sacSelf && !sacrificeCheck(card) ||
             cost.exileSelf && (card.zone !== 'battlefield' || card.ctrl !== player)) return null;
         reserved.add(card);
       }
@@ -432,7 +432,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const groups = sacrificeGroups.map(group => ({
       ...group,
       candidates: game.bf().filter(candidate => candidate.ctrl === player && !reserved.has(candidate) &&
-        game.canSacrificeCost(candidate) && group.filter(candidate) &&
+        sacrificeCheck(candidate) && group.filter(candidate) &&
         (!fixedAssignments || (fixedAssignments.get(group.step) || []).includes(candidate))),
     })).concat(tapGroups.map(group => ({
       ...group,
@@ -684,10 +684,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const out = [];
     for (const c of this.bf()) {
       if (c.cur?.activationDisabled) continue;
-      const ownMana = !c.cur?.abilitiesDisabled&&c.def.mana ? (Array.isArray(c.def.mana) ? c.def.mana : [c.def.mana]) : [];
-      const mm = ownMana.concat(c.cur && c.cur.extraMana || []);
-      if (!mm) continue;
-      const list = mm;
+      const printed = !c.cur?.abilitiesDisabled && c.def.mana;
+      const extra = c.cur?.extraMana;
+      const hasExtra = Array.isArray(extra) ? extra.length > 0 : !!extra;
+      if (!printed && !hasExtra) continue;
+      const ownMana = printed ? (Array.isArray(printed) ? printed : [printed]) : [];
+      const list = hasExtra ? ownMana.concat(extra) : ownMana;
       for (const m of list) {
         if(m.activationControllerV66?m.activationControllerV66(this,c,p)!==true:c.ctrl!==p)continue;
         if(m.cond&&!m.cond(this,c,p))continue;
@@ -727,12 +729,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         let produce = m.produce;
         if (typeof produce === 'function') produce = produce(this, c, p);
         if (!produce || !produce.length) continue;
-        if (c.hasSub('Treasure') && this.bf().some(source =>
-          source.ctrl === p && source.def.improvesTreasures && (source.meta.level || 1) >= 2)) {
-          produce = produce.map(option => Object.fromEntries(
-            Object.entries(option).map(([key, value]) => [key, typeof value === 'number' ? value * 2 : value])
-          ));
-        }
         const source={ card: c, m, produce, extraCost: m.cost || { tap: true }, oracleExtraManaV67:!ownMana.includes(m) };
         const orderedReplacement=MTG.oracleManaReplacementPlanV66?.(this,p,c,produce,{source});
         const replacement=orderedReplacement??this.oracleManaProductionV59?.(p,c,produce,{phase:'plan',source});
@@ -744,7 +740,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // Dodijeljena sposobnost mora nositi SVOJU cijenu i restrikciju: npr. Ninja
     // Pizza daje Foodovima "{T}, Sacrifice this artifact: Add any color" — bez
     // sacSelf bi Food bio vječni mana rock umjesto jednokratnog.
-    for (const granter of this.bf()) {
+    for (const granter of this.bfWithDef('grantMana')) {
       const gm = granter.def.grantMana;
       if (!gm || granter.ctrl !== p || granter.cur?.abilitiesDisabled) continue;
       if (!opts.includeRestricted && forSpell && !manaRestrictionAllows(this, {
@@ -758,6 +754,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if(x.cur?.activationDisabled||x.cur?.oracleAbilityLossTimestamp>granter.timestamp)continue;
         if (gcost.tap && x.tapped) continue;
         if (!gm.filter(this, x, granter)) continue;
+        if (gcost.sacSelf && !this.canSacrificeCost(x)) continue;
         if (gcost.tap && x.is('Creature') && x.sick && !x.kw('haste') && !MTG.C21Rules?.abilityHaste(this,x) && !gm.ignoreSickness) continue;
         const source={
           card: x,
@@ -786,10 +783,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // convoke / improvise: tapanje stvorenja/artefakata plaća spell
     if (forSpell && forSpell.card && !forSpell.isAbility) {
       const fd = forSpell.card.def;
-      const hasImpStat = fd.improvise || MTG.oracleSpellHasImproviseV67?.(this,p,forSpell) || this.bf().some(c => c.ctrl === p && !c.cur?.abilitiesDisabled && (c.def.grantsImprovise && !forSpell.card.is('Artifact') || c.def.oracleGrantsImproviseV19?.(this,c,forSpell.card,forSpell.castOpts)));
+      const hasImpStat = fd.improvise || MTG.oracleSpellHasImproviseV67?.(this,p,forSpell) || this.bfWithDef('grantsImprovise','oracleGrantsImproviseV19').some(c => c.ctrl === p && !c.cur?.abilitiesDisabled && (c.def.grantsImprovise && !forSpell.card.is('Artifact') || c.def.oracleGrantsImproviseV19?.(this,c,forSpell.card,forSpell.castOpts)));
       const grantedConvoke = !fd.convoke && forSpell.card.def.types.includes('Creature') &&
         (forSpell.card.def.super || []).includes('Legendary') &&
-        this.bf().some(cc => cc.ctrl === p && cc.def.grantsConvokeLegendary);
+        this.bfWithDef('grantsConvokeLegendary').some(cc => cc.ctrl === p);
       if (fd.convoke || grantedConvoke || MTG.CDK?.convoke?.(this,p,forSpell.card,forSpell.castOpts||{}) || MTG.oracleConvokeV92?.(this,p,forSpell)) {
         for (const x of this.bf()) {
           if (x.ctrl !== p || x.tapped || !x.is('Creature')) continue;
@@ -914,18 +911,40 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     const pips = cost.pips.map(pip => pip.slice());
     const initialGeneric = Math.max(0, cost.generic + (opts.xVal || 0) * (cost.x || 0) - (cost.xReduction || 0));
-    // A fully funded, unrestricted fixed-color cost needs no source search.
-    // In particular, do not enumerate every unpaid subset of a large replicate
-    // cost when its exact payment is already floating in the pool.
-    if (!opts.onlyCards && !(p.poolMeta || []).some(entry => entry.n > 0) &&
+    // With one repeated hybrid symbol (e.g. Zethi) all copies draw on
+    // the same colors. Reserve the mandatory pips first. Then any order of
+    // spending that hybrid's colors is valid. Different hybrids may overlap
+    // and still need the branching solver.
+    const hybrid = pips.find(pip => pip.length > 1);
+    let floatingShortfall = false;
+    // A cost already covered by legal floating mana needs no search.
+    // Receipts still matter (e.g. a spell requiring basic lands). Check them
+    // against the same context as final payment, without trying every subset
+    // of otherwise interchangeable lands. Leave flexible snow and colored-only
+    // allocations, as well as reserved resources, to the full solver.
+    if (!opts.onlyCards && !opts.reservedCounters?.length && !opts.reservedMill &&
         !Object.values(p.coloredOnlyPool || {}).some(amount => amount > 0) &&
-        pips.every(pip => pip.length === 1 && COLORS.concat('C').includes(pip[0]))) {
-      const remaining = Object.assign({W: 0, U: 0, B: 0, R: 0, G: 0, C: 0}, p.pool);
+        pips.every(pip => pip.length === 1 ? COLORS.includes(pip[0]) || pip[0] === 'C'
+          : pip.length > 1 && pip.length === hybrid.length &&
+            pip.every((color,i) => COLORS.includes(color) && hybrid[i] === color)) &&
+        !(p.poolMeta || []).some(entry => entry.n > 0 && (entry.coloredOnly || entry.c13Snow))) {
+      const remaining = p.poolMeta?.length ? restrictedPoolSnapshot(this,p,forSpell).pool
+        : Object.assign({W: 0, U: 0, B: 0, R: 0, G: 0, C: 0}, p.pool);
       const usedPool = {W: 0, U: 0, B: 0, R: 0, G: 0, C: 0};
       let funded = true;
-      for (const [color] of pips) {
+      let flexible = 0;
+      for (const pip of pips) {
+        if (pip.length > 1) { flexible++; continue; }
+        const color=pip[0];
         if (remaining[color] < 1) { funded = false; break; }
         remaining[color]--; usedPool[color]++;
+      }
+      if (funded && flexible) {
+        for (const color of hybrid) {
+          const spend = Math.min(flexible, remaining[color]);
+          usedPool[color] += spend; remaining[color] -= spend; flexible -= spend;
+        }
+        funded = flexible === 0;
       }
       if (funded) {
         let generic = initialGeneric;
@@ -935,6 +954,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }
         if (!generic) return {plan: [], usedPool};
       }
+      floatingShortfall = true;
     }
     // First use floating mana, but keep every materially different pip
     // allocation. A greedy first-match pass rejects legal costs such as
@@ -953,7 +973,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         .map(entry => Object.assign({}, entry, { n: Math.max(0, Number(entry.n) || 0) })),
     };
     const emptyUsed = () => ({ W: 0, U: 0, B: 0, R: 0, G: 0, C: 0 });
-    const cloneMeta = meta => (meta || []).map(entry => Object.assign({}, entry));
     const objectIds = new WeakMap();
     let nextObjectId = 1;
     const objectId = value => {
@@ -971,12 +990,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ['W', 'U', 'B', 'R', 'G', 'C'].map(color => state.coloredOnly[color] || 0).join(','),
       ['W', 'U', 'B', 'R', 'G', 'C'].map(color => state.used[color] || 0).join(','),
       metaKey(state.meta),(state.distinctColorsV89||[]).slice().sort().join(',')].join('|');
+    // Each branch owns its arrays. Requirements and receipts are immutable
+    // once inserted. Spending a unit replaces just the affected receipt.
     const clonePoolState = (state, overrides = {}) => Object.assign({
       pool: Object.assign({}, state.pool),
       coloredOnly: Object.assign({}, state.coloredOnly),
       used: Object.assign({}, state.used),
-      remaining: (state.remaining || []).map(pip => pip.slice()),
-      meta: cloneMeta(state.meta),
+      remaining: (state.remaining || []).slice(),
+      meta: state.meta.slice(),
       spendTrace: state.spendTrace ? state.spendTrace.slice() : undefined,
       distinctColorsV89: (state.distinctColorsV89||[]).slice(),
     }, overrides);
@@ -991,11 +1012,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           !manaRestrictionAllows(this, entry, context) || generic && entry.coloredOnly || snow && !entry.c13Snow) continue;
         const branch = clonePoolState(state);
         const tracked = branch.meta[index];
-        tracked.n--;
+        if (tracked.n > 1) branch.meta[index] = { ...tracked, n: tracked.n - 1 };
+        else branch.meta.splice(index, 1);
         branch.pool[tracked.color]--;
         branch.used[tracked.color]++;
         if (tracked.coloredOnly) branch.coloredOnly[tracked.color]--;
-        branch.meta = branch.meta.filter(candidate => (Number(candidate.n) || 0) > 0);
         if (branch.spendTrace) branch.spendTrace.push({
           color: tracked.color, generic: !!generic, tracked: true,
           source: tracked.source || null, restrict: tracked.restrict || null,
@@ -1119,12 +1140,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             Math.max(0, (current.coloredOnly[color] || 0) - trackedColoredOnly));
           const usable = tracked + Math.max(0, untracked - untrackedColoredOnly);
           const maxSpend = Math.min(usable, current.generic);
-          for (let spend = 0; spend <= maxSpend; spend++) {
-            let branches = [clonePoolState(current)];
-            for (let count = 0; count < spend; count++) {
-              branches = capStates(branches.flatMap(branch =>
-                spendStateUnitBranches(branch, color, forSpell, true)));
-            }
+          // Extend the previous spending depth once. Rebuilding every prefix
+          // for 0, 1, …, N units repeatedly cloned the same converter reserves.
+          let branches = [current];
+          next.push(current);
+          for (let spend = 1; spend <= maxSpend && branches.length; spend++) {
+            branches = capStates(branches.flatMap(branch =>
+              spendStateUnitBranches(branch, color, forSpell, true)));
             for (const branch of branches) {
               branch.generic = current.generic - spend;
               next.push(branch);
@@ -1143,7 +1165,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       coloredOnly: Object.assign({}, legalFloating.coloredOnlyPool),
       used: emptyUsed(),
       remaining: [],
-      meta: cloneMeta(legalFloating.meta),
+      meta: legalFloating.meta,
     };
     // then sources
     const onlyCards = opts.onlyCards ? new Set(opts.onlyCards) : null;
@@ -1285,6 +1307,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const sourceManaUpperBound = independentSourceOutput +
       [...tappedCardOutput.values()].reduce((total, amount) => total + amount, 0);
     if (floatingManaUpperBound + sourceManaUpperBound < minimumManaNeeded) return null;
+    if (floatingShortfall && !sources.length) return null;
     // Plenty of total mana cannot pay an impossible number of fixed colored
     // pips. Replicate probes can contain hundreds of those pips; reject them
     // before trying every interchangeable source assignment. Ignore payment
@@ -1317,38 +1340,42 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const botTapRank = new Map(botTapOrder.map((card, index) => [card, index]));
     sources.sort((a, b) => sourcePriority(a) - sourcePriority(b) ||
       (botTapRank.get(a.card) || 0) - (botTapRank.get(b.card) || 0) || flex(a) - flex(b));
-    const poolBranches = pipBranches(initialState, pips)
-      .flatMap(state => spendGeneric(state, initialGeneric));
-    // Preserve the generic-first family for restricted colored sources: an
-    // unrestricted floating color may need to cover generic while a later
-    // source is allowed to pay only a colored pip.
-    const genericFirst = spendGeneric(initialState, initialGeneric);
-    const genericFirstBranches = genericFirst.flatMap(genericState =>
-      pipBranches(clonePoolState(genericState, { generic: undefined }), pips)
-        .map(state => Object.assign(state, { generic: genericState.generic })));
-    const uniquePoolBranches = new Map();
-    for (const branch of poolBranches.concat(genericFirstBranches)) {
-      const key = `${stateKey(branch)}|${branch.generic}`;
-      if (!uniquePoolBranches.has(key)) uniquePoolBranches.set(key, branch);
-    }
-    const converterReserveBudget = sources.reduce((total, source) => total + (source.rawConsume
-      ? Math.max(0, source.rawConsume.generic) + source.rawConsume.pips.length : 0), 0);
-    if (converterReserveBudget > 0 && initialGeneric > 0) {
-      const addPoolBranch = branch => {
-        const key = `${stateKey(branch)}|${branch.generic}`;
-        if (!uniquePoolBranches.has(key)) uniquePoolBranches.set(key, branch);
-      };
-      for (const pipState of pipBranches(initialState, pips)) {
-        for (const branch of spendGenericReserveBranches(pipState, initialGeneric)) {
-          addPoolBranch(branch);
+    // Search in payment order. Most probes finish on the first branch.
+    // Don't enumerate every way of reserving floating mana for a converter
+    // unless the earlier direct payments actually failed or spent resources.
+    function* poolAllocations() {
+      const afterPips = pipBranches(initialState, pips);
+      for (const branch of afterPips) yield* spendGeneric(branch, initialGeneric);
+      if (!initialGeneric) return;
+      // Generic-first matters when a later source can only pay a colored pip.
+      function* genericFirst(states) {
+        for (const state of states) {
+          for (const branch of pipBranches(clonePoolState(state), pips)) {
+            branch.generic = state.generic;
+            yield branch;
+          }
         }
       }
-      for (const genericState of spendGenericReserveBranches(initialState, initialGeneric)) {
-        const afterPips = pipBranches(clonePoolState(genericState, { generic: undefined }), pips);
-        for (const branch of afterPips) {
-          branch.generic = genericState.generic;
-          addPoolBranch(branch);
-        }
+      if (pips.length) yield* genericFirst(spendGeneric(initialState, initialGeneric));
+      if (!sources.some(s => s.rawConsume && (s.rawConsume.generic > 0 || s.rawConsume.pips.length))) return;
+      for (const branch of afterPips) yield* spendGenericReserveBranches(branch, initialGeneric);
+      if (pips.length) yield* genericFirst(spendGenericReserveBranches(initialState, initialGeneric));
+    }
+    // Priority retries replay the same prefix, then resume the shared iterator.
+    // Manual next() keeps it open when a search returns at the first witness.
+    // With no floating mana, every pip and generic unit is still due.
+    const unpaid = !floatingManaUpperBound && !initialState.meta.length
+      ? [{...initialState, remaining:pips, generic:initialGeneric}] : null;
+    const pendingAllocations = unpaid ? null : poolAllocations();
+    const triedAllocations = unpaid ? null : new Map();
+    function* poolBranches() {
+      yield* triedAllocations.values();
+      for (let item = pendingAllocations.next(); !item.done; item = pendingAllocations.next()) {
+        const branch = item.value;
+        const key = `${stateKey(branch)}|${branch.generic}`;
+        if (triedAllocations.has(key)) continue;
+        triedAllocations.set(key, branch);
+        yield branch;
       }
     }
     let converterSources = sources.filter(source => source.rawConsume);
@@ -1543,6 +1570,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       source.rawConsume || source.produce.some(option => option.ANY) || source.m.coloredOnly ||
       source.produce.some(option => Object.entries(option).filter(([color]) => COLORS.includes(color) || color === 'C')
         .reduce((sum, [, amount]) => sum + Math.max(0, Number(amount) || 0), 0) > 1)));
+    // Each branch has different reservations but the actual board stays
+    // fixed throughout this synchronous search. Do not carry answers into
+    // a payment, another search, or across any controller decision.
+    let sacrificeChecks;
+    const maySacrifice = card => {
+      sacrificeChecks ||= new Map();
+      if (!sacrificeChecks.has(card)) sacrificeChecks.set(card, this.canSacrificeCost(card));
+      return sacrificeChecks.get(card);
+    };
+    const resourcesFor = steps => manaActivationResourcePlan(this, p, steps, undefined, opts.protectedSacrifices,
+      opts.excludeCards, opts.reservedCounters, opts.reservedMill, opts, maySacrifice);
     const tryCover = (ordinaryIdx, converterMask, needPips, needGen, planAcc,
       artifactAbilityUsed = initiallyUsedArtifactAbility, availablePool = initialState) => {
       for (const [priority, limit] of priorityLimits) {
@@ -1566,7 +1604,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       if (++nodes > 6000 * budgetScale || ++totalNodes > Math.max(totalNodeBudget * budgetScale, branchNodeFloor)) return null;
       if (!needPips.length && needGen <= 0) {
-        return manaActivationResourcePlan(this,p,planAcc,undefined,opts.protectedSacrifices,opts.excludeCards,opts.reservedCounters,opts.reservedMill,opts)&&phyrexianLifeAllowed(this,p,planAcc,forSpell)?{plan:planAcc,pool:availablePool}:null;
+        return resourcesFor(planAcc)&&phyrexianLifeAllowed(this,p,planAcc,forSpell)?{plan:planAcc,pool:availablePool}:null;
       }
       const attemptSource = (s, nextOrdinaryIdx, nextConverterMask, reusableBit = 0n) => {
         if(s.m.viaWaterbendV10&&planAcc.filter(step=>step.src?.m.viaWaterbendV10).length>=forSpell.waterbendV10)return null;
@@ -1616,7 +1654,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               if (payment.remaining.length || payment.generic > 0) continue;
               const step = Object.assign({}, baseStep, { consumePayment: payment.spendTrace || [] });
               const nextPlan = planAcc.concat([step]);
-              if (hasResourceSensitiveSources && !manaActivationResourcePlan(this, p, nextPlan, undefined, opts.protectedSacrifices, opts.excludeCards, opts.reservedCounters, opts.reservedMill, opts)) continue;
+              if (hasResourceSensitiveSources && !resourcesFor(nextPlan)) continue;
               const nextPool = clonePoolState(payment);
               nextPool.meta.push(...(allocation.c1719BonusMeta || []));
               for (const color of COLORS.concat('C')) {
@@ -1663,7 +1701,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (ordinaryIdx >= ordinarySources.length) {
         const allPhy = needPips.every(pip => pip.includes('PHY'));
         const phyrexianSteps = needPips.map(pip => ({ phyrexianLife: 2, phyrexianPip: pip.slice() }));
-        if (allPhy && needGen <= 0 && manaActivationResourcePlan(this,p,planAcc.concat(phyrexianSteps),undefined,opts.protectedSacrifices,opts.excludeCards,opts.reservedCounters,opts.reservedMill,opts) && phyrexianLifeAllowed(this,p,planAcc.concat(phyrexianSteps),forSpell)) {
+        if (allPhy && needGen <= 0 && resourcesFor(planAcc.concat(phyrexianSteps)) && phyrexianLifeAllowed(this,p,planAcc.concat(phyrexianSteps),forSpell)) {
           return { plan: planAcc.concat(phyrexianSteps), pool: availablePool };
         }
         return null;
@@ -1708,7 +1746,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         // repeat the full 6000-node search dozens of times (multi-second
         // stalls on large mana boards).
         totalNodes = 0;
-        for (const branch of uniquePoolBranches.values()) {
+        for (const branch of unpaid || poolBranches()) {
           // Each branch keeps a small allowance of its own, so a payment that
           // exists only in a late (converter reserve) branch is not starved by
           // misses in the earlier branches.
@@ -2011,6 +2049,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       return true;
     }
     const c = s.card;
+    // A grant with discrete options (e.g. two mana of one color) must
+    // match a printed choice. Check again against the current grant before
+    // committing costs. Flexible ANY choices use the color prompt below.
+    const validGrant = row => row.produce.some(option => option.ANY || option === chosen ||
+      (!chosen?.ANY && ['W','U','B','R','G','C'].every(color => (option[color] ?? 0) === (chosen?.[color] ?? 0))));
+    if (s.grantedBy && !validGrant(s)) return false;
     const sourceZoneVersion=c.zoneVersion,sourceZone=c.zone,granterVersion=s.grantedBy?.zoneVersion;
     const originalExtraMana=!s.grantedBy&&!s.fromV20&&(s.oracleExtraManaV67===true||(c.cur?.extraMana||[]).includes(s.m));
     const sameManaDescriptor=(left,right)=>{
@@ -2141,7 +2185,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // still belongs to this object and its condition and tap costs are legal.
       if(!this.manaSources(p,forSpell,{includeRestricted:true}).some(row=>row.card===c&&row.grantedBy===s.grantedBy&&
         row.fromV20===s.fromV20&&(s.m?.viaConvoke?row.m?.viaConvoke&&!!row.m.viaWaterbendV10===!!s.m.viaWaterbendV10:
-          s.grantedBy||row.m===s.m||originalExtraMana&&sameManaDescriptor(row.m,s.m))))return false;
+          s.grantedBy?validGrant(row):row.m===s.m||originalExtraMana&&sameManaDescriptor(row.m,s.m))))return false;
       if(MTG.OracleV20Costs&&!MTG.OracleV20Costs.valid(this,p,s,v20ManaRows))return false;
       if(s.m.handRevealV20&&!MTG.OracleV20Costs.validateHandMana(this,p,s,preparedCost.handPlanV20))return false;
       if(s.m.activationPaymentV20&&!MTG.OracleV20Costs.validateActivation(preparedCost.activationCtxV20,cost))return false;
@@ -2705,7 +2749,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (this.hasSplitSecond()) return false;
     if (MTG.OracleV8CastingLimits && !MTG.OracleV8CastingLimits.allowed(this,p,card,alt)) return false;
     if(alt?.oracleSneakCost&&(!alt.oracleAlternativeCost||
-      !card.def.altCosts?.some(option=>option.oracleSneakCost&&option.oracleAlternativeId===alt.oracleAlternativeId)||
+      !this.castDefinition(card,alt).altCosts?.some(option=>option.oracleSneakCost&&option.oracleAlternativeId===alt.oracleAlternativeId)||
       this.turnPlayer!==p||this.phase!=='combat'||this.step!=='blockers'||!this.combat))return false;
     if (p.cantCastUntilTurnStart && p.turnsStarted < p.cantCastUntilTurnStart) return false;
     if (p.turnState && p.turnState.cantCastAdditional) return false;
@@ -2834,6 +2878,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ...base, bestow: true, altCostStr: card.def.bestowCost,
       label: 'Bestow ' + card.def.bestowCost,
     } : null;
+    // An alternative cost can grant its own timing permission (Aluren).
+    // Only expand off-turn candidates while a source of that permission exists.
+    let alternativeTiming;
     const consider = (card, from, alt) => {
       for(const option of this.oracleDerivedCastOptionsV97(p,card,from,alt))consider(card,from,option);
       if(alt?.oracleAlternativeCost&&!oracleAlternativeZonePermission(this,p,card,{...alt,from}))return;
@@ -2848,13 +2895,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         : card.oracleFaces && alt?.oracleFace ? MTG.OracleV8Faces.view(card, alt.oracleFace) : card;
       if (this.castHasType(card, alt || {}, 'Land')) return;
       if (card.meta && card.meta.playableCondition && !MTG.independentExileCastAllowed(this,p,card,{...alt,from}) && !card.meta.playableCondition(this, p, faceView)) return;
-      if (!this.canCastTiming(p, card, alt)) return;
+      const timingAllowed = this.canCastTiming(p, card, alt);
+      if (!timingAllowed) {
+        if (alt?.oracleAdditionalCastChoiceV65) return;
+        alternativeTiming ??= (MTG.OracleV20?.handlers || []).some(h => h.offersInstantCast?.(this,p));
+        if (!alternativeTiming) return;
+      }
       if (definition.castCond && !definition.castCond(this, p, faceView, alt || {})) return;
       if(alt?.adventure&&definition.adventure?.castCond&&!definition.adventure.castCond(this,p,card,alt))return;
       const castOpts = alt ? Object.assign({}, alt) : {};
       castOpts.from = from;
       if(!castOpts.oracleAdditionalCastChoiceV65)for(const handler of MTG.OracleV20?.handlers||[])for(const choice of handler.additionalCastOptions?.(this,p,card,from,castOpts)||[])
         consider(card,from,{...castOpts,...choice,oracleAdditionalCastChoiceV65:true,oracleAdditionalCastBaseV65:{...castOpts}});
+      if (!timingAllowed) return;
       if((MTG.OracleV20?.handlers||[]).some(handler=>handler.validateCastChoices?.(this,p,card,castOpts)===false))return;
       if (castOpts.gravecrawler && !MTG.gravecrawlerCastAllowed(this,p,card,castOpts)) return;
       if (castOpts.broodship && !MTG.broodshipCastAllowed(this,p,card,castOpts)) return;
@@ -2885,9 +2938,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         targetPreviewX = Math.min(targetPreviewX, Math.max(0, Number(definition.xMax(this, card, p, castOpts)) || 0));
       }
       if (alt?.oracleEmergeCost) {
-        const available=this.creatures(p).filter(creature=>creature!==card&&this.canSacrificeCost(creature));
-        if(!available.some(creature=>this.canPayMana(p,{...cost,xReduction:(cost.xReduction||0)+Math.max(0,Number(creature.mv)||0)},spellContext,
-          {xVal,protectedSacrifices:[creature]})))return;
+        const available=MTG.oracleEmergeCandidates(this,p,card,alt);
+        if(!available.some(candidate=>this.canPayMana(p,{...cost,xReduction:(cost.xReduction||0)+Math.max(0,Number(candidate.mv)||0)},spellContext,
+          {xVal,protectedSacrifices:[candidate]})))return;
       } else if (canUseDelve(this, card, castOpts,p)) {
         const avail = Math.max(0, p.graveyard.filter(candidate => candidate !== card).length - (castOpts.kotis ? 3 : 0));
         const c2 = { ...cost, xReduction: (cost.xReduction || 0) + avail,oracleDelveReductionV67:avail };
@@ -3026,6 +3079,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (d.adventure && (card.meta.adventureFromGraveUntilOwnTurn !== undefined &&
         p.turnsStarted <= card.meta.adventureFromGraveUntilOwnTurn || MTG.oracleAdventureFromGraveyardV69?.(this,p,card)===true)) {
         consider(card, 'graveyard', Object.assign({ adventure: true }, d.adventure));
+      }
+      if (d.oracleGraveWarpV88) for (const option of d.altCosts || []) {
+        if (option.warp) consider(card, 'graveyard', option);
       }
       if (d.flashback && !d.c1920Strands && !card.meta._fbUsed) consider(card, 'graveyard', Object.assign({ flashback: true }, d.flashback));
       const grantedFlashback = (card.is('Instant') || card.is('Sorcery')) && !!card.def.cost &&
@@ -4550,12 +4606,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (p.isAI) {
       const mine = this.humanTargets(so.targets);
       if (mine.length) {
-        const kind = MTG.threatKind(d, so.targets);
+        const spellFace = MTG.spellAlertFace(d,so);
+        const kind = MTG.threatKind(spellFace || d, so.targets);
         const names = MTG.threatTargetNames(mine, this.human());
-        this.lg(`${kind.icon} ${U.playerVerb(p, 'target', 'targets')} ${names.join(', ')} with ${card.name} (${kind.label})`, 'spot');
+        this.lg(`${kind.icon} ${U.playerVerb(p, 'target', 'targets')} ${names.join(', ')} with ${spellFace?.name || so.name || card.name} (${kind.label})`, 'spot');
         await this.alertHuman({
           card, by: p, targets: mine, allTargets: (so.targets || []).flat().filter(Boolean),
-          stackObject: so, kind, names, source: 'spell', ms: 1600,
+          stackObject: so, kind, names, ...(spellFace && {spellFace}), source: 'spell', ms: 1600,
         });
       }
     }
@@ -5061,6 +5118,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return true;
   };
 
+  // Stack order is the reverse of placement order. This only describes a
+  // position in the original series: counters, targets and extra responses
+  // can change what actually resolves. Never combine rules work or priority.
+  MTG.triggerSeries = function (so) {
+    const batch = so?.kind === 'trigger' && so.ctx?.triggerBatch;
+    if (!batch || !Number.isSafeInteger(batch.total) || batch.total < 6 ||
+        !Number.isSafeInteger(batch.index) || batch.index < 0 || batch.index >= batch.total) return null;
+    return { position: batch.total - batch.index, total: batch.total };
+  };
+  MTG.triggerPaceMs = function (so) {
+    const ordinary = so.ctrl?.isAI ? 620 : 150;
+    const series = MTG.triggerSeries(so);
+    if (!series || series.position === 1 || series.position === series.total) return ordinary;
+    // Give large groups at most eight short beats between the bookends.
+    return (series.position - 1) % Math.ceil((series.total - 2) / 8) ? 0 : 60;
+  };
+
   const resolveTopInstructions = async function () {
     const so = this.stack.pop();
     if (!so) return;
@@ -5070,7 +5144,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if(so.sagaChapter)(this._resolvingSagaChapters||(this._resolvingSagaChapters=[])).push(so);
       try {
       this.lg(`Resolving: ${so.name}.`, 'resolve');
-      await this.pace(so.ctrl && so.ctrl.isAI ? 620 : 150);
+      await this.pace(MTG.triggerPaceMs(so));
       // re-check targets
       const checked = this.revalidateTargets(so.ctx.targets || [], so.targetSpecs, so.srcCard, so.ctrl,
         so.targetIdentities || so.ctx.targetIdentities);
@@ -5193,7 +5267,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const iid=permanent.iid,version=permanent.zoneVersion;
         this.delayed.push({on:'cleanupStep',once:true,src:permanent,ctrl:permanent.ctrl,name:permanent.name+' — sacrifice at cleanup',run:async later=>{const current=later.g.byIid(iid);if(current?.zone==='battlefield'&&current.zoneVersion===version)await later.g.sacrifice(current.ctrl,current);}});
       }
-      const kind=co.warp&&d.oracleWarp?'warp':co.blitz&&(d.oracleBlitz||co.vnBlitz)?'blitz':null;
+      const kind=co.warp&&(d.oracleWarp||co.v91Kind==='warp')?'warp':co.blitz&&(d.oracleBlitz||co.vnBlitz)?'blitz':null;
       if(!kind||permanent.zone!=='battlefield')return;
       const iid=permanent.iid,version=permanent.zoneVersion;
       this.delayed.push({on:'endStep',once:true,src:permanent,ctrl:p,name:kind==='warp'?'Warp exile':'Blitz sacrifice',run:async later=>{
@@ -5594,6 +5668,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }));
   };
 
+  // Evaluate dynamic costs on a private copy. Two permanents with the same
+  // printed ability can have different counters and different controllers.
+  function currentActivationCost(ability, player, source) {
+    const cost = {...ability.cost};
+    if (ability.dynamicManaCostV66) cost.mana = (game, card) => ability.dynamicManaCostV66(game,card,player);
+    if (cost.lifeHalfV56) cost.life = Math.max(0,Math.ceil(player.life/2));
+    if (cost.lifePerHandV67) cost.life = player.hand.length;
+    if (cost.paperVelocityV96) cost.life = 3 * (source.counters.velocity || 0);
+    return cost;
+  }
+
   G.activatableList = function (p, instantOnly) {
     const out = [];
     const canPayWithSacrifices = (source, cost, manaCost, ability) => {
@@ -5637,10 +5722,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         // Minus sposobnost se ne smije nuditi ako planeswalker nema dovoljno
         // loyalty countera da plati trošak (CR 606.5a).
         if (loyaltyCostV74 < 0 && (c.counters.loyalty || 0) < -loyaltyCostV74) return;
-        const cost = {...a.cost};
-        if(a.dynamicManaCostV66)cost.mana=(game,source)=>a.dynamicManaCostV66(game,source,p);
-        if(cost.lifeHalfV56)cost.life=Math.max(0,Math.ceil(p.life/2));
-        if(cost.lifePerHandV67)cost.life=p.hand.length;
+        const cost = currentActivationCost(a,p,c);
         if(!lifeCostAllowed(this,p,cost.life,{isMana:false,isAbility:true,isSpell:false}))return;
         if(!cost.mana&&!cost.manaFromTarget&&(MTG.CWW?.abilityTax(this,p)||this.abilityManaCost(p,c,'{0}',{ability:a}).generic>0))cost.mana='{0}';
         if (cost.counter&&!this.canPutCountersV18(c,cost.counter)) return;
@@ -6588,10 +6670,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         (a.boast ? !boastUse(this,p,c,a,entry.idx)?.allowed : a.oncePerTurn && c.meta['_ab_' + (a.c1719UseKey||entry.idx)] === this.turnNo) ||
         (a.oncePerObject && c.meta['_abo_' + (a.oracleUseKeyV20||entry.idx)] === c.zoneVersion)) return false;
     if(a.maxEachTurnV10){const use=c.meta['_oracleAbLimitV10_'+(a.oracleUseKeyV20||entry.idx)];if(use?.turn===this.turnNo&&use.version===c.zoneVersion&&use.n>=a.maxEachTurnV10)return false;}
-    const cost = {...a.cost};
-    if(a.dynamicManaCostV66)cost.mana=(game,source)=>a.dynamicManaCostV66(game,source,p);
-        if(cost.lifeHalfV56)cost.life=Math.max(0,Math.ceil(p.life/2));
-    if(cost.lifePerHandV67)cost.life=p.hand.length;
+    const cost = currentActivationCost(a,p,c);
     if(!lifeCostAllowed(this,p,cost.life,{isMana:false,isAbility:true,isSpell:false}))return false;
     if(!cost.mana&&!cost.manaFromTarget&&(MTG.CWW?.abilityTax(this,p)||this.abilityManaCost(p,c,'{0}',{ability:a}).generic>0))cost.mana='{0}';
     if(cost.untapSelf&&(!c.tapped||c.is('Creature')&&c.sick&&!c.kw('haste')&&!MTG.C21Rules?.abilityHaste(this,c)))return false;
@@ -7182,10 +7261,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         (playerAura||!this.isProtectedFrom(candidate,card)));
       if(!candidates.length)return false;
       const explicit=Object.hasOwn(opts,'attachTo');
-      if(explicit&&(playerAura||!candidates.includes(opts.attachTo)||!this.legalEntryAttachment(card,opts.attachTo,ctrl)))return false;
+      if(explicit&&(!candidates.includes(opts.attachTo)||!playerAura&&!this.legalEntryAttachment(card,opts.attachTo,ctrl)))return false;
       const choice=explicit?[opts.attachTo]:await ctrl.controller.decide(this,{type:'chooseCards',from:candidates,min:1,max:1,prompt:card.name+': choose what the Aura enchants',aiHint:{kind:'auraHost',card}});
       if(!Array.isArray(choice)||choice.length!==1||!candidates.includes(choice[0]))return false;
-      if(explicit){explicitAuraHostV64=choice[0];explicitAuraVersionV64=choice[0].zoneVersion;}
+      if(playerAura&&explicit){opts={...opts};delete opts.attachTo;}
+      if(!playerAura&&explicit){explicitAuraHostV64=choice[0];explicitAuraVersionV64=choice[0].zoneVersion;}
       opts={...opts,...(playerAura?{cursedPlayer:choice[0]}:{attachTo:choice[0]})};
     }
     if(typeof opts.chooseAttacking==='function')opts={...opts,attacking:await opts.chooseAttacking(this,card)};
@@ -7195,6 +7275,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
 
   G.attach = async function (att, host) {
+    if (host instanceof MTG.Player) {
+      const spec = att?.def.auraTarget?.[0];
+      if (!this.alivePlayers().includes(host) || att?.zone !== 'battlefield' || att.phasedOut ||
+          !att.hasSub('Aura') || !['player', 'opponent'].includes(spec?.what) ||
+          (spec.what === 'opponent' && host === att.ctrl) ||
+          (spec.filter && !spec.filter(this, host, att.ctrl, att)) || !this.canAttachOracle(att, host, att.ctrl)) return false;
+      if (att.meta.cursedPlayer === host) return true;
+      this.refreshOracleTimestamp(att);
+      att.meta.cursedPlayer = host;
+      this.recalc();
+      await this.emit('attached', { att, host });
+      return true;
+    }
     if (!att || !host || att.zone !== 'battlefield' || host.zone !== 'battlefield' || att.phasedOut || host.phasedOut) return false;
     if (!this.canAttachOracle(att, host, att.ctrl)) return false;
     if(att.hasSub('Equipment')&&att.def.oracleAttachmentLegendaryOnlyV60&&!att.cur?.abilitiesDisabled&&(!host.is('Creature')||!host.cur.super.includes('Legendary')))return false;
@@ -7277,6 +7370,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       while (!this.gameOver && holder && guard++ < PRIORITY_ABSOLUTE_LIMIT && sinceProgress < PRIORITY_STALL_LIMIT) {
         if (MTG.OracleTurnEndV80?.pending(this)) return;
         if(combatAtStart&&this.combat!==combatAtStart)return;
+        // Long runs of automatic passes can otherwise fill the browser's
+        // microtask queue for seconds, even when animation waits are off.
+        // Yield only at a priority boundary, before asking who responds.
+        if (this.uiHooks?.priorityFrame && !this._simulation) {
+          try {
+            const frame = this.uiHooks.priorityFrame(this);
+            if (frame) await frame;
+          } catch { /* Rendering cannot decide or abort a rules window. */ }
+          if (this.gameOver || MTG.OracleTurnEndV80?.pending(this) || (combatAtStart && this.combat !== combatAtStart)) return;
+        }
         await this.flushTriggers();
         if (this.gameOver) return;
         if (holder.lost) holder = this.nextPlayer(holder);
@@ -8133,7 +8236,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // Combat
   // ============================================================
   G.chooseAttackingDestination = async function (ctrl, restrictedDefender, token, sourceLabel, {allowBattles = true} = {}) {
-    const attackingController = token?.ctrl || ctrl;
+    // A returned creature still belongs to its old zone while choosing.
+    // Only a creature already attacking (e.g. Windshaper Planetar) can
+    // have a battlefield controller different from the decision maker.
+    const attackingController = token?.zone === 'battlefield' ? token.ctrl : ctrl;
     const defenders = restrictedDefender
       ? [restrictedDefender]
       : this.players.filter(player => player !== attackingController && !player.lost);
@@ -8155,7 +8261,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }));
     const key = await ctrl.controller.decide(this, {
       type: 'chooseOption',
-      prompt: `${sourceLabel || token && token.name || 'Token'}: who does the token attack?`,
+      prompt: `${sourceLabel || token && token.name || 'Token'}: who does this creature attack?`,
       options,
       aiHint: { kind: 'attackDestination', token, restrictedDefender },
     });
@@ -8780,8 +8886,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const keyword=landType.toLowerCase()+'walk';
       if ((MTG.oracleLandwalkActiveV15?MTG.oracleLandwalkActiveV15(attacker,blocker,keyword):attacker.kw(keyword)) && this.lands(blocker.ctrl).some(land => land.hasSub(landType))) return false;
     }
-    // Sidar Kondo: opp creatures w/o flying/reach can't block power<=2
-    for (const c of this.bf()) {
+    // Only these sources modify other creatures' blocking permissions.
+    // Keep control, power and ability loss live for each pair.
+    for (const c of this.bfWithDef('sidarKondo', 'blockRestriction')) {
       if (c.cur?.abilitiesDisabled) continue;
       if (c.def.sidarKondo && c.ctrl === attacker.ctrl && attacker.power <= 2 &&
         !(blocker.kw('flying') || blocker.kw('reach'))) return false;

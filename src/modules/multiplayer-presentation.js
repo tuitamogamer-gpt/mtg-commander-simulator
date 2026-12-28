@@ -223,7 +223,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
   };
 
-  const questionKeys = ['type', 'prompt', 'abilityLabel', 'acts', 'allTargets', 'allocation', 'amount', 'attackTargets', 'attackers',
+  const questionKeys = ['type', 'prompt', 'abilityLabel', 'spellFace', 'acts', 'allTargets', 'allocation', 'amount', 'attackTargets', 'attackers',
     'attackingPlayer', 'attackTaxPayments', 'by', 'cancelable', 'candidates', 'card', 'cards', 'casts', 'clashSummary', 'ctrl', 'cost', 'data',
     'effectKind', 'effectText', 'optionalEffect', 'recap', 'eligible', 'forSpell', 'forced', 'free', 'from', 'kind', 'lands', 'max', 'min', 'mulls', 'n',
     'names', 'opponents', 'options', 'opts', 'oracleGroupRuleV22', 'player', 'potential', 'reason', 'repeats', 'revealedCards', 'searchableChoices', 'source',
@@ -426,13 +426,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       if (q.type === 'blockers') {
         const assignments = response.map(pair => ({ blocker: game.byIid(Number(pair.left.slice(2))), attacker: game.byIid(Number(pair.right.slice(2))) }));
+        const valid = game.blockDeclarationLegal(q.attackers, assignments);
+        const forecast = valid && U.previewDefense?.(game, q, assignments);
+        if (!forecast) return { valid, outcomes:{} };
         const outcomes = {};
-        if (U.UI) for (const attacker of q.attackers) {
+        for (const attacker of q.attackers) {
           const blockers = assignments.filter(pair => pair.attacker === attacker).map(pair => pair.blocker);
-          const result = U.UI.prototype.blockOutcome.call({}, game, attacker, blockers, assignments);
+          const result = U.defenseLane(forecast, attacker, blockers);
           outcomes[token(attacker)] = { ...result, dying: result.dying.map(token) };
         }
-        return { valid: game.blockDeclarationLegal(q.attackers, assignments), outcomes };
+        const preview = {valid, outcomes, forecast};
+        // Keep the decision valid on very wide boards even when the optional
+        // detail would exceed the Live protocol's 100 kB preview limit.
+        return JSON.stringify(preview).length < 96000 ? preview : {valid};
       }
       return { valid: false, message: 'Unsupported decision preview.' };
     } catch (error) { return { valid: false, message: error.message }; }

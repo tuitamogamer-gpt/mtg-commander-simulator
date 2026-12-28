@@ -4,8 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
-import express from 'express';
-import {createAccountHandler,MemoryAccountStore} from '../../api/account.js';
+import {soloApp} from './helpers/solo-app.mjs';
 // Use different lists in each seat, then swap them to exercise Blame Game as AI.
 const precons = [
   {name:'Blame Game', commander:'Nelly Borca, Impulsive Accuser', slug:'blame-game'},
@@ -17,7 +16,7 @@ const out=root+'output/blame-game-2026-09-19/'+(remote?'production-browser':'bro
 fs.mkdirSync(out,{recursive:true});
 let server=null,base=remote;
 if(!remote){
-  server=express().use('/api/account',createAccountHandler({store:new MemoryAccountStore(),limiter:null})).use(express.static(root)).listen(0,'127.0.0.1');
+  server=soloApp(root).listen(0,'127.0.0.1');
   await once(server,'listening');base=`http://127.0.0.1:${server.address().port}`;
 }
 const browser=await chromium.launch({headless:true,channel:'chrome'}),results=[],errors=[];

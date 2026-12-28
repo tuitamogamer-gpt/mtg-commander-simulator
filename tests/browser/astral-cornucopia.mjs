@@ -3,13 +3,10 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import express from 'express';
+import {soloApp} from './helpers/solo-app.mjs';
 
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const server = process.env.GAME_URL ? null : express()
-  .use(express.static(fileURLToPath(new URL('../../', import.meta.url))))
-  .listen(0, '127.0.0.1');
+const server = process.env.GAME_URL ? null : soloApp().listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
 const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`;
 const out = process.env.GAME_QA_OUTPUT || 'output/astral-cornucopia';
@@ -36,6 +33,9 @@ try {
     page.on('pageerror', error => errors.push(`${name}: ${error.message}`));
     await page.goto(base);
     await page.locator('[data-menu-action="solo"]').first().click();
+    // Wait for Solo to finish opening before replacing it with the fixture.
+    // The engine can be ready while the initial menu transition is pending.
+    await page.locator('#setup .deckentry').first().waitFor({ state: 'visible' });
     await page.waitForFunction(() => !!MTG.UI && !!MTG.DEFS?.['Astral Cornucopia']);
     const fixture = await page.evaluate(reduced => {
       const game = new MTG.Game({ seed: 91026, paced: false, maxTurns: 5 });

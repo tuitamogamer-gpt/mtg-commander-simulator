@@ -135,21 +135,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         prompt: 'Deceptive Frostkite: creature you control with power 4+', aiHint: { kind: 'mirrorCopy' },
       });
       const target = picked[0]; if (!target || !candidates.includes(target)) return;
-      if (!card.meta.characteristicOriginalDef) card.meta.characteristicOriginalDef = card.def;
-      const base = target.isCopyOf || target.def; card.isCopyOf = base;
-      card.def = Object.assign({}, base, {
-        subtypes: [...new Set([...(base.subtypes || []), MTG.c1719TextType(g,'Dragon')])],
-        kws: [...new Set([...(base.kws || []), 'flying'])],
+      MTG.OracleV8Copies.copyOnEntry(g, card, target, {
+        addSubtypes: [MTG.c1719TextType(g,'Dragon')], keywords: ['flying'],
       });
-      if (base.asEnters && base !== card.meta.characteristicOriginalDef && (card.meta._frostkiteCopyDepth || 0) < 3) {
-        card.meta._frostkiteCopyDepth = (card.meta._frostkiteCopyDepth || 0) + 1;
-        await base.asEnters(g, card);
-      }
-      card.def = Object.assign({}, card.def, {
-        subtypes: [...new Set([...(card.def.subtypes || []), MTG.c1719TextType(g,'Dragon')])],
-        kws: [...new Set([...(card.def.kws || []), 'flying'])],
-      });
-      g.recalc();
     },
   };
   const dragonDiscount = { costMods: [(g, self, info) => info.player === self.ctrl && isDragon(info.card) ? -1 : 0] };

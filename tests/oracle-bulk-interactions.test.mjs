@@ -1,3 +1,4 @@
+import {recentProof} from './helpers/oracle-recent-proof.mjs';
 import * as commonV79Proof from './helpers/oracle-v79-common-proof.mjs';
 import * as commonV70Proof from './helpers/oracle-v70-common-proof.mjs';
 import * as commonV71Proof from './helpers/oracle-v71-common-proof.mjs';
@@ -699,6 +700,7 @@ function playerState(player) {
     handCards: player.hand.slice(),
     libraryCards: player.library.slice(),
     graveyardCards: player.graveyard.slice(),
+    exileCards: player.exile.slice(),
     pool: {...player.pool},
   };
 }
@@ -1721,7 +1723,11 @@ async function assertGenericEffectEvidence(MTG, context, entry, effect, source, 
       if(owner?.targets?.[effect.target]?.min===0)return;
     }
     assert.ok(cards.length,label+': combat recipients exist');for(const card of cards)if(card.zone==='battlefield'){
-      assert.ok(game.untilEffects.some(row=>row.kind==='oracleCombatRestriction'&&row.iid===card.iid&&row.zoneVersion===card.zoneVersion&&row.expires===(effect.duration?.startsWith('source-controlled')?'sourceDuration':effect.duration==='next-turn'?'untilTurnOf':effect.duration)&&(effect.duration!=='next-turn'||row.whoTurn===a)),label+': exact object and duration recorded');
+      const duration=effect.durationV14||effect.duration;
+      const expires=duration?.startsWith('source-controlled')?'sourceDuration':duration==='next-turn'?'untilTurnOf':duration;
+      assert.ok(game.untilEffects.some(row=>row.kind==='oracleCombatRestriction'&&row.iid===card.iid&&
+        row.zoneVersion===card.zoneVersion&&row.expires===expires&&(duration!=='next-turn'||row.whoTurn===a)),
+        label+': exact object and duration recorded');
       await combatRestrictionProof(MTG,context,card,effect.restriction,v5Helpers(),label);
     }return;
   }
@@ -2570,6 +2576,19 @@ async function enterPermanentProof(MTG, context, entry, {holdLandTriggers=false,
   }
   for(const operation of entry.implementation||[])if(operation.kind==='characteristic-pt'&&operation.count.kind==='count')stageCount(MTG,context,operation.count,v5Helpers());
   const card = zoneCard(MTG, a, entry.raw.name, 'hand');
+  if (entry.raw.name==='Vodalian Knights') permanent(MTG,game,a,'Island');
+  if (card.def.entrySacrificeV95) {
+    const payment=permanent(MTG,game,a,card.def.entrySacrificeV95.type);
+    const decide=a.controller.decide.bind(a.controller);
+    a.controller.decide=(g,q)=>decide(g,q.type==='chooseCards'&&q.from.includes(payment)
+      ?{...q,from:[payment],min:1,max:1}:q);
+  }
+  if (card.def.v96MoxDiamond) {
+    zoneCard(MTG,a,'Plains','hand');
+    const decide=a.controller.decide.bind(a.controller);
+    a.controller.decide=(g,q)=>decide(g,q.type==='chooseOption'&&q.prompt?.includes('Discard a land card')
+      ?{...q,options:q.options.filter(o=>o.key==='yes')}:q);
+  }
   if (proofEntersAsLand(MTG,entry)) {
     assert.equal(await game.playLand(a, card), true, `${card.name}: real land-play path`);
     assert.equal(card.zone, 'battlefield', `${card.name}: land enters battlefield`);
@@ -5378,7 +5397,7 @@ async function operationProof(MTG, entry, operation, role = 'human') {
     await resolveAll(game);
     return 10;
   }
-  for(const proof of [commonV79Proof.operationProofV79,extraV74Proof.operationProofExtraV74,commonV74Proof.operationProofV74,commonV73Proof.operationProofV73,commonV72Proof.operationProofV72,commonV71Proof.operationProofV71,commonV70Proof.operationProofV70,commonV69Proof.operationProofV69,commonV68Proof.operationProofV68,commonV67Proof.operationProofV67,commonV66Proof.operationProofV66,commonV65Proof.operationProofV65,commonV64Proof.operationProofV64,commonV63Proof.operationProofV63,commonV62Proof.operationProofV62,commonV61Proof.operationProofV61,commonV60Proof.operationProofV60,commonV59Proof.operationProofV59,commonV58Proof.operationProofV58,commonV57Proof.operationProofV57,commonV56Proof.operationProofV56,commonV55Proof.operationProofV55,commonV54Proof.operationProofV54,commonV53Proof.operationProofV53,commonV52Proof.operationProofV52,commonV51Proof.operationProofV51,commonV50Proof.operationProofV50,commonV49Proof.operationProofV49,commonV48Proof.operationProofV48,commonV47Proof.operationProofV47,commonV46Proof.operationProofV46,commonV45Proof.operationProofV45,commonV44Proof.operationProofV44,commonV43Proof.operationProofV43,commonV42Proof.operationProofV42,commonV41Proof.operationProofV41,commonV40Proof.operationProofV40,commonV39Proof.operationProofV39,commonV38Proof.operationProofV38,eventV37Proof.operationProofV37,spellV36Proof.operationProofV36,commonV35Proof.operationProofV35,combatV34Proof.operationProofV34,commonV33Proof.operationProofV33,spellV32Proof.operationProofV32,spellV30Proof.operationProofV30,permanentV30Proof.operationProofV30,layoutV30Proof.operationProofV30,spellV29Proof.operationProofV29,permanentV29Proof.operationProofV29,layoutV29Proof.operationProofV29,permanentV28Proof.operationProofV28,spellV28Proof.operationProofV28,commonV28Proof.operationProofV28,layoutV27Proof.operationProofV27,permanentV27Proof.operationProofV27,spellV27Proof.operationProofV27,commonV27Proof.operationProofV27,layoutV26Proof.operationProofV26,spellV26Proof.operationProofV26,permanentV26Proof.operationProofV26,commonV26Proof.operationProofV26,commonV25Proof.operationProofV25,permanentV25Proof.operationProofV25,spellV25Proof.operationProofV25,layoutV25Proof.operationProofV25,permanentV24Proof.operationProofV24,commonV24Proof.operationProofV24,layoutV24Proof.operationProofV24,spellV24Proof.operationProofV24,commonV23Proof.operationProofV23,spellV23Proof.operationProofV23,permanentV23Proof.operationProofV23,layoutV23Proof.operationProofV23,commonV22Proof.operationProofV22,spellV22Proof.operationProofV22,layoutV22Proof.operationProofV22,permanentV22Proof.operationProofV22,spellV21Proof.operationProofV21,layoutV21Proof.operationProofV21,permanentV21Proof.operationProofV21,costsProofV20,spellsProofV20,permanentsProofV20,layoutsProofV20,damageProofV20,rulesProofV20]){
+  for(const proof of [recentProof,commonV79Proof.operationProofV79,extraV74Proof.operationProofExtraV74,commonV74Proof.operationProofV74,commonV73Proof.operationProofV73,commonV72Proof.operationProofV72,commonV71Proof.operationProofV71,commonV70Proof.operationProofV70,commonV69Proof.operationProofV69,commonV68Proof.operationProofV68,commonV67Proof.operationProofV67,commonV66Proof.operationProofV66,commonV65Proof.operationProofV65,commonV64Proof.operationProofV64,commonV63Proof.operationProofV63,commonV62Proof.operationProofV62,commonV61Proof.operationProofV61,commonV60Proof.operationProofV60,commonV59Proof.operationProofV59,commonV58Proof.operationProofV58,commonV57Proof.operationProofV57,commonV56Proof.operationProofV56,commonV55Proof.operationProofV55,commonV54Proof.operationProofV54,commonV53Proof.operationProofV53,commonV52Proof.operationProofV52,commonV51Proof.operationProofV51,commonV50Proof.operationProofV50,commonV49Proof.operationProofV49,commonV48Proof.operationProofV48,commonV47Proof.operationProofV47,commonV46Proof.operationProofV46,commonV45Proof.operationProofV45,commonV44Proof.operationProofV44,commonV43Proof.operationProofV43,commonV42Proof.operationProofV42,commonV41Proof.operationProofV41,commonV40Proof.operationProofV40,commonV39Proof.operationProofV39,commonV38Proof.operationProofV38,eventV37Proof.operationProofV37,spellV36Proof.operationProofV36,commonV35Proof.operationProofV35,combatV34Proof.operationProofV34,commonV33Proof.operationProofV33,spellV32Proof.operationProofV32,spellV30Proof.operationProofV30,permanentV30Proof.operationProofV30,layoutV30Proof.operationProofV30,spellV29Proof.operationProofV29,permanentV29Proof.operationProofV29,layoutV29Proof.operationProofV29,permanentV28Proof.operationProofV28,spellV28Proof.operationProofV28,commonV28Proof.operationProofV28,layoutV27Proof.operationProofV27,permanentV27Proof.operationProofV27,spellV27Proof.operationProofV27,commonV27Proof.operationProofV27,layoutV26Proof.operationProofV26,spellV26Proof.operationProofV26,permanentV26Proof.operationProofV26,commonV26Proof.operationProofV26,commonV25Proof.operationProofV25,permanentV25Proof.operationProofV25,spellV25Proof.operationProofV25,layoutV25Proof.operationProofV25,permanentV24Proof.operationProofV24,commonV24Proof.operationProofV24,layoutV24Proof.operationProofV24,spellV24Proof.operationProofV24,commonV23Proof.operationProofV23,spellV23Proof.operationProofV23,permanentV23Proof.operationProofV23,layoutV23Proof.operationProofV23,commonV22Proof.operationProofV22,spellV22Proof.operationProofV22,layoutV22Proof.operationProofV22,permanentV22Proof.operationProofV22,spellV21Proof.operationProofV21,layoutV21Proof.operationProofV21,permanentV21Proof.operationProofV21,costsProofV20,spellsProofV20,permanentsProofV20,layoutsProofV20,damageProofV20,rulesProofV20]){
     const result=await proof(MTG,entry,operation,role,{gameFor,decision,fund,fillLibrary,permanent,zoneCard,fixtureDefinition,resolveAll,stageGenericTarget,assertControllerRole,operationProof,genericRuntimeOperationProof,v8Helpers,trackProofGame:game=>activeProofGames?.push(game),stageCondition:(...args)=>stageCondition(...args,v5Helpers())});
     if(result!==null&&result!==undefined&&result!==false)return result;
   }
@@ -5931,7 +5950,12 @@ async function operationProof(MTG, entry, operation, role = 'human') {
     wantedCards = [helper];
     for (const color of Object.keys(a.pool)) a.pool[color] = 0;
     const parsed = MTG.parseCost(entry.raw.cost || '');
-    if (parsed.generic > 0) {
+    if (MTG.DEFS[name]?.v90Hogaak) {
+      // Hogaak cannot spend mana. Supply one creature for each remaining
+      // symbol instead of padding the payment with floating mana.
+      for (let i=1;i<parsed.generic+parsed.pips.length;i++)
+        wantedCards.push(permanent(MTG,game,a,'Grizzly Bears'));
+    } else if (parsed.generic > 0) {
       a.pool.C = parsed.generic - 1;
       for (const pip of parsed.pips) {
         const color = pip.find(symbol => ['W', 'U', 'B', 'R', 'G'].includes(symbol)) || 'C';
@@ -6186,9 +6210,10 @@ async function operationProof(MTG, entry, operation, role = 'human') {
     }
     if (operation.kind === 'must-attack') {
       source.sick = false;
-      const before = b.life;
+      const before = b.life, poison = b.poison, infect = source.kw('infect') || source.def.infect;
       await game.combatPhase(a);
-      assert.ok(b.life < before, `${name}: omitted declaration is auto-forced into combat`);
+      assert.ok(infect ? b.poison > poison && b.life === before : b.life < before,
+        `${name}: omitted declaration is auto-forced into combat`);
       return 1;
     }
     if (operation.kind === 'mana-source') {
@@ -6783,6 +6808,11 @@ async function keywordProof(MTG, entry, rawKeyword, role = 'human') {
       break;
     }
     case 'menace': {
+      if (source.def.v90Ketramose) {
+        for (let i=0;i<7;i++) zoneCard(MTG,a,'Forest','exile');
+        game.recalc();
+        assert.ok(!source.cur.cantAttack);
+      }
       attacker = source;
       blocker = permanent(MTG, game, b, 'Arachnoid');
       if (source.power < 1) game.addCounters(source, '+1/+1', 2, false, a);

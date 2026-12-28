@@ -80,7 +80,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             attributes(old, next);
             old.onerror = next.onerror; old.onload = next.onload;
             result = old;
-          } else if ((options.retain || options.retainSurfaces) && next.closest(stableAreas) && same(old, next)) result = old;
+          } else if (options.retain && next.dataset.seriesId && old.dataset.seriesId === next.dataset.seriesId &&
+            old.matches('.promptbar, .trigger-series, .sidebar, .utilitydrawerhead')) {
+            // Progress changes during pointer-down. Retain the inspection
+            // button only for this automatic series, never across decisions.
+            attributes(old, next);
+            patch(old, next);
+            result = old;
+          } else if (options.retain && old.matches('.trigger-series-open, .utilitydrawerclose') && same(old, next)) result = old;
+          else if ((options.retain || options.retainSurfaces) && next.closest(stableAreas) && same(old, next)) result = old;
           // A report captures one immutable game checkpoint. Its controls only
           // edit that exact draft, so keep the connected editor even when an
           // underlying decision changes; replacing it interrupts text input.

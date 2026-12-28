@@ -910,6 +910,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     operationKinds: OPERATION_KINDS,
   });
 
+  // Casting previews and committed emergence payments must agree on the
+  // sacrificed object's type. An artifact need not be a creature.
+  MTG.oracleEmergeCandidates = (game,player,card,option) => {
+    const cost=option.oracleAdditionalCosts?.find(item=>item.kind==='sacrifice');
+    return cost?costPool(game,player,card,cost,{}).filter(candidate=>game.canSacrificeCost(candidate)):[];
+  };
+
   MTG.compileOracleAdditionalCosts = function(costs) {
     const ids=new Set();for(const cost of costs)validateCost(cost,ids);
     return {

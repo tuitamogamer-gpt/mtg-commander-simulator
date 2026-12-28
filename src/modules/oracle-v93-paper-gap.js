@@ -20,6 +20,30 @@
  const combatHistory=(g,s)=>(s.meta.combatRowsV93?.version===s.zoneVersion&&s.meta.combatRowsV93.combat===combatKey(g)?s.meta.combatRowsV93.rows:[]).filter(current);
  const graveAbove=(p,c)=>p.graveyard.slice(p.graveyard.indexOf(c)+1);
  const manaTypes=(g,c)=>[...new Set([...(c.cur.abilitiesDisabled?[]:[c.def.mana].flat().filter(Boolean)),...(c.cur.extraMana||[])].flatMap(m=>(typeof m.produce==='function'?m.produce(g,c,c.ctrl):m.produce||[]).flatMap(row=>row.ANY?['W','U','B','R','G']:Object.keys(row).filter(k=>'WUBRGC'.includes(k)&&row[k]>0))))];
+ // A change of controller and leaving play both end control of the
+ // original permanent. Keep each returned card tied to that incarnation.
+ function watchReturn(ctx,c,{untap=false,exile=false}={}){
+  const row=ref(c),version=ctx.sourceZoneVersion,records=[];
+  let fired=false;
+  for(const on of [...(untap?['becameUntapped']:[]),'v91ControlChanged','lto']){
+   const record={on,once:true,src:ctx.src,ctrl:ctx.you,name:ctx.src.name+' — '+(exile?'exile':'sacrifice')+' returned creature',
+    filter(g,d){
+     if(fired||d.card!==ctx.src||!current(row))return false;
+     const lost=on==='lto'?d.snap?.zoneVersion===version&&d.snap.ctrl===ctx.you:
+      d.card.zoneVersion===version&&(on==='becameUntapped'||d.previous===ctx.you&&d.controller!==ctx.you);
+     if(lost)fired=true;
+     return lost;
+    },
+    async run(next){
+     next.g.delayed=next.g.delayed.filter(r=>!records.includes(r));
+     if(!current(row))return;
+     if(exile)await next.g.move(c,'exile');
+     else if(c.ctrl===ctx.you)await next.g.sacrifice(ctx.you,c);
+    }
+   };
+   records.push(record);ctx.g.delayed.push(record);
+  }
+ }
  const protectedArtifact=(g,c)=>live(c)&&c.is('Artifact')&&!c.is('Creature')&&g.bf().some(s=>active(s)&&s.def.guardianBeastV93&&!s.tapped&&s.ctrl===c.ctrl);
  const keywords={'Angry Mob':['trample'],'Ashen Ghoul':['haste'],'Benalish Hero':['banding'],'Cosmic Horror':['first strike'],'Dauthi Warlord':['shadow'],'Deep Spawn':['trample'],'Dracoplasm':['flying'],'Ebon Praetor':['first strike','trample'],'Elder Land Wurm':['defender','trample'],'Exalted Dragon':['flying'],'Firestorm Phoenix':['flying'],'Gigapede':['shroud'],'Icatian Phalanx':['banding'],'Kjeldoran Skycaptain':['flying','first strike','banding'],'Knights of Thorn':['banding']};
  M.OracleV20.handlers.unshift({compile(op,script,entry,h){if(op.kind!=='paper-creature-v93')return false;
@@ -39,7 +63,7 @@
    case 'Balduvian Hydra':script.hydraV93=true;ab({rmCounter:{kind:'+1/+0',n:1}},ctx=>same(ctx)&&effect(ctx,{action:'prevent-next',target:'self',n:1}));ab({mana:'{R}{R}{R}'},ctx=>same(ctx)&&put(ctx,ctx.src,'+1/+0'),[],{cond:(g,s,p)=>g.turnPlayer===p&&g.phase==='upkeep'});break;
    case 'Banshee':ab({mana:'{X}',tap:true},async ctx=>{const c=subject(ctx),source=H.oracleDamageSource(ctx),x=ctx.x||0;if(c)await ctx.g.damageBatch([{src:source,target:c,n:Math.floor(x/2)},{src:source,target:ctx.you,n:Math.ceil(x/2)}]);},[target('any')]);break;
    case 'Benthic Explorers':{const m={cost:{tap:true,additionalCostV20:{kind:'benthic-untap-v93'}},produce:[{C:0}],manual:true,activationPaymentV20:true,benthicV93:true};m.cond=(g,s,p)=>g.bf().some(c=>c.is('Land')&&c.ctrl!==p&&c.tapped);h.mana.push(m);}break;
-   case 'Coffin Queen':stat((g,s)=>{s.cur.optionalUntap=true;});ab({mana:'{2}{B}',tap:true},async ctx=>{const c=subject(ctx);if(!c)return;await ctx.g.putPermanentOntoBattlefield(c,ctx.you);if(c.zone!=='battlefield')return;const row=ref(c),version=ctx.sourceZoneVersion,records=[];let fired=false;for(const on of ['becameUntapped','v91ControlChanged','lto']){const r={on,once:true,src:ctx.src,ctrl:ctx.you,name:'Coffin Queen — exile returned creature',filter:(g,d)=>!fired&&d.card===ctx.src&&(on==='lto'?d.snap?.zoneVersion===version:d.card.zoneVersion===version)&&(on!=='v91ControlChanged'||d.previous===ctx.you&&d.controller!==ctx.you),run:async next=>{fired=true;next.g.delayed=next.g.delayed.filter(x=>!records.includes(x));if(current(row))await next.g.move(c,'exile');}};records.push(r);ctx.g.delayed.push(r);}},[target('creature','graveyard')]);break;
+   case 'Coffin Queen':stat((g,s)=>{s.cur.optionalUntap=true;});ab({mana:'{2}{B}',tap:true},async ctx=>{const c=subject(ctx);if(!c)return;await ctx.g.putPermanentOntoBattlefield(c,ctx.you);if(c.zone!=='battlefield')return;watchReturn(ctx,c,{untap:true,exile:true});},[target('creature','graveyard')]);break;
    case 'Cosmic Horror':tr('upkeep',own,async ctx=>{if(await pay(ctx,'{3}{B}{B}{B}')||!same(ctx))return;const v=ctx.src.zoneVersion;await ctx.g.destroy(ctx.src);if(ctx.src.zoneVersion!==v)await ctx.g.damagePlayer(H.oracleDamageSource(ctx),ctx.you,7);});break;
    case 'Crashing Boars':tr('attacks',self,async ctx=>{const p=defend(ctx.oracleSourceCapture?.defender||ctx.data.defender||ctx.src.attacking);if(!p)return;const [c]=await pick(ctx,ctx.g.creatures(p).filter(c=>!c.tapped),1,1,p,'Choose a creature to block Crashing Boars');if(!c)return;const r=ref(c),source={iid:ctx.src.iid,version:ctx.sourceZoneVersion};ctx.g.untilEffects.push({expires:'eot',apply:g=>{if(current(r))M.OracleV8CombatRestrictions.apply(g,c,{kind:'source-block',mode:'require',source});}});ctx.g.recalc();});break;
    case 'Deep Spawn':tr('upkeep',own,async ctx=>{if(ctx.you.library.length>=2&&await yes(ctx,'Mill two cards for Deep Spawn?'))await ctx.g.mill(ctx.you,2);else if(same(ctx))await ctx.g.sacrifice(ctx.you,ctx.src);});ab({mana:'{U}'},ctx=>{if(!same(ctx))return;pump(ctx,ctx.src,0,0,['shroud']);ctx.src.meta.noUntapOnce=true;ctx.g.tap(ctx.src);});break;
@@ -48,7 +72,7 @@
    case 'Dread Wight':tr('endCombat',null,async ctx=>{for(const row of combatHistory(ctx.g,ctx.src)){const c=row.card;await put(ctx,c,'paralyzation');if(!current(row))continue;ctx.g.tap(c);const a={cost:{mana:'{4}'},targets:[],run:next=>same(next)&&next.g.removeCounters(next.src,'paralyzation',1),aiScore:()=>3};ctx.g.untilEffects.push({expires:'object',timestamp:ctx.g.nextOracleTimestamp(),apply:()=>{if(current(row)){if(c.counters.paralyzation>0)c.cur.cantUntap=true;c.cur.extraAbilities.push(a);}}});}ctx.g.recalc();});break;
    case 'Dwarven Soldier':tr('blocks',(g,s,d)=>d.blocker===s&&d.attacker.hasSub('Orc'),ctx=>same(ctx)&&pump(ctx,ctx.src,0,2));tr('becomesBlocked',(g,s,d)=>d.attacker===s&&d.attacker.blockedBy.some(c=>c.hasSub('Orc')),ctx=>same(ctx)&&pump(ctx,ctx.src,0,2));break;
    case 'Ebon Praetor':tr('upkeep',own,ctx=>same(ctx)&&put(ctx,ctx.src,'-2/-2'));ab({additionalCostV20:sacCreature},async ctx=>{if(!same(ctx))return;ctx.g.removeCounters(ctx.src,'-2/-2',1);if(M.OracleV28Permanents.captured(ctx)?.subtypes?.includes('Thrull')||M.OracleV28Permanents.captured(ctx)?.changeling)await put(ctx,ctx.src,'+1/+0');},[],{oncePerTurn:true,cond:(g,s,p)=>g.turnPlayer===p&&g.phase==='upkeep'});break;
-   case 'Elder Land Wurm':tr('blocks',(g,s,d)=>d.blocker===s,ctx=>{if(same(ctx))ctx.g.addOracleAnimation(ctx.src,{types:[],retainTypes:true,keywords:[],removeKeywords:['defender'],temporary:false});});break;
+   case 'Elder Land Wurm':tr('blocks',(g,s,d)=>d.blocker===s,ctx=>{if(same(ctx))ctx.g.addOracleAnimation(ctx.src,{types:[],subtypes:[],retainTypes:true,keywords:[],removeKeywords:['defender'],temporary:false});});break;
    case 'Erhnam Djinn':tr('upkeep',own,ctx=>{const c=subject(ctx);if(!c)return;const row=ref(c);ctx.g.untilEffects.push({kind:'erhnamUntilUpkeepV93',player:ctx.you,expires:'object',timestamp:ctx.g.nextOracleTimestamp(),apply:()=>{if(current(row))c.cur.kw.add('forestwalk');}});ctx.g.recalc();},[filtered('creature','battlefield','opponent',(g,c)=>!c.hasSub('Wall'))]);break;
    case 'Exalted Dragon':script.exaltedAttackCostV93=true;break;
    case "Farrel's Zealot":tr('blockersDeclared',(g,s)=>!!s.attacking&&!s.wasBlocked&&!s.blockedBy.length,async ctx=>{if(await yes(ctx,'Deal 3 damage instead of assigning combat damage?')){await ctx.g.damageAny(H.oracleDamageSource(ctx),subject(ctx),3);noCombat(ctx);}},[target()]);break;
@@ -64,7 +88,7 @@
    case 'Kjeldoran Frostbeast':tr('endCombat',null,ctx=>ctx.g.destroyMany(combatHistory(ctx.g,ctx.src).map(r=>r.card)));break;
    case 'Kjeldoran Home Guard':tr('endCombat',(g,s)=>s.meta.combatRowsV93?.version===s.zoneVersion&&s.meta.combatRowsV93.combat===combatKey(g)&&s.meta.combatRowsV93.participated,async ctx=>{if(same(ctx))await put(ctx,ctx.src,'-0/-1');await ctx.g.makeTokens(token('Deserter',0,1,['Deserter'],['W']),ctx.you);});break;
    case 'Krovikan Horror':tr('endStep',(g,s)=>s.zone==='graveyard'&&graveAbove(s.owner,s)[0]?.is('Creature'),async ctx=>{if(ctx.src.zone==='graveyard'&&ctx.src.zoneVersion===ctx.sourceZoneVersion&&graveAbove(ctx.you,ctx.src)[0]?.is('Creature')&&await yes(ctx,'Return Krovikan Horror to your hand?'))await ctx.g.move(ctx.src,'hand');},[],{zone:'graveyard'});ab({mana:'{1}',additionalCostV20:sacCreature},ctx=>ctx.g.damageAny(H.oracleDamageSource(ctx),subject(ctx),1),[target('any')]);break;
-   case 'Krovikan Vampire':script.vampireV93=true;tr('endStep',(g,s)=>s.meta.vampireDeadV93?.version===s.zoneVersion&&s.meta.vampireDeadV93.turn===g.turnNo&&s.meta.vampireDeadV93.rows.some(current),async ctx=>{const rows=(ctx.src.meta.vampireDeadV93?.rows||[]).filter(current),source=ref(ctx.src);for(const row of rows){await ctx.g.putPermanentOntoBattlefield(row.card,ctx.you);if(row.card.zone!=='battlefield')continue;const returned=ref(row.card);delayed(ctx,'v91ControlChanged',next=>current(returned)&&next.g.sacrifice(returned.card.ctrl,returned.card),(g,d)=>d.card===source.card&&d.card.zoneVersion===source.version&&d.previous===ctx.you&&d.controller!==ctx.you,{once:true});}});break;
+   case 'Krovikan Vampire':script.vampireV93=true;tr('endStep',(g,s)=>s.meta.vampireDeadV93?.version===s.zoneVersion&&s.meta.vampireDeadV93.turn===g.turnNo&&s.meta.vampireDeadV93.rows.some(current),async ctx=>{const rows=(ctx.sourceMeta?.vampireDeadV93?.rows||[]).filter(current);for(const row of rows){await ctx.g.putPermanentOntoBattlefield(row.card,ctx.you);if(row.card.zone!=='battlefield')continue;watchReturn(ctx,row.card);}});break;
    case 'Lesser Werewolf':ab({mana:'{B}'},async ctx=>{if(!same(ctx)||ctx.src.power<1)return;pump(ctx,ctx.src,-1,0);const c=subject(ctx);if(c)await put(ctx,c,'-0/-1');},[filtered('creature','battlefield','any',(g,c,p,s)=>s.blockedBy?.includes(c)||s.blocking===c.iid||c.blockedBy?.includes(s))],{cond:g=>g.phase==='combat'&&g.step==='blockers'});break;
    case "Lim-Dûl's Cohort":for(const on of ['blocks','becomesBlockedByCreature']){const captures=new WeakMap();tr(on,(g,s,d)=>{if(on==='blocks'?d.blocker!==s:d.attacker!==s)return false;captures.set(d,ref(d.blocker===s?d.attacker:d.blocker));return true;},ctx=>{const r=captures.get(ctx.data);if(current(r))return effect({...ctx,targets:[r.card]},{action:'forbid-regeneration-v15',target:0});});}break;
    case 'Magmasaur':script.magmasaurV93=true;tr('upkeep',own,async ctx=>{if(same(ctx)&&ctx.src.counters['+1/+1']>0&&await yes(ctx,'Remove a +1/+1 counter?')){ctx.g.removeCounters(ctx.src,'+1/+1',1);return;}const source=H.oracleDamageSource(ctx),n=same(ctx)?ctx.src.counters['+1/+1']||0:ctx.src.battlefieldLKI?.get(ctx.sourceZoneVersion)?.counters?.['+1/+1']||0;if(same(ctx))await ctx.g.sacrifice(ctx.you,ctx.src);const cards=ctx.g.bf().filter(c=>c.is('Creature')&&!c.kw('flying'));await ctx.g.damageBatch([...cards,...ctx.g.alivePlayers()].map(target=>({src:source,target,n})));});break;

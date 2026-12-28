@@ -45,7 +45,7 @@
  M.CardInst.prototype.is=function(type){return type==='Artifact'&&this.owner?.game&&artifactOutside(this)||nativeIs.call(this,type);};
  function outsideColors(c,base){if(c.zone==='battlefield'||!c.owner?.game)return base;let out=base;for(const s of c.owner.game.bfWithDef('v83Lattice','v83Dawn').filter(active).sort((a,b)=>a.timestamp-b.timestamp)){if(s.def.v83Lattice)out=[];else if(s.ctrl===(c.zone==='stack'?c.ctrl:c.owner)&&!nativeIs.call(c,'Land'))out=['W'];}return out;}
  Object.defineProperty(M.CardInst.prototype,'colors',{...colors,get(){return outsideColors(this,colors.get.call(this));}});
- const castDefinition=G.castDefinition;G.castDefinition=function(c,a={}){let d=castDefinition.call(this,c,a);if(artifactOutside(c,d.types))d={...d,types:[...new Set([...d.types,'Artifact'])]};const colors=outsideColors(c,d.devoid?[]:d.colorsOverride||M.colorsOfCost(d.cost||''));if(colors!==d.colorsOverride)d={...d,colorsOverride:colors};return d;};
+ const castDefinition=G.castDefinition;G.castDefinition=function(c,a={}){let d=castDefinition.call(this,c,a);if(a?.starterPermission==='ninja-v83')d=ninjaDefinition(this,c,d);if(artifactOutside(c,d.types))d={...d,types:[...new Set([...d.types,'Artifact'])]};const colors=outsideColors(c,d.devoid?[]:d.colorsOverride||M.colorsOfCost(d.cost||''));if(colors!==d.colorsOverride)d={...d,colorsOverride:colors};return d;};
  const castHasType=G.castHasType;G.castHasType=function(c,a,t){if(t==='Artifact'&&!a?.adventure&&!a?.faceDownCast){const d=this.castDefinition(c,a);if(d.types.includes('Artifact'))return true;}return castHasType.call(this,c,a,t);};
  const castColors=M.C1920.castColors;M.C1920.castColors=(g,c,a)=>outsideColors(c,castColors(g,c,a));
  const snapshot=G.snapshot;G.snapshot=function(c,...args){const r=snapshot.call(this,c,...args);if(c.zone!=='battlefield'){if(artifactOutside(c))r.types=[...new Set([...r.types,'Artifact'])];r.colors=c.colors;}return r;};
@@ -57,7 +57,13 @@
  const C=M.OracleV20Costs,oldCosts={feasible:C.activationFeasible,prepare:C.prepareActivation,validate:C.validateActivation,commit:C.commitActivation};
  const materialPool=(g,p,s,kind)=>g.bf().filter(c=>c.ctrl===p&&c.is('Artifact')&&(kind==='v83-foundry'?c!==s:c!==s&&M.OracleV8NameGroups.names(c).some(n=>['Eye of Vecna','Hand of Vecna'].includes(n))));
  function materialEnough(kind,s,cards,targetCard){return kind==='v83-foundry'?cards.length>0&&cards.reduce((n,c)=>n+c.mv,0)>=(targetCard?.mv||0):cards.length===2&&cards.every(c=>c!==s)&&['Eye of Vecna','Hand of Vecna'].every(n=>cards.some(c=>M.OracleV8NameGroups.names(c).includes(n)));}
- C.activationFeasible=function(g,p,s,cost,mana,a){const kind=cost.additionalCostV20?.kind;if(!['v83-foundry','v83-vecna'].includes(kind))return oldCosts.feasible.call(this,g,p,s,cost,mana,a);const pool=materialPool(g,p,s,kind);return kind==='v83-foundry'?pool.length>0:pool.some((a,i)=>pool.slice(i+1).some(b=>materialEnough(kind,s,[a,b])));};
+ C.activationFeasible=function(g,p,s,cost,mana,a){
+  const kind=cost.additionalCostV20?.kind;
+  if(!['v83-foundry','v83-vecna'].includes(kind))return oldCosts.feasible.call(this,g,p,s,cost,mana,a);
+  const pool=materialPool(g,p,s,kind);
+  if(kind==='v83-foundry')return p.graveyard.some(c=>c.is('Artifact')&&materialEnough(kind,s,pool,c));
+  return pool.some((a,i)=>pool.slice(i+1).some(b=>materialEnough(kind,s,[a,b])));
+ };
  C.prepareActivation=async function(ctx,cost){const kind=cost.additionalCostV20?.kind;if(!['v83-foundry','v83-vecna'].includes(kind))return oldCosts.prepare.call(this,ctx,cost);const pool=materialPool(ctx.g,ctx.you,ctx.src,kind);const cards=await choose(ctx.g,ctx.you,pool,kind==='v83-foundry'?1:2,kind==='v83-foundry'?pool.length:2,'Choose artifacts to exile as an activation cost');ctx.v83Payment={kind,rows:cards.map(ref)};ctx.oracleActivationPlanV20={rows:ctx.v83Payment.rows};return C.validateActivation(ctx,cost);};
  C.validateActivation=function(ctx,cost){const kind=cost.additionalCostV20?.kind;if(!['v83-foundry','v83-vecna'].includes(kind))return oldCosts.validate.call(this,ctx,cost);const r=ctx.v83Payment,pool=materialPool(ctx.g,ctx.you,ctx.src,kind);return !!r&&r.kind===kind&&same(ctx.src,ctx.sourceZoneVersion)&&r.rows.every(row=>current(row)&&pool.includes(row.card))&&materialEnough(kind,ctx.src,r.rows.map(row=>row.card),ctx.targets[0]);};
  C.commitActivation=async function(ctx,cost){const kind=cost.additionalCostV20?.kind;if(!['v83-foundry','v83-vecna'].includes(kind))return oldCosts.commit.call(this,ctx,cost);if(!C.validateActivation(ctx,cost))return false;for(const row of ctx.v83Payment.rows)await ctx.g.move(row.card,'exile');return true;};
@@ -66,11 +72,27 @@
  const activate=G.activateAbility;G.activateAbility=async function(p,entry,...args){if(!spiritEligible(this,p,entry.ability))return activate.call(this,p,entry,...args);const previous=this.v83PayPrintedPower;this.v83PayPrintedPower=await option(this,p,'Choose the power-up cost',[{key:'free',label:'Pay {0}'},{key:'printed',label:'Pay the printed cost'}])==='printed';try{return await activate.call(this,p,entry,...args);}finally{this.v83PayPrintedPower=previous;}};
  const spiritEvent=G.emit;G.emit=function(event,d){if(event==='abilityActivated'&&d.ability?.powerUp)d.player.turnState.v83PowerUpActivated=true;if(event==='countersPlaced'&&d.card?.def.v83Firebender&&d.kind==='quest')d.card.meta.v83LastQuest=d.after;return spiritEvent.call(this,event,d);};
 
- const ninjaCost=[{id:'v83-ninja-return',kind:'returnPermanent',quantity:{min:1,max:1},object:{kind:'permanent',types:['Creature'],qualifier:{unblockedAttacker:true}}}],ninjaPayment=M.compileOracleAdditionalCosts(ninjaCost),ninjaDefinitions=new WeakMap(),ninjaCards=new WeakSet();
+ const ninjaCost=[{id:'v83-ninja-return',kind:'returnPermanent',quantity:{min:1,max:1},object:{kind:'permanent',types:['Creature'],qualifier:{unblockedAttacker:true}}}];
+ const ninjaPayment=M.compileOracleAdditionalCosts(ninjaCost);
  const ninjaLive=(g,p)=>sources(g,'v83Ninja').some(s=>s.ctrl===p&&level(s)>=3);
- function installNinja(c){if(ninjaCards.has(c))return;ninjaCards.add(c);let base=c.def;Object.defineProperty(c,'def',{enumerable:true,configurable:true,get(){if(c.zone!=='graveyard'||!base.types.includes('Creature')||!ninjaLive(c.owner.game,c.owner))return base;let d=ninjaDefinitions.get(base);if(!d){const ability={oracleAlternativeId:'v83-ninja-sneak',oracleAlternativeCost:true,oracleSneakCost:true,speed:'instant',altCostStr:'{3}{B}',oracleAdditionalCosts:ninjaCost,label:'Sneak {3}{B}',cond:(g,p,card)=>ninjaPayment.castCond(g,p,card),oraclePrepareCosts:ninjaPayment.prepareTargets};d={...base,altCosts:[...(base.altCosts||[]),ability]};ninjaDefinitions.set(base,d);}return d;},set(value){base=value;}});}
+ const ninjaAbility={
+  oracleAlternativeId:'v83-ninja-sneak',oracleAlternativeCost:true,oracleSneakCost:true,
+  speed:'instant',altCostStr:'{3}{B}',oracleAdditionalCosts:ninjaCost,label:'Sneak {3}{B}',
+  cond:(g,p,card)=>ninjaPayment.castCond(g,p,card),oraclePrepareCosts:ninjaPayment.prepareTargets,
+ };
+ // Grant Sneak in the casting view. Replacing the card's def accessor would
+ // discard other graveyard effects and leave the payment lookup out of sync.
+ function ninjaDefinition(g,c,base){
+  if(c.zone!=='graveyard'||!base.types.includes('Creature')||!ninjaLive(g,c.owner))return base;
+  return {...base,altCosts:[...(base.altCosts||[]),ninjaAbility]};
+ }
  const S=M.StarterCasting,nativeS={offers:S.offers,allowed:S.allowed,prepare:S.prepare,validate:S.validate,commit:S.commit};
- function ninjaOffers(g,p){if(!ninjaLive(g,p))return [];return p.graveyard.filter(c=>c.def.types.includes('Creature')).flatMap(c=>{installNinja(c);return c.def.altCosts.filter(a=>a.oracleAlternativeCost&&a.oracleSneakCost).map(a=>({card:c,from:'graveyard',alt:{...a,starterPermission:'ninja-v83',starterCardVersion:c.zoneVersion,label:'Ninja Teen — '+a.label+' from graveyard'}}));});}
+ function ninjaOffers(g,p){
+  if(!ninjaLive(g,p))return [];
+  return p.graveyard.filter(c=>c.def.types.includes('Creature')).flatMap(c=>
+   [...(c.def.altCosts||[]),ninjaAbility].filter(a=>a.oracleAlternativeCost&&a.oracleSneakCost)
+    .map(a=>({card:c,from:'graveyard',alt:{...a,starterPermission:'ninja-v83',starterCardVersion:c.zoneVersion,label:'Ninja Teen — '+a.label+' from graveyard'}})));
+ }
  S.offers=(g,p)=>nativeS.offers(g,p).concat(ninjaOffers(g,p));
  S.allowed=(g,p,c,o)=>{
   if(o.starterPermission!=='ninja-v83')return nativeS.allowed(g,p,c,o);
@@ -106,7 +128,20 @@
     case 'Bat Colony':tr('etb',(g,s,d)=>{if(d.card!==s)return false;d.v83CaveMana=s.castMeta?.caveManaV83||0;return true;},ctx=>ctx.data.v83CaveMana>0&&ctx.g.makeTokens(token('Bat',['Bat'],1,1,['B'],['flying']),ctx.you,{n:ctx.data.v83CaveMana}));tr('etb',(g,s,d)=>d.card.ctrl===s.ctrl&&d.card.hasSub('Cave'),ctx=>H.runGenericEffect(ctx,{action:'counter',target:0,counter:'+1/+1',n:1}),[target('creature','battlefield','you')]);break;
     case 'Priority Boarding':{const t=tr('dieRolledV46',(g,s,d)=>d.player===s.ctrl,async ctx=>{const c=ctx.you.library.at(-1);if(!c||await option(ctx.g,ctx.you,'Reveal the top card?')!=='yes')return;ctx.sourceMeta.v83BoardingTurn=ctx.g.turnNo;const version=c.zoneVersion;await ctx.g.revealToHuman({cards:[c],ctrl:ctx.you,kind:'reveal'});if(c.mv<ctx.data.value)ctx.g.queueTrigger({src:ctx.src,ctrl:ctx.you,sourceZoneVersion:ctx.sourceZoneVersion,sourceMeta:ctx.sourceMeta,name:'Priority Boarding — revealed a card',run:async later=>{if(c.zone!=='library'||c.zoneVersion!==version||await option(later.g,later.you,'Exile and play '+c.name+' this turn?')!=='yes')return;await later.g.move(c,'exile');if(c.zone==='exile'&&c.zoneVersion===version+1)grant(later,[c]);}});});t.filter=((prior)=>(g,s,d)=>prior(g,s,d)&&s.meta.v83BoardingTurn!==g.turnNo)(t.filter);t.onlyIf=(g,s,d,ctx)=>ctx.sourceMeta.v83BoardingTurn!==g.turnNo;break;}
     case 'Night Shift of the Living Dead':script.v83NightShift=true;tr('dieRolledV46',(g,s,d)=>d.player===s.ctrl&&d.value===6,ctx=>ctx.g.makeTokens(token('Zombie Employee',['Zombie','Employee'],2,2,['B']),ctx.you));break;
-    case 'Fabrication Foundry':(script.mana||=[]).push({cost:{tap:true},produce:[{W:1}],restrictAbilities:true,restrict:(g,a)=>!!a?.card&&(a.isAbility?a.card.is('Artifact'):g.castHasType(a.card,a.castOpts||a,'Artifact'))});ab({mana:'{2}{W}',tap:true,additionalCostV20:{kind:'v83-foundry'}},ctx=>ctx.targets[0]&&ctx.g.putPermanentOntoBattlefield(ctx.targets[0],ctx.you),[target('artifact','graveyard','you')],{sorcery:true});break;
+    case 'Fabrication Foundry':{
+     (script.mana||=[]).push({cost:{tap:true},produce:[{W:1}],restrictAbilities:true,
+      restrict:(g,a)=>!!a?.card&&(a.isAbility?a.card.is('Artifact'):g.castHasType(a.card,a.castOpts||a,'Artifact'))});
+     const spec=target('artifact','graveyard','you');
+     // Capture the maximum on announcement. The chosen payment is validated
+     // separately and those artifacts have already left when the ability resolves.
+     spec.bindOracleContext=({g,you,src})=>{
+      const pool=materialPool(g,you,src,'v83-foundry'),limit=pool.reduce((n,c)=>n+c.mv,0);
+      return {...spec,bindOracleContext:undefined,filter:(g,c,p,s)=>spec.filter(g,c,p,s)&&pool.length>0&&c.mv<=limit};
+     };
+     ab({mana:'{2}{W}',tap:true,additionalCostV20:{kind:'v83-foundry'}},
+      ctx=>ctx.targets[0]&&ctx.g.putPermanentOntoBattlefield(ctx.targets[0],ctx.you),[spec],{sorcery:true});
+     break;
+    }
     case 'The Book of Vile Darkness':tr('endStep',(g,s,d)=>d.player===s.ctrl&&(s.ctrl.turnState.lifeLost||0)>=2,ctx=>ctx.g.makeTokens(token('Zombie',['Zombie'],2,2,['B']),ctx.you));ab({tap:true,exileSelf:true,additionalCostV20:{kind:'v83-vecna'}},async ctx=>{const rows=ctx.v83Payment?.rows||[],triggers=rows.flatMap(r=>r.card.def.triggers||[]).concat(ctx.src.def.triggers||[]);await ctx.g.makeTokens(token('Vecna',['Zombie','God'],8,8,['B'],['indestructible'],{super:['Legendary'],triggers}),ctx.you);});break;
     case "Wizard's Spellbook":ab({tap:true},async ctx=>{const c=ctx.targets[0];if(!c)return;const rows=await exileLinked(ctx,[c]),[n]=await ctx.g.rollDice(ctx.you,20,1,{source:ctx.src});await cardCopies(ctx,n===20?linked(ctx.g,ctx.src,ctx.sourceZoneVersion).map(r=>r.card):rows.filter(r=>r.card.zone==='exile'&&r.card.zoneVersion===r.version).map(r=>r.card),n===20?'free':n>=10?'one':'normal');},[target('card','graveyard','any',{alternatives:[{what:'instant'},{what:'sorcery'}]})],{sorcery:true});break;
     case 'Apple of Eden, Isu Relic':ab({tap:true,life:4,sacSelf:true},async ctx=>{const p=ctx.targets[0];if(!p)return;await ctx.g.revealToHuman({cards:p.hand.slice(),ctrl:ctx.you,kind:'look'});const rows=await exileLinked(ctx,p.hand.slice(),true,[ctx.you.idx]);const permission=grant(ctx,rows.map(r=>r.card),{anyColor:true});permission.v83AppleOwner=p;ctx.g.delayed.push({on:'endStep',once:true,src:ctx.src,ctrl:ctx.you,name:'Apple of Eden — return exiled hand',run:async later=>{for(const r of rows)if(r.card.zone==='exile'&&r.card.zoneVersion===r.version)await later.g.move(r.card,'hand');}});},[target('opponent','any')],{sorcery:true});break;

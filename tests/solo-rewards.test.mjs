@@ -55,8 +55,8 @@ test('a Daily pod completion earns Aurora even on a loss, and a Daily victory co
 test('art stays locked until earned, then equips independently alongside all free designs', () => {
   const { U, values } = tools();
   const free = U.CARD_BACKS.filter(U.cosmeticAvailable);
-  assert.equal(free.length, 6);
-  assert.equal(U.PLAYMATS.filter(U.cosmeticAvailable).length, 8);
+  assert.equal(free.length, 7);
+  assert.equal(U.PLAYMATS.filter(U.cosmeticAvailable).length, 9);
   for (const id of ['sunwheel', 'aurora', 'prism']) assert.equal(U.equipSoloReward(id, true), false);
   U.savePlayerPreferences({ cardBack: 'sunwheel', playmat: 'aurora', foil: 'prism' });
   assert.equal(U.selectedCardBack().id, 'obsidian');
@@ -68,7 +68,7 @@ test('art stays locked until earned, then equips independently alongside all fre
   U.recordSoloRewards(setup, true, 'solo-3');
   assert.equal(U.selectedCardBack().id, 'tide', 'unlock should never force a design');
   for (const id of ['sunwheel', 'aurora', 'prism']) assert.equal(U.equipSoloReward(id, true), true);
-  assert.equal(U.CARD_BACKS.filter(U.cosmeticAvailable).length, 7);
+  assert.equal(U.CARD_BACKS.filter(U.cosmeticAvailable).length, 8);
   const loaded = tools(values).U;
   assert.equal(loaded.deckSleeveSpec({ commanderNames: ['Player'] }).frame.id, 'sunwheel');
   assert.equal(loaded.playerPreferences().playmat, 'aurora');

@@ -108,6 +108,7 @@ const artMetrics = () => page.locator('.mini > img, .hcard > img').evaluateAll(i
       width: contentWidth, height: contentHeight, renderedWidth, renderedHeight,
       gapY: contentHeight - renderedHeight, gapX: contentWidth - renderedWidth,
       fit: css.objectFit, ratio: img.naturalWidth / img.naturalHeight,
+      compact: !!card.closest('.ct-readable .ct-hand-cards'), position: css.objectPosition, overflow: cc.overflowY,
       frame: getComputedStyle(card, '::before').display};
   }));
 const assertArt = async width => {
@@ -116,7 +117,14 @@ const assertArt = async width => {
   if (width !== '390 full hand') check(rows.some(row => !row.hand && !row.land), `${width}: loaded battlefield art`);
   if (width > 900) check(rows.some(row => row.land), `${width}: loaded land art`);
   for (const row of rows) {
-    check(Math.abs(row.gapY) <= 1 && Math.abs(row.gapX) <= 1, `${width}: ${row.name} leaves ${row.gapY.toFixed(2)}px / ${row.gapX.toFixed(2)}px of bare frame`);
+    if (row.compact && row.hand && width > 900) {
+      // The short hand shows the entire width and top two thirds of a
+      // full-ratio card. Expanded cards and battlefield art stay uncropped.
+      check(row.fit === 'cover' && row.position === '50% 0%' && /^(hidden|clip)$/.test(row.overflow),
+        `${width}: ${row.name} keeps its name visible inside the compact hand`);
+      check(Math.abs(row.gapX) <= 1 && row.gapY <= 1 && row.height >= row.renderedHeight * .65,
+        `${width}: ${row.name} covers the hand slot without clipping the art box`);
+    } else check(Math.abs(row.gapY) <= 1 && Math.abs(row.gapX) <= 1, `${width}: ${row.name} leaves ${row.gapY.toFixed(2)}px / ${row.gapX.toFixed(2)}px of bare frame`);
     check(Math.abs(row.renderedWidth / row.renderedHeight - row.ratio) < .005, `${width}: ${row.name} artwork is not cropped or stretched`);
   }
 };

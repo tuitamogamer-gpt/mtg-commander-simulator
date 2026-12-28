@@ -147,7 +147,7 @@ U.UI.prototype.showEffectNotice = function (text, kind, event = {}) {
   const callout = node('div', `effectcallout ${kind || 'effect'}`);
   callout.dataset.iid = String(card.iid);
   const label = node('small', ''), copy = node('span', '');
-  label.textContent = 'EFFECT'; copy.textContent = text;
+  label.textContent = 'EFFECT'; copy.textContent = U.uiText(text);
   callout.append(label, copy);
   layer.append(callout);
   const z = this.viewportZoom(layer), vw = innerWidth / z, vh = innerHeight / z;

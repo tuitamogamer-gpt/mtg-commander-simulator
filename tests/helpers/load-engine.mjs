@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
-import { extractMainScript, readModuleList } from '../../scripts/source-audit.mjs';
+import { engineModules, readModuleList } from '../../scripts/source-audit.mjs';
+import { readBatchModule } from '../../scripts/oracle-batch-file.mjs';
 
 let cached;
 
@@ -17,6 +18,19 @@ function createSandbox() {
   sandbox.globalThis = sandbox;
   vm.createContext(sandbox);
   return sandbox;
+}
+
+function runModules(sandbox, file) {
+  // The compiler checks object prototypes. Parse inside the same realm as
+  // the engine, and register at the batch's original point in module order.
+  const parse = vm.runInContext('JSON.parse', sandbox);
+  for (const {specifier, source} of engineModules(file)) {
+    if (specifier.startsWith('./oracle-batches/')) {
+      sandbox.MTG.registerOracleBatch(readBatchModule(source, specifier, parse));
+    } else {
+      new vm.Script(source, {filename: 'src/' + specifier.slice(2)}).runInContext(sandbox);
+    }
+  }
 }
 
 function runData(sandbox) {
@@ -36,7 +50,7 @@ export function loadStartupEngine() {
   new vm.Script(readModuleList('app-startup.js'), { filename: 'src/app-startup.js' }).runInContext(sandbox);
   runData(sandbox);
   const MTG = sandbox.MTG;
-  const registerEveryBatch = () => new vm.Script(readModuleList('oracle-catalog-full.js'), { filename: 'src/oracle-catalog-full.js' }).runInContext(sandbox);
+  const registerEveryBatch = () => runModules(sandbox, 'oracle-catalog-full.js');
   const complete = () => {
     if (MTG.oracleCatalogComplete()) return false;
     MTG.beginOracleCatalogCompletion();
@@ -66,7 +80,7 @@ export function loadEngine() {
   }
   if (mode) throw new Error('Unknown MTG_ENGINE_LOAD: ' + mode);
   const sandbox = createSandbox();
-  new vm.Script(extractMainScript(), { filename: 'src/app.js' }).runInContext(sandbox);
+  runModules(sandbox, 'app.js');
   runData(sandbox);
   cached = sandbox.MTG;
   return cached;

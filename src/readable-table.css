@@ -18,8 +18,10 @@
   }
 
   /* ---------- compact hand: name, art and type line stay visible ---------- */
-  body.game-active #game#game.command-table.ct-readable:not(.empty-hand) { --ct-hand: 124px; }
-  body.game-active #game#game.command-table.ct-readable.empty-hand { --ct-hand: 100px; }
+  /* The commander and hand share a row. Playing the last card must not
+     move the commander controls or the decision bar above them. */
+  body.game-active #game#game.command-table.ct-readable { --ct-hand: 124px; }
+  body.game-active #game#game.command-table.ct-readable.empty-hand:not(.ct-hand-command) { --ct-hand: 100px; }
   body.game-active #game#game.command-table.ct-readable.ct-hand-command { --fan-card: 104px; --ct-dock-art: calc(var(--ct-hand) + var(--ct-hand-extra) - 50px); }
   body.game-active #game#game.command-table.ct-readable[data-hand-size='large'] { --fan-card: 124px; }
   body.game-active #game#game.command-table.ct-readable .ct-hand-cards > .hand > .hcard {
@@ -34,7 +36,18 @@
   body.game-active #game#game.command-table.ct-readable .handwrap { padding-block: 6px !important; }
   body.game-active #game#game.command-table.ct-readable .ct-commander-dock { padding: 3px 7px; }
   body.game-active #game#game.command-table.ct-readable .ct-commander-card { flex-direction: row; justify-content: flex-start; gap: 9px; padding: 2px; text-align: left; }
-  body.game-active #game#game.command-table.ct-readable .ct-commander-card > img { flex: 0 0 auto; transform: none !important; }
+  /* Lift only a commander still in the command zone. Keep the artwork
+     face-on and let both reduced-motion settings disable the lift. */
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card > img { flex: 0 0 auto; transform: none; }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card[data-command-state='command'] > img {
+    transform: translateY(-2px);
+  }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card[data-command-state='command']:is(:hover, :focus-visible) > img {
+    transform: translateY(-4px);
+  }
+  body.game-active #game#game.command-table.ct-readable .ct-commander-card[data-command-state='away'] > img {
+    transition-property: box-shadow, filter, opacity;
+  }
   body.game-active #game#game.command-table.ct-readable .ct-commander-card .czinfo { min-width: 0; flex: 1 1 0; text-align: left; }
   body.game-active #game#game.command-table.ct-readable .ct-hand-content > .handtools {
     display: grid; grid-template-columns: 36px minmax(0, 1fr); align-content: center; align-items: center; gap: 6px 10px;
@@ -63,7 +76,10 @@
   /* ---------- lands: one pile per kind, sized so the column fits ---------- */
   body.game-active #game#game.command-table.ct-readable :is(.myboard, .opprow) { grid-template-columns: minmax(0, 1fr) var(--ct-dock, 124px); }
   body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-resource-dock .mini.sm {
-    width: var(--ct-land, 44px) !important; height: calc(var(--ct-land, 44px) * 1.4) !important; margin: 0 0 2px !important;
+    /* Size the printed art inside the 2px frame on each side. */
+    width: var(--ct-land, 44px) !important;
+    height: calc((var(--ct-land, 44px) - 4px) * 85 / 61 + 4px) !important;
+    margin: 0 0 2px !important;
   }
   body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-resource-dock .permanentpile.sm { width: var(--ct-land, 44px) !important; }
   body.game-active #game#game.command-table.ct-readable.ct-desktop-lands .ct-land-stack { width: var(--ct-land, 44px); height: calc(var(--ct-land, 44px) * 1.4 + 2px); }
@@ -183,3 +199,42 @@ body.game-active #game#game.command-table > .ct-combos {
 .ct-combo-close { width: 32px; height: 32px; border: 0; border-radius: 7px; background: transparent; color: var(--ds-copy); font-size: 19px; cursor: pointer; }
 .ct-combo-close:hover { background: #ffffff14; color: var(--ds-text); }
 body.game-active #game#game.command-table .mini.combo-piece { outline: 2px solid #ff8a5c; outline-offset: 2px; }
+
+/* An opponent's spell can use the existing decision row. The native
+   response controls stay attached and the battlefield keeps its geometry. */
+@media (min-width:901px) {
+  #game.command-table .ct-review-toggle {
+    display:inline-flex; flex:none; align-items:center; justify-content:center; gap:6px;
+    border:1px solid var(--ds-line); padding:6px 9px; min-height:34px; border-radius:8px;
+    color:var(--ds-copy); background:var(--ds-panel-raised); cursor:pointer;
+    font:700 12px/1.2 var(--ds-font-body); white-space:nowrap;
+  }
+  #game.command-table .ct-review-toggle .ct-icon {display:grid; place-items:center}
+  #game.command-table .ct-review-toggle .gameicon {width:16px; height:16px; color:var(--ds-accent-bright)}
+  #game.command-table .ct-review-toggle:is(:hover,:focus-visible) {color:var(--ds-accent-bright); border-color:currentColor}
+  #game.command-table .ct-review-toggle:focus-visible {outline:2px solid var(--ds-accent-bright); outline-offset:2px}
+  #game.command-table.ct-review-docked .ct-decision-rail {gap:12px; min-width:0}
+  #game.command-table.ct-review-docked .ct-decision-heading {display:flex; flex:none; gap:0; padding:0; border:0}
+  #game.command-table.ct-review-docked .ct-decision-heading h2,
+  #game.command-table.ct-review-docked .actionstageart,
+  #game.command-table.ct-review-docked .actionstageinfo > :not(.ct-response-summary) {display:none!important}
+  #game.command-table.ct-review-docked .ct-decision-content {display:flex; flex:1; min-width:0; padding:0; overflow:visible}
+  #game.command-table.ct-review-docked .ct-decision-rail :is(.actionstagewrap,.actionstage,.ct-review-body,.actionstageinfo) {
+    display:flex; align-items:center; flex-flow:row nowrap; min-width:0; width:100%; height:auto;
+    gap:10px; min-height:0; overflow:visible;
+  }
+  #game.command-table.ct-review-docked .ct-decision-rail .actionstageinfo {flex:1; overflow:hidden}
+  #game.command-table.ct-review-docked .ct-response-summary {
+    display:block; width:100%; font:600 13px/1.45 var(--ds-font-body); white-space:nowrap;
+    text-overflow:ellipsis; overflow:hidden; color:var(--ds-copy);
+  }
+  #game.command-table.ct-review-docked .ct-response-summary b {color:var(--ds-accent-bright)}
+  #game.command-table.ct-review-docked .actionstagebuttons {flex-flow:row nowrap; gap:8px; padding:0}
+  #game.command-table.ct-review-docked .actionstagebuttons > .pbtn {
+    flex:0 0 auto; white-space:nowrap; font-size:12px; min-height:36px; padding:5px 14px;
+  }
+}
+@media (min-width:901px) and (max-width:1130px) {
+  #game.command-table.ct-review-docked .ct-decision-rail {gap:8px; padding-inline:8px}
+  #game.command-table.ct-review-docked .actionstagebuttons > .pbtn {padding-inline:9px; min-width:80px}
+}

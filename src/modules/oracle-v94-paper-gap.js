@@ -247,7 +247,7 @@
       const expires=this.untilEffects.some(r=>r.v94UntilUpkeep===data.player);this.untilEffects=this.untilEffects.filter(r=>r.v94UntilUpkeep!==data.player);if(expires)this.recalc();
       const combat=new Map();for(const c of this.bf().filter(c=>c.ctrl===data.player&&c.def.v94Wiitigo)){const row=c.meta.v94WiitigoCombat;combat.set(c,row?.version===c.zoneVersion?row.n:0);c.meta.v94WiitigoCombat={version:c.zoneVersion,n:0};}data={...data,v94WiitigoCombat:combat};
     }
-    if(event==='endCombat'){const blockers=new Map();for(const c of this.bf())if(c.attacking)blockers.set(c,(c.blockedBy||[]).filter(live).map(ref));data={...data,v94WretchedBlockers:blockers};}
+    if(event==='endCombat'){const blockers=new Map();for(const c of this.bf())if(c.attacking)blockers.set(c,(c.blockedBy||[]).filter(blocker=>live(blocker)).map(ref));data={...data,v94WretchedBlockers:blockers};}
     if(event==='blocks'||event==='becomesBlocked'){
       const c=event==='blocks'?data.blocker:data.attacker;if(c){const old=c.meta.v94WiitigoCombat;if(old?.version!==c.zoneVersion)c.meta.v94WiitigoCombat={version:c.zoneVersion,n:0};c.meta.v94WiitigoCombat.n++;}
     }

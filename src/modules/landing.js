@@ -50,10 +50,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </button>
       <a class="lobby-mode mode-lab" href="?practice=combat" data-combat-lab aria-haspopup="dialog">
         <img class="mode-art" src="./assets/cards/art/gisela-the-broken-blade-52da7502b2.webp" alt="">
-        ${gameIcon('duel')}<b>Combat Lab</b><small>Practice blocking</small>${arrow}
+        ${gameIcon('duel')}<b>Combat Lab</b><small>13 blocking puzzles</small>${arrow}
       </a>
     </section>
 
+    <a class="tt-invite" href="?practice=turns" aria-haspopup="dialog">
+      <img loading="lazy" decoding="async" src="./assets/menu/observatory.webp" alt="">
+      <span><b>Turn trials</b><small>Play a single turn with a goal for each of ${Number(deckCount)} decks.</small></span>
+      <strong>Choose a trial ${arrow}</strong>
+    </a>
+    <p class="tt-invite-status" role="status" hidden></p>
     <section id="featured-decks" class="mainmenu-collection" aria-labelledby="collection-title">
       <header class="mainmenu-collection-head">
         <h2 id="collection-title">Featured decks</h2>
@@ -90,6 +96,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <span class="mainmenu-eyebrow">THE TABLE</span>
         <div><h2 id="table-preview-title">Your battlefield, at a glance</h2></div>
         <p>See every opponent, follow the stack, and take your next action.</p>
+        <div class="ts-actions">
+        <button type="button" class="tc-demo-open" aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"/><path d="m10 8 6 4-6 4Z" fill="currentColor" stroke-linejoin="round"/>
+          </svg> Explore a match replay
+        </button>
+        <button type="button" class="ts-open" aria-haspopup="dialog">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+            <rect x="10" y="6" width="11" height="16" rx="2"/><path d="M7 18 2 5l10-3 1 2m2 6 1 3 2 1-2 1-1 3-1-3-2-1 2-1z"/>
+          </svg> Style your table
+        </button>
+        </div>
+        <span class="ts-message" role="status" hidden></span>
+        <span class="tc-demo-message" role="status" hidden></span>
       </header>
       <figure class="mainmenu-preview-frame">
         <div class="mainmenu-preview-bar"><span><i aria-hidden="true"></i>COMMAND TABLE <small>Interface preview</small></span><div class="mainmenu-preview-controls" role="group" aria-label="Choose an interface preview"><button type="button" data-table-preview="table" aria-pressed="true" aria-controls="table-preview-image">Table</button><button type="button" data-table-preview="focus" aria-pressed="false" aria-controls="table-preview-image">Focus</button></div><span class="mainmenu-preview-phone-label">MOBILE VIEW</span></div>
@@ -525,6 +545,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     return [
       {element:intro, pin:intro.firstElementChild, nav, draw(p) {
+        intro.style.setProperty('--compass-visibility', p > .22 ? 'hidden' : 'visible');
         set(intro, '--summon', phase(p, 0, .52));
         set(intro, '--spread', phase(p, .18, .96));
         set(intro, '--charge', p);
@@ -601,8 +622,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!width || !height || !image.naturalWidth) return;
     const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight);
     const [x, y] = getComputedStyle(image).objectPosition.split(' ').map(value => parseFloat(value) / 100);
-    const left = (width - image.naturalWidth * scale) * x + .669 * image.naturalWidth * scale;
-    const top = (height - image.naturalHeight * scale) * y + .468 * image.naturalHeight * scale;
+    const harbor = layer.dataset.scene === 'harbor';
+    const left = (width - image.naturalWidth * scale) * x + (harbor ? .51 : .669) * image.naturalWidth * scale;
+    const top = (height - image.naturalHeight * scale) * y + (harbor ? .68 : .468) * image.naturalHeight * scale;
     const travel = (x, y, size) => `translate(${x}px,${y}px) scale(${size})`;
     for (let i = 0; i < 20; i++) {
       const spark = document.createElement('i');
@@ -610,8 +632,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       spark.style.left = left + 'px';
       spark.style.top = top + 'px';
       layer.append(spark);
-      const dx = height * (.035 + (i * 17 % 31) / 110);
-      const dy = height * (i % 2 ? -.16 : .12) * (1 + i % 4 / 3);
+      const dx = height * (harbor ? (i * 7 % 23 - 11) / 75 : .035 + (i * 17 % 31) / 110);
+      const dy = height * (harbor ? -.22 : i % 2 ? -.16 : .12) * (1 + i % 4 / 3);
       const anim = spark.animate([
         {opacity:0, transform:'none'},
         {opacity:.95, transform:travel(-dx * .22, dy * .25, 1), offset:.15},
@@ -626,7 +648,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const hero = page.querySelector('.mainmenu-hero');
     const backdrop = hero?.querySelector('.lobby-scene');
     if (!backdrop || hero.querySelector('.lobby-scenes')) return;
-    const scenes = [['dragonfall', 'Dragonfall'], ['duelist', 'Arcane duelist'], ['orrery', 'Observatory']];
+    const scenes = [['dragonfall', 'Dragonfall'], ['harbor', 'Astral Harbor'], ['duelist', 'Arcane duelist'], ['orrery', 'Observatory']];
     const controls = document.createElement('div');
     controls.className = 'lobby-scenes';
     controls.setAttribute('role', 'group');
@@ -654,16 +676,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (backdrop.dataset.scene !== id || !backdrop.isConnected) return;
         backdrop.replaceChildren(next);
         if (id === 'orrery') U.playObservatory(backdrop);
-        if (id === 'dragonfall') spellSparks(backdrop, next);
+        if (id === 'dragonfall' || id === 'harbor') spellSparks(backdrop, next);
         U.writePreference('mtgMenuArt', id);
       };
       next.src = `./assets/menu/${id}.webp`;
     };
-    backdrop.dataset.scene = 'dragonfall';
-    const saved = U.readPreference('mtgMenuArt', 'dragonfall');
-    select(Math.max(0, scenes.findIndex(([id]) => id === saved)), true);
+    const saved = U.readPreference('mtgMenuArt', 'harbor');
+    const initial = scenes.findIndex(([id]) => id === saved);
+    select(initial < 0 ? 1 : initial, true);
     const original = backdrop.querySelector('img');
-    const intro = () => { if (!current && original.isConnected) spellSparks(backdrop, original); };
+    const intro = () => { if (backdrop.dataset.scene === 'harbor' && original.isConnected) spellSparks(backdrop, original); };
     if (original.complete) requestAnimationFrame(intro);
     else original.addEventListener('load', intro, { once:true });
     options.forEach((button, i) => { button.onclick = () => select(i); });
@@ -677,8 +699,41 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
   }
 
+  function bindTrials(page) {
+    const link=page.querySelector('.tt-invite'),status=page.querySelector('.tt-invite-status');
+    if(!link)return;
+    const open=async name=>{
+      if(link.getAttribute('aria-busy')==='true')return;
+      link.setAttribute('aria-busy','true');
+      status.hidden=true;
+      try{
+        if(!U.openTurnTrials)await U.loadTrialsView?.();
+        if(link.isConnected)U.openTurnTrials(link,name);
+      }catch{
+        status.textContent='Could not open Turn trials. Try again when connected.';
+        status.hidden=false;
+      }finally{link.removeAttribute('aria-busy');}
+    };
+    link.onclick=e=>{
+      if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey)return;
+      e.preventDefault();
+      void open(null);
+    };
+    const url=new URL(location.href);
+    const params=url.searchParams;
+    if(params.get('practice')==='turns' &&
+      !['room','view','onlineSmoke','smokeDeck','daily','match','replay','format','atlas','studio'].some(k=>params.has(k))){
+      const deck=params.get('trial');
+      params.delete('practice');
+      params.delete('trial');
+      history.replaceState(null,'',url);
+      void open(deck);
+    }
+  }
+
   U.bindLandingPreview = page => {
     document.body.classList.toggle('reduced-motion', U.readPreference('mtgReducedMotion', 0) === 1);
+    bindTrials(page);
     U.bindCombatLab?.(page);
     prepareChapters(page);
     void U.addPublicTablesEntry?.(page);

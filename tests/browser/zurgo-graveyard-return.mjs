@@ -2,16 +2,14 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { once } from 'node:events';
-import express from 'express';
-import { createAccountHandler, MemoryAccountStore } from '../../api/account.js';
+import {projectRoot, soloApp} from './helpers/solo-app.mjs';
 
 const { chromium, webkit } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = new URL('../../', import.meta.url).pathname;
+const root = projectRoot;
 const engine = process.env.BROWSER_ENGINE || 'chromium';
 const out = process.env.ARENA_QA_OUTPUT || `${root}output/web-game/zurgo-graveyard-return/${engine}`;
 fs.mkdirSync(out, { recursive: true });
-const server = process.env.GAME_URL ? null : express().use('/api/account', createAccountHandler({ store: new MemoryAccountStore(), limiter: null }))
-  .use(express.static(root)).listen(0, '127.0.0.1');
+const server = process.env.GAME_URL ? null : soloApp(root).listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
 const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`;
 const browser = await ({ chromium, webkit })[engine].launch({ headless: true });

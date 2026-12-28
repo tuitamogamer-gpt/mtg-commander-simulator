@@ -969,7 +969,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         isToken: card.isToken, power: card.power, toughness: card.toughness,
         stationByToughnessV89: !!card.cur?.stationByToughnessV89,
         toxic: MTG.oracleToxicValueV10?.(card)??Math.max(0,Number(card.def.toxic)||0),
-        tapped: !!card.tapped, blocking: card.blocking,
+        tapped: !!card.tapped, faceDown: !!card.faceDown, blocking: card.blocking,
         // Departure triggers need the combat relation before zone movement
         // clears it, including every attacker blocked by a multi-blocker.
         combatPartnersV12: [...new Set([...card.blockedBy, ...(card.blocking ? (this.combat?.attackers || this.bf()).filter(attacker=>attacker.blockedBy.includes(card)) : [])])]
@@ -1309,6 +1309,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (!card.isToken && fromZone !== 'stack' && fromZone !== 'battlefield') {
           await this.revealToHuman({ cards: [card], ctrl: card.ctrl, kind: 'enters' });
         }
+      } else if (toZone === 'stack') {
+        // A delayed spell can return without another cast. The resolving
+        // effect restores its stack object, never a player-owned zone array.
+        card.ctrl = opts.ctrl || card.owner;
       } else {
         card.ctrl = card.owner;
         if(toZone==='exile'&&opts.exileFaceDown){card.faceDown=true;card.meta.revealedTo=Array.from(opts.exileLookers||[]);}
@@ -1515,7 +1519,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         delete card.meta.preparedCopy;
       }
       this.recalc();
-      await this.emit('lto', { card, snap, to:destination, died });
+      await this.emit('lto', { card, snap, from:'battlefield', to:destination, died });
       if (died) {
         this.turnPlayer && (snap.ctrl.turnState.creaturesDiedUnder += snap.types.includes('Creature') ? 1 : 0);
         await this.emit('dies', { card, snap, graveyardZoneVersion: card.zoneVersion });
@@ -1588,10 +1592,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // enters-tapped i enters-with-counters replacementa kopirane karte.
       d = MTG.OracleV8LandTypes.entryDefinition(this,card,d);
       if (opts.entryAnimation) this.addOracleAnimation(card, opts.entryAnimation);
-      const appliedEntryReplacements=new Set();
+      // A copy may acquire another entry ability. Process each replacement
+      // once here, never by recursively calling the copied script (CR 614.5).
+      const appliedEntryReplacements = new Set();
+      const copyBonus = {};
       while (d.asEnters && !appliedEntryReplacements.has(d.asEnters)) {
         appliedEntryReplacements.add(d.asEnters);
-        await d.asEnters(this, card);
+        await d.asEnters(this, card, copyBonus);
         if (card.def !== d) card.cur = null;
         d = MTG.OracleV8LandTypes.entryDefinition(this,card,card.def);
       }
@@ -1612,6 +1619,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // Entry counters can depend on the characteristics established by an
       // as-enters copy choice (for example, a creature copying a Spacecraft).
       const additionalEntryCounters = {...opts.additionalCounters};
+      // CR 707.9e. Additional counters are part of this entry, not of
+      // the copiable definition, and disappear if a later copy takes over.
+      if (copyBonus.epoch === card.copyEpoch) {
+        if (copyBonus.plus) additionalEntryCounters['+1/+1'] = (additionalEntryCounters['+1/+1'] || 0) + copyBonus.plus;
+        if (copyBonus.loyalty) card.meta.additionalLoyaltyCounters = (card.meta.additionalLoyaltyCounters || 0) + copyBonus.loyalty;
+      }
       for (const [kind, n] of Object.entries(opts.additionalCountersFor?.(this, card) || {})) additionalEntryCounters[kind] = (additionalEntryCounters[kind] || 0) + n;
       if(card.is('Creature'))for(const [kind,n]of Object.entries(opts.oracleCreatureEntryCountersV25||{}))additionalEntryCounters[kind]=(additionalEntryCounters[kind]||0)+n;
       if(card.is('Creature'))for(const handler of MTG.OracleV20?.handlers||[])for(const [kind,n]of Object.entries(handler.entryCounters?.(this,card)||{}))additionalEntryCounters[kind]=(additionalEntryCounters[kind]||0)+n;
@@ -1644,9 +1657,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         // Additional entry counters belong to the same event as printed entry
         // counters: Hardened Scales and similar replacements apply once to the
         // combined amount, and observers receive one countersPlaced event.
-        if (additionalEntryCounters['+1/+1'] && d.etbCounters.kind === '+1/+1') {
-          n = Math.max(0, n) + additionalEntryCounters['+1/+1'];
-          delete additionalEntryCounters['+1/+1'];
+        const kind = d.etbCounters.kind;
+        if (additionalEntryCounters[kind]) {
+          n = Math.max(0, n) + Math.max(0, Number(additionalEntryCounters[kind]) || 0);
+          delete additionalEntryCounters[kind];
         }
         if(n>0){if(MTG.OracleV91Counters)n=await MTG.OracleV91Counters.amount(this,card,d.etbCounters.kind,n,card.ctrl,{entry:true,effect:true});else{n=MTG.POM?.counterBonus(this,card,n)||n;if(d.etbCounters.kind==='+1/+1')n=this.adjustPlusCounters(card,n);}}
         if (n > 0) {
@@ -1660,16 +1674,39 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (d.etbCounters.kind === '+1/+1') entryPlusCounters.push({ n, before: 0, after: n });
         }
       }
+      // Collect intrinsic entry counters before applying replacements. A
+      // bonus from Semester's End or Dark Intimations must be part of the
+      // same placement, including for Doubling Season and counter triggers.
+      const walker = d.loyalty != null && card.is('Planeswalker');
+      const battle = d.defense != null && card.is('Battle');
+      if (walker) {
+        const base = d.loyalty === 'X' ? card.castMeta?.x || 0 : parseInt(d.loyalty, 10);
+        const oaths = this.bf().filter(s => s !== card && s.ctrl === card.ctrl && s.def.lcOathGideon && !s.cur?.abilitiesDisabled).length;
+        const reduction = d.compleated && card.castMeta?.phyrexianLifePaid > 0 ? 2 : 0;
+        additionalEntryCounters.loyalty = base + (card.meta.additionalLoyaltyCounters || 0) + oaths
+          + (Number(additionalEntryCounters.loyalty) || 0) - reduction;
+      }
+      if (battle) {
+        additionalEntryCounters.defense = parseInt(d.defense, 10) + (Number(additionalEntryCounters.defense) || 0);
+      }
       if (Object.keys(additionalEntryCounters).length) {
         for (const [kind, rawN] of Object.entries(additionalEntryCounters)) {
           let n = Math.max(0, Number(rawN) || 0);
-          if(n>0){if(MTG.OracleV91Counters)n=await MTG.OracleV91Counters.amount(this,card,kind,n,opts.additionalCounterBy||card.ctrl,{entry:true,effect:true});else{n=MTG.POM?.counterBonus(this,card,n)||n;if(kind==='+1/+1')n=this.adjustPlusCounters(card,n);}}
-          if (!n||!this.canPutCountersV18(card,kind)) continue;
+          if (!this.canPutCountersV18(card, kind)) continue;
+          const intrinsic = (walker && kind === 'loyalty') || (battle && kind === 'defense');
+          const by = intrinsic ? card.ctrl : opts.additionalCounterBy || card.ctrl;
+          if (n > 0 && MTG.OracleV91Counters) {
+            n = await MTG.OracleV91Counters.amount(this, card, kind, n, by, {entry:true, effect:true});
+          } else if (n > 0 && !intrinsic) {
+            n = MTG.POM?.counterBonus(this, card, n) || n;
+            if (kind === '+1/+1') n = this.adjustPlusCounters(card, n);
+          }
+          if (!n && !intrinsic) continue;
           card.counters[kind] = (card.counters[kind] || 0) + n;
-          this.notifyEffect(`◆ ${card.name} enters with ${n} additional ${kind} ${U.plural(n, 'counter', 'counters')}.`, {
+          this.notifyEffect(`◆ ${card.name} enters with ${n} ${intrinsic ? '' : 'additional '}${kind} ${U.plural(n, 'counter', 'counters')}.`, {
             kind: 'counter', card, counterKind: kind, n,
           });
-          const by = opts.additionalCounterBy || card.ctrl;
+          if (!n) continue;
           this.markCounterPut(by, card, n);
           entryCounterEvents.push({
             kind, n, before: (card.counters[kind] || 0) - n,
@@ -1692,22 +1729,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         entryCounterEvents.push({
           kind, n: sunburstCountersV91,
           before, after: card.counters[kind], by: card.ctrl,
-        });
-      }
-      if (d.loyalty && card.is('Planeswalker')&&this.canPutCountersV18(card,'loyalty')) {
-        card.counters['loyalty'] = (d.loyalty==='X' ? card.castMeta?.x||0 : parseInt(d.loyalty, 10)) + (card.meta.additionalLoyaltyCounters || 0) + this.bf().filter(s=>s!==card&&s.ctrl===card.ctrl&&s.def.lcOathGideon&&!s.cur?.abilitiesDisabled).length;
-        if (d.compleated && card.castMeta && card.castMeta.phyrexianLifePaid > 0) {
-          card.counters['loyalty'] = Math.max(0, card.counters['loyalty'] - 2);
-        }
-        if(MTG.OracleV91Counters)card.counters.loyalty=await MTG.OracleV91Counters.amount(this,card,'loyalty',card.counters.loyalty,card.ctrl,{entry:true,effect:true});
-        this.notifyEffect(`◆ ${card.name} enters with ${card.counters['loyalty']} loyalty counters.`, {
-          kind: 'counter', card, counterKind: 'loyalty', n: card.counters['loyalty'],
-        });
-      }
-      if (d.defense && card.is('Battle')) {
-        card.counters.defense = MTG.OracleV91Counters?await MTG.OracleV91Counters.amount(this,card,'defense',parseInt(d.defense,10),card.ctrl,{entry:true,effect:true}):parseInt(d.defense, 10);
-        this.notifyEffect(`◆ ${card.name} enters with ${card.counters.defense} defense counters.`, {
-          kind: 'counter', card, counterKind: 'defense', n: card.counters.defense,
         });
       }
       // additional +1/+1 counters replacements (Grumgully)
@@ -2176,7 +2197,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const before = card.counters[kind] || 0;
       card.counters[kind] = (card.counters[kind] || 0) + n;
       if(n>0&&['flying','haste','double strike','first strike','deathtouch','lifelink','trample','vigilance','menace','reach','hexproof','shroud','indestructible','decayed'].includes(kind))(card.meta.oracleCounterTimestamps||(card.meta.oracleCounterTimestamps={}))[kind]=this.nextOracleTimestamp();
-      const counterText = `${card.name}: +${n} ${kind} ${U.plural(n, 'counter', 'countera')}.`;
+      const counterText = `${card.name}: +${n} ${kind} ${U.plural(n, 'counter', 'counters')}.`;
       if (!silent) this.lg(counterText);
       this.notifyEffect(`◆ ${counterText}`, { kind: 'counter', card, counterKind: kind, n }, !!silent);
       // Every counter kind on the battlefield gets a visual pulse (the UI picks
@@ -2663,7 +2684,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         await this.damageAny(reflectionSource, recipient, amount, {combat: false, deferSBA: true});
       };
       while (data.n > 0) {
-        const preventionAllowed = !opts.cantBePrevented && !this.untilEffects.some(e=>e.kind==='noDamagePrevention') && !this.bf().some(card => !card.cur?.abilitiesDisabled && (typeof card.def.damageCantBePrevented==='function'?card.def.damageCantBePrevented(this,card,data):card.def.damageCantBePrevented));
+        const preventionAllowed = !opts.cantBePrevented && MTG.oracleDamageMayPreventV88?.(this,data)!==false && !this.untilEffects.some(e=>e.kind==='noDamagePrevention') && !this.bf().some(card => !card.cur?.abilitiesDisabled && (typeof card.def.damageCantBePrevented==='function'?card.def.damageCantBePrevented(this,card,data):card.def.damageCantBePrevented));
         data.preventionAllowed=preventionAllowed;
         const candidates = [];
         const add = entry => { if (!used.has(entry.key)) candidates.push(entry); };
@@ -3368,7 +3389,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const prior = this._simultaneousLeaveSources;
       this._simultaneousLeaveSources = before;
       try {for (const row of visible) {
-        const pending = this.emit('lto', {...row, oracleBatch: before});
+        const pending = this.emit('lto', {...row, from:'battlefield', to:'exile', oracleBatch: before});
         // Observe rejection immediately, then propagate it at the normal
         // awaited rules boundary instead of leaving a detached promise.
         (this._pendingRuleEvents ||= []).push(Promise.resolve(pending).then(() => null, error => ({error})));
@@ -3661,8 +3682,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // CR 506.4: a creature that loses its type or becomes a battle leaves combat.
       // Check the completed type layers, including devotion and animation,
       // and remove the reciprocal links without unblocking its former foe.
-      for (const card of bf) if ((!card.is('Creature') || card.is('Battle')) && (card.attacking || card.blocking !== null)) this.removeFromCombat(card, {creatureOnly: true});
-      this.refreshCombatDestinations();
+      // A replacement preview temporarily includes a partially constructed
+      // entrant. Kaito, for example, has no loyalty yet. Only a real board
+      // change can sever combat links or invalidate the attacked permanent.
+      if (!this._entryLayerPreview) {
+        for (const card of bf) if ((!card.is('Creature') || card.is('Battle')) && (card.attacking || card.blocking !== null)) this.removeFromCombat(card, {creatureOnly: true});
+        this.refreshCombatDestinations();
+      }
       // dmgAmount se u borbi i u AI prognozama poziva desetine hiljada puta;
       // bez ovog spiska je svaki poziv skenirao cijelu tablu. Pamti se samo
       // članstvo (mijenja ga zone promjena, koja uvijek pokreće recalc), dok
@@ -3895,6 +3921,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               ? t.controller(this, card, data || {})
               : (t.controller || ctrlOverride),
             name: t.desc || name, run: t.run, targets: t.targets, modes: t.modes,
+            ...(t.backupV82 ? {backupV82:true} : {}),
             prepareTargets: t.prepareTargets,
             opt: t.opt, data, onlyIf: t.onlyIf, aiHint: t.aiHint, oncePerTurnOnUse: t.oncePerTurnOnUse,
           });
@@ -3987,7 +4014,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           const copies = new Map();
           for (const tr of group) {
             const kind = `${tr.src?.name}|${tr.name}`;
-            copies.set(kind, [...copies.get(kind) || [], tr]);
+            let matching = copies.get(kind);
+            if (!matching) copies.set(kind, matching = []);
+            matching.push(tr);
           }
           for (const same of copies.values()) if (same.length > 1) {
             const id = ++triggerBatchId;
@@ -4022,6 +4051,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const ctx = {
         g: this, src: tr.src, you: ctrl, data: tr.data, targets: [],
         ...(tr.triggerOrigin ? {triggerOrigin: tr.triggerOrigin} : {}),
+        ...(tr.backupV82 ? {backupV82:true} : {}),
         ...(tr.triggerBatch ? {triggerBatch: tr.triggerBatch} : {}),
         // A triggered ability belongs to the exact source object that created
         // it. CardInst instances are reused across zones, so scripts that need
@@ -4870,16 +4900,28 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ? this._battlefieldEntryReplacementSnapshot : this.battlefield;
     let scan = boardScans.get(this);
     if (!scan || scan.stamp !== boardStamp || scan.cards !== cards || scan.length !== cards.length) {
-      scan = { stamp: boardStamp, cards, length: cards.length, rows: new Map() };
+      // Cards from a deck have layered definition getters. Read each once
+      // per stable board, only where a definition write invalidates the scan.
+      const definitions = cards.map(card => card.zone === 'battlefield' && MTG.tracksBoardDefinition?.(card) ? card.def : null);
+      scan = { stamp: boardStamp, cards, length: cards.length, rows: new Map(), definitions, refs: cards.slice() };
       boardScans.set(this, scan);
     }
-    const id = keys.join('|');
+    const single = keys.length === 1;
+    const id = single ? keys[0] : keys.join('|');
     let rows = scan.rows.get(id);
     if (!rows) {
-      rows = cards.filter(c => c.zone === 'battlefield' && keys.some(key => c.def[key]));
+      rows = [];
+      for (let i = 0; i < cards.length; i++) {
+        const card = cards[i];
+        if (card.zone !== 'battlefield') continue;
+        // A slot may have been replaced in place, even at the same length.
+        const def = (scan.refs[i] === card && scan.definitions[i]) || card.def;
+        if (single ? def[id] : keys.some(key => def[key])) rows.push(card);
+      }
       scan.rows.set(id, rows);
     }
-    return rows.filter(c => c.zone === 'battlefield' && !c.phasedOut);
+    // Return a fresh array even on a miss. Callers may sort or add records.
+    return rows.length ? rows.filter(c => c.zone === 'battlefield' && !c.phasedOut) : [];
   };
   const boardMove = Game.prototype.move;
   Game.prototype.move = function (...args) {

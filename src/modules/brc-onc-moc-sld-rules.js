@@ -43,7 +43,7 @@ var MTG=globalThis.MTG||(globalThis.MTG={});
   await (random?C.randomBottom:C.bottom)(ctx,cards.filter(c=>c.zone==='library'));return c;
  };
  const planarVote=async ctx=>{const votes=await C.vote(ctx,[{key:'planeswalk',label:'Planeswalk'},{key:'chaos',label:'Chaos'}]);const outcome=votes.filter(v=>v.key==='planeswalk').length>votes.length/2?'planeswalk':'chaos';ctx.g.lg(ctx.src.name+': '+outcome+' wins the vote. No plane is active in this Commander game.','info');await ctx.g.emit(outcome,{player:ctx.you,source:ctx.src});};
- const backup=(n,triggers=[],keywords=[],count=1)=>Array.from({length:count},()=>C.enterTrigger('Backup '+n+': put counters on a creature and lend the following abilities',ctx=>{const c=ctx.targets[0];if(!c)return;C.add(ctx,c,'+1/+1',n);if(c!==ctx.src||c.zoneVersion!==ctx.sourceZoneVersion)C.grant(ctx,c,keywords,'eot',{field:'extraTriggers',grants:triggers.map(t=>({...t}))});},{targets:[M.T.creature()]}));
+ const backup=(n,triggers=[],keywords=[],count=1)=>Array.from({length:count},()=>C.enterTrigger('Backup '+n+': put counters on a creature and lend the following abilities',ctx=>{const c=ctx.targets[0];if(!c)return;C.add(ctx,c,'+1/+1',n);if(c!==ctx.src||c.zoneVersion!==ctx.sourceZoneVersion)C.grant(ctx,c,keywords,'eot',{field:'extraTriggers',grants:triggers.map(t=>({...t}))});},{backupV82:true,targets:[M.T.creature()]}));
  const face=(name,front,back)=>{
   const entry=M.BOM_FACE_DATA[name];if(!entry)throw Error('Missing pinned faces: '+name);
   const scripts=[front,back];

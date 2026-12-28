@@ -63,14 +63,38 @@
     if (document.querySelector('.wk-root,.wk-load')) return;
     const loader = make('dialog', 'wk-sheet wk-load');
     loader.setAttribute('aria-label', 'Loading card catalog');
-    const progress = make('p', '', 'Opening the full card catalog…');
+    const progress = make('div', 'wk-catalog', 'Opening the full card catalog…');
     loader.append(progress, button('Cancel', () => loader.close()));
     document.body.append(loader);
     loader.onclose = () => loader.remove();
     loader.showModal();
     try {
       await globalThis.MTGAccount?.whenReady?.();
-      await U.ensureFullCatalog();
+      if (!loader.open) return;
+      for (;;) {
+        try {
+          await U.CatalogTransfer.withProgress(progress);
+          break;
+        } catch (error) {
+          if (!loader.open) return;
+          if (!error.catalogRetry) throw error;
+          progress.textContent = error.message;
+          const retry = button('Try again');
+          loader.insertBefore(retry, loader.querySelector('button'));
+          const again = await new Promise(resolve => {
+            const cancel = () => resolve(false);
+            loader.addEventListener('close', cancel, {once:true});
+            retry.onclick = () => {
+              loader.removeEventListener('close', cancel);
+              resolve(true);
+            };
+            retry.focus();
+          });
+          if (!again || !loader.open) return;
+          retry.remove();
+          progress.textContent = 'Opening the full card catalog…';
+        }
+      }
       if (!loader.open || trigger && !trigger.isConnected) { loader.close(); return; }
       const storage = U.workshopStorage();
       const launch = validations => {

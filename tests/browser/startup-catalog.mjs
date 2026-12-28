@@ -5,15 +5,15 @@
 // `?catalog=startup` and `?catalog=visitor` ask for those paths; a page under
 // automation would otherwise load the complete collection first.
 // Run like the other browser suites: PLAYWRIGHT_MODULE may point to an
-// installed Playwright package; GAME_URL may select an existing preview.
+// installed Playwright package. Set GAME_BUILD=1 after npm run build:web
+// to test the packaged files, or GAME_URL to select an existing preview.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {fileURLToPath} from 'node:url';
-import express from 'express';
+import {projectRoot, soloApp} from './helpers/solo-app.mjs';
 
 const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
-const root = fileURLToPath(new URL('../../', import.meta.url));
-const server = process.env.GAME_URL ? null : express().use(express.static(root)).listen(0, '127.0.0.1');
+const root = process.env.GAME_BUILD ? projectRoot + 'dist/web' : projectRoot;
+const server = process.env.GAME_URL ? null : soloApp(root).listen(0, '127.0.0.1');
 if (server) await once(server, 'listening');
 const base = process.env.GAME_URL || `http://127.0.0.1:${server.address().port}`;
 const browser = await chromium.launch({headless: true,
@@ -25,20 +25,45 @@ async function open(viewport, catalog, stored = {}) {
   const requests = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => requests.push(new URL(request.url()).pathname));
-  await page.addInitScript(items => { for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value); },
-    {mtgOnboardingComplete: '1', ...stored});
+  await page.addInitScript(items => {
+    for (const [key, value] of Object.entries(items)) localStorage.setItem(key, value);
+    window.catalogProgress = {};
+    window.addEventListener('mtg:card-catalog-progress', ({detail}) => {
+      window.catalogProgress[detail.phase] = detail;
+    });
+  }, {mtgOnboardingComplete: '1', ...stored});
   const url = new URL(base);
   url.searchParams.set('catalog', catalog);
   await page.goto(url.href);
-  const batches = () => requests.filter(path => path.includes('/src/oracle-batches/')).length;
-  return {page, requests, batches};
+  const bundled = requests.some(path => /\/bundle\/public-entry-[\w-]+\.js$/.test(path));
+  if (process.env.GAME_BUILD) assert.ok(bundled, 'the release entry point is in use');
+  const sources = () => requests.filter(path => path.includes('/src/oracle-batches/'));
+  const packs = () => requests.filter(path => /\/bundle\/cards-[a-f0-9]+\.json(?:\.gz)?$/.test(path));
+  const transfers = () => sources().length + packs().length;
+  // Each packed file holds multiple batches. Check both the requests and
+  // the number of rule sets actually registered by the engine.
+  const checkCollection = async () => {
+    if (!bundled) {
+      assert.ok(sources().length > 200, 'the source client loaded the full batch list');
+      return;
+    }
+    assert.equal(sources().length, 0);
+    const {download, rules} = await page.evaluate(() => window.catalogProgress);
+    assert.ok(download?.total > 0 && rules?.total > 200);
+    const files = packs();
+    assert.equal(files.length, download.total);
+    assert.equal(new Set(files).size, download.total);
+    assert.equal(download.completed, download.total);
+    assert.equal(rules.completed, rules.total);
+  };
+  return {page, requests, bundled, transfers, checkCollection};
 }
 
 let importedList = null;
 try {
   for (const [label, viewport] of [['1440px', {viewport: {width: 1440, height: 900}}],
     ['390px', {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}]]) {
-    const {page, requests, batches} = await open(viewport, 'startup');
+    const {page, requests, bundled, transfers, checkCollection} = await open(viewport, 'startup');
     const started = Date.now();
     await page.locator('[data-menu-action="solo"]').first().click();
     await page.locator('.deckentry').first().waitFor({timeout: 120000});
@@ -46,8 +71,9 @@ try {
     const table = await page.evaluate(() => ({complete: MTG.oracleCatalogComplete(), definitions: Object.keys(MTG.DEFS).length,
       decks: Object.keys(MTG.DECKS).length, counted: MTG.landingCounts().importableCards, summary: MTG.CATALOG_SUMMARY.importableCards}));
     assert.equal(table.complete, false, `${label}: the table opens before the complete collection`);
-    assert.equal(batches(), 0, `${label}: no Oracle batch is requested to open the table`);
-    assert.ok(requests.some(path => path.endsWith('/src/app-startup.js')) && !requests.some(path => path.endsWith('/src/app.js')),
+    assert.equal(transfers(), 0, `${label}: no Oracle batch is requested to open the table`);
+    const startup = bundled ? /\/bundle\/app-startup-[\w-]+\.js$/ : /\/src\/app-startup\.js$/;
+    assert.ok(requests.some(path => startup.test(path)) && !requests.some(path => path.endsWith('/src/app.js')),
       `${label}: the page loads the startup list`);
     assert.ok(table.decks >= 180 && table.definitions > 6000 && table.definitions < 12000, `${label}: ${JSON.stringify(table)}`);
     assert.equal(table.counted, table.summary, `${label}: the page still counts every importable card`);
@@ -67,7 +93,7 @@ try {
       cards: _game.players.map(player => player.library.length + player.hand.length + player.command.length),
       unknown: _game.players.flatMap(player => [...player.library, ...player.hand, ...player.command]).filter(card => !card.def || !card.def.name).length}));
     assert.deepEqual(game, {complete: false, players: 4, cards: [100, 100, 100, 100], unknown: 0}, `${label}: ${JSON.stringify(game)}`);
-    assert.equal(batches(), 0, `${label}: a game with built-in decks needs no Oracle batch`);
+    assert.equal(transfers(), 0, `${label}: a game with built-in decks needs no Oracle batch`);
     console.log(`PASS ${label} a four-player game with built-in decks starts without the rest of the collection`);
 
     // My Library: the collection completes while the list is pasted, and a
@@ -76,7 +102,7 @@ try {
     await page.locator('[data-menu-action="import"]:visible').first().click();
     await page.locator('.mainmenu-deckimport-text').waitFor();
     await page.waitForFunction(() => MTG.oracleCatalogComplete(), undefined, {timeout: 180000});
-    assert.ok(batches() > 200, `${label}: opening My Library loads the complete collection (${batches()} batches)`);
+    await checkCollection();
     const list = await page.evaluate(known => {
       const loaded = new Set(known), deck = MTG.DECKS['Quick Draw'];
       const inDeck = new Set(deck.cards.map(row => row.name));
@@ -108,12 +134,13 @@ try {
 
   // Asked for the complete collection before the table opens: as before.
   {
-    const {page, batches} = await open({viewport: {width: 1440, height: 900}}, 'full');
+    const {page, checkCollection} = await open({viewport: {width: 1440, height: 900}}, 'full');
     await page.locator('[data-menu-action="solo"]').first().click();
     await page.locator('.deckentry').first().waitFor({timeout: 180000});
     const table = await page.evaluate(() => ({complete: MTG.oracleCatalogComplete(), definitions: Object.keys(MTG.DEFS).length}));
     assert.equal(table.complete, true);
-    assert.ok(table.definitions > 30000 && batches() > 200, JSON.stringify(table));
+    assert.ok(table.definitions > 30000, JSON.stringify(table));
+    await checkCollection();
     console.log(`PASS ?catalog=full opens the table with all ${table.definitions} definitions`);
 
     // A problem report of a game played with that imported list, written by
@@ -155,7 +182,7 @@ try {
     await (await chooser).setFiles({name: 'problem-report.json', mimeType: 'application/json', buffer: Buffer.from(report.text)});
     await visitor.page.getByRole('button', {name: 'Start diagnostic replay', exact: true}).waitFor({timeout: 180000});
     assert.equal(await visitor.page.evaluate(() => MTG.oracleCatalogComplete()), true, 'the report is read from the complete collection');
-    assert.ok(visitor.batches() > 200);
+    await visitor.checkCollection();
     await visitor.page.getByRole('button', {name: 'Start diagnostic replay', exact: true}).click();
     await visitor.page.waitForFunction(() => !!window._ui?.diagnosticReplay && _ui.pending?.q.type === 'mulligan', undefined, {timeout: 120000});
     const replay = await visitor.page.evaluate(outside => {
@@ -174,7 +201,7 @@ try {
     await fresh.page.locator('[data-menu-action="solo"]').first().click();
     await fresh.page.locator('.deckentry').first().waitFor({timeout: 120000});
     assert.equal(await fresh.page.evaluate(() => MTG.oracleCatalogComplete()), false, 'a visitor without saved lists opens with the startup subset');
-    assert.equal(fresh.batches(), 0);
+    assert.equal(fresh.transfers(), 0);
     await fresh.page.close();
     // With a saved list, the collection is complete when the table opens,
     // behind the loading message, and the saved deck is ready in My Library.
@@ -182,7 +209,7 @@ try {
     await returning.page.locator('[data-menu-action="solo"]').first().click();
     await returning.page.locator('.deckentry').first().waitFor({timeout: 180000});
     assert.equal(await returning.page.evaluate(() => MTG.oracleCatalogComplete()), true, 'a player with a saved list opens with the complete collection');
-    assert.ok(returning.batches() > 200);
+    await returning.checkCollection();
     await returning.page.waitForFunction(() => MTG.DECKS['Startup saved deck']?.custom === true &&
       MTG.getImportedDeckLibrary().entries.some(entry => entry.id === 'deck-startup-saved' && entry.ready), undefined, {timeout: 60000});
     console.log('PASS a visitor without saved lists opens with the startup subset; with a saved list, with the complete collection');
