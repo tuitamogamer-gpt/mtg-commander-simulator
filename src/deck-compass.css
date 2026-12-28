@@ -146,7 +146,7 @@
   .harbor-compass::before,.harbor-compass > :not(.dc-expand) {display:none}
   #setup .mainmenu-hero .harbor-compass .dc-expand {
     width:100%; padding:3px 14px 3px 5px; gap:9px; text-transform:none; text-align:left; font-size:14px;
-    background:linear-gradient(100deg,rgba(var(--ds-panel-rgb),.98) 9%,rgba(var(--ds-panel-rgb),.38)),url('../assets/menu/harbor.webp') 62% 55%/cover;
+    background:linear-gradient(100deg,rgba(var(--ds-panel-rgb),.98) 9%,rgba(var(--ds-panel-rgb),.38)),url('../assets/menu/harbor-1280.webp') 62% 55%/cover;
     border-color:var(--dc-rule); letter-spacing:0; justify-content:flex-start; min-height:50px;
   }
   .dc-expand .lobby-arrow {margin-left:auto}

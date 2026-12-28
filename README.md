@@ -2,6 +2,8 @@
 
 **Play Magic: The Gathering Commander in your browser, with local AI opponents or friends at a private table.**
 
+Open **Guides** from the main menu to play through a first turn, import a complete example deck or try a blocking puzzle. The guides include captioned walkthroughs and transcripts. Download the [player handbook](guides/print/handbook.pdf) or the [one-page first-turn sheet](guides/print/player-sheet.pdf) to use at the table.
+
 Choose **Play Standard** for a Solo duel against one local bot. Pick from 22 ready lists or bring your own. Try a **Practice hand**, play a duel or enter the **Gauntlet**. Beat five different AI strategies with one deck before your second match loss. [Standard guide and card coverage](docs/standard.md)
 
 Choose **Solo adventure** for the Commander campaigns, challenges, quests and collection. Use **Play solo** to build a custom table. Both count toward the same device progress.

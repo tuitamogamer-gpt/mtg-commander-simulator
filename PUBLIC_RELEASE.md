@@ -6,7 +6,7 @@ A release is ready to share after its source revision passes the applicable gate
 
 ## Player handoff
 
-Players need a current desktop, tablet, or mobile browser. An account is optional. Start with **Guide**, choose **Solo** or **Commander Live**, select a deck, build the pod, and review the settings.
+Players need a current desktop, tablet, or mobile browser. An account is optional. Start with **Guides** for the playable opening hand. To build a table, choose **Play solo** or **Play multiplayer**, select a deck, build the pod and review the settings.
 
 For a custom list, use [Import your deck](docs/deck-import.md). For opponent personalities, use [AI archetypes](docs/ai-archetypes.md) and [Custom AI skills](docs/custom-ai-skills.md). Tell Live hosts to keep the game tab open and invite only trusted players; this is a private table with a host-run engine.
 
@@ -34,7 +34,23 @@ npm run test:server
 npm run benchmark:ai
 ```
 
-For card imports, also verify batch provenance against the pinned SHA-256 source and regenerate/check the [exported catalog](docs/card-catalog.md). Certification report timestamps can change without a content change; do not commit timestamp-only noise.
+For card imports, also verify batch provenance against the pinned SHA-256 source and regenerate/check the [exported catalog](docs/card-catalog.md). Certification report timestamps can change without a content change. Do not commit timestamp-only noise.
+
+## Player guides and search
+
+Run the page checks from the repository root. The browser checks use Playwright and Chromium. Set `PLAYWRIGHT_MODULE` if Playwright is installed outside the repository.
+
+```bash
+node --test tests/player-guides.test.mjs tests/public-release.test.mjs tests/lobby-styles.test.mjs
+node scripts/build-web.mjs
+node scripts/check-public-pages.mjs
+node tests/browser/player-guides.mjs
+node tests/browser/lobby-loading.mjs
+```
+
+The loading test uses `dist/web` and delays the table styles while it checks the early menu layout. The web build derives that short stylesheet with PostCSS. Set `WEB_BUILD=1` to run the guide checks against `dist/web`. They exercise the actual opening seven, all three land choices, both blocks, the example deck and the English caption tracks. Recheck the walkthroughs after changing the catalog, shuffle, AI setup or controls.
+
+After deployment, run `node scripts/check-public-pages.mjs --live` and `node tests/browser/player-guides.mjs --live` against the canonical host. The latter uses clean guest sessions for the seven video lessons, first turns, combat positions and sample import. The live check reads HTTP responses only. Confirm a real 404 for a missing document, a distinct title and canonical URL for each guide, and the correct content types for the robots file, sitemap, video and captions. Keep guide announcements on hold if a fallback serves the homepage for these paths. Submit the verified sitemap through Search Console when the release passes.
 
 ## Browser acceptance
 

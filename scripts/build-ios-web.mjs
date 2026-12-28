@@ -4,11 +4,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { writeBuildInfo } from './build-info.mjs';
 
 export const repository = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const allowedExtensions = new Set(['.html', '.js', '.css', '.json', '.svg', '.webp', '.jpg', '.jpeg', '.png', '.mp3', '.mp4', '.wav', '.ogg', '.woff', '.woff2']);
+const allowedExtensions = new Set(['.html', '.js', '.css', '.json', '.svg', '.webp', '.jpg', '.jpeg', '.png', '.mp3', '.mp4', '.wav', '.ogg', '.woff', '.woff2', '.vtt', '.pdf']);
+
+// Capacitor routes extensionless paths to the game, including nested folders.
+// Preserve pretty URLs on the web and give the offline reader an explicit file.
+export function offlineGuideLinks(source) {
+  return source.replace(/href="(\.?\/guides\/(?:[a-z-]+\/)?)(?=[#"])/g, 'href="$1index.html');
+}
 
 export function makeOfflineHTML(html) {
   if (!html.includes('</head>')) throw new Error('The game entry point has no closing head.');
-  return html
+  return offlineGuideLinks(html)
     .replace(/<link\b[^>]*href=["']https:\/\/fonts\.(?:googleapis|gstatic)\.com[^>]*>\s*/g, '')
     .replace('</head>', `<!-- Generated iOS bundle; edit the source game and rebuild. -->
 <meta name="mtg-build" content="ios-offline">
@@ -28,7 +34,9 @@ async function copyRuntimeTree(source, destination) {
     // stay outside the offline runtime allowlist.
     const position = source === join(repository, 'assets', 'practice') && /^\d{2}\.json\.gz$/.test(entry.name);
     if (entry.isDirectory()) await copyRuntimeTree(from, to);
-    else if (position || allowedExtensions.has(extname(entry.name))) await cp(from, to);
+    else if (entry.name.endsWith('.html') || (source === join(repository, 'src', 'modules') && ['landing.js', 'main.js'].includes(entry.name))) {
+      await writeFile(to, offlineGuideLinks(await readFile(from, 'utf8')));
+    } else if (position || allowedExtensions.has(extname(entry.name))) await cp(from, to);
   }
 }
 
@@ -38,7 +46,7 @@ export async function buildIOSWeb() {
   if (relative(repository, output) !== join('dist', 'ios-web')) throw new Error('Unsafe iOS output path');
   await rm(output, { recursive: true, force: true });
   await mkdir(output, { recursive: true });
-  for (const directory of ['src', 'assets', 'mobile']) {
+  for (const directory of ['src', 'assets', 'mobile', 'guides']) {
     await copyRuntimeTree(join(repository, directory), join(output, directory));
   }
   await writeBuildInfo(join(output, 'src/build-info.js'));

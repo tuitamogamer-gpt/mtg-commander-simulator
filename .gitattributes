@@ -9,3 +9,8 @@
 /src/oracle-batches/batch-*.js text eol=lf
 # Hostinger runs these files on Linux. Keep shell and multiline configuration intact.
 /deploy/hostinger/* text eol=lf
+# Publish the actual media bytes, including PDFs with a long text preamble.
+/guides/print/*.pdf binary
+/guides/media/*.mp4 binary
+/guides/images/*.jpg binary
+/guides/media/*.vtt text eol=lf

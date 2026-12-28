@@ -103,7 +103,7 @@ try {
   await featured.close();
   console.log('PASS featured decks swap seats, Random draws an unused deck and closing leaves the saved lineup intact');
   const first = await visit(base + '/?catalog=visitor');
-  await first.getByRole('button', { name: 'Quick match', exact: true }).tap();
+  await first.getByRole('button', { name: 'Quick match Pick a lineup and play', exact: true }).tap();
   await checkDialog(first);
   const size = dialog(first).getByRole('group', { name: 'AI opponents' });
   await size.getByRole('button', { name: '1' }).tap();

@@ -1,6 +1,7 @@
 import { build } from 'esbuild';
 import { gzipSync } from 'node:zlib';
 import { readBatchModule } from './oracle-batch-file.mjs';
+import { lobbyRules, compactCSS } from './lobby-styles.mjs';
 import { cp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, basename } from 'node:path';
@@ -21,6 +22,9 @@ await rm(output, { recursive: true });
 await mkdir(bundle, { recursive: true });
 await cp('src', resolve(output, 'src'), {recursive: true});
 await cp('assets', resolve(output, 'assets'), {recursive: true});
+for (const path of ['guides', 'robots.txt', 'sitemap.xml', '404.html']) {
+  await cp(path, resolve(output, path), {recursive: true});
+}
 
 // Only imported lists, Standard and a few card effects need the full set.
 // Deliver data in parallel without changing the order of registration.
@@ -56,12 +60,22 @@ const result = await build({
     builder.onResolve({filter:/oracle-catalog-full\.js$/}, () => ({path: './' + fullFile, external: true}));
   }}],
 });
-const entry = name => {
+const entryInfo = name => {
   const pair = Object.entries(result.metafile.outputs).find(([, info]) => info.entryPoint === 'src/' + name);
   if (!pair) throw new Error('Missing ' + name);
-  return './bundle/' + basename(pair[0]);
+  return pair;
 };
+const entry = name => './bundle/' + basename(entryInfo(name)[0]);
 let html = (await read('index.html')).replace('./src/public-entry.js', entry('public-entry.js'));
+
+// Fetch only the shell's static imports in parallel with its entry module.
+// Dynamic imports include the rules and game data. Keep those on demand.
+const shell = new Set([entry('public-entry.js')]);
+for (const asset of entryInfo('public-entry.js')[1].imports) {
+  if (asset.kind === 'import-statement' && !asset.external) shell.add('./bundle/' + basename(asset.path));
+}
+const hints = [...shell].map(path => '<link rel="modulepreload" href="' + path + '">');
+html = html.replace('<link rel="icon"', hints.join('\n') + '\n<link rel="icon"');
 
 // Start the rules download alongside data after the player chooses to play.
 // modulepreload fetches and parses but never executes the module early.
@@ -73,12 +87,18 @@ const [head] = html.split('<noscript>', 1);
 const links = [...head.matchAll(/<link rel="stylesheet" href="(\.\/src\/[^"?]+\.css)[^"]*"[^>]*>/g)];
 const split = links.findIndex(link => link[1].endsWith('/frontend-overhaul.css'));
 if (split < 1) throw new Error('Missing spotlight styles');
+const sheets = new Map(await Promise.all(links.map(async ([,file]) => [file, await read(file)])));
+const initial = await compactCSS([...sheets].map(([file, css]) => lobbyRules(file, css)).join('\n'));
+const initialName = 'lobby-' + hash(initial) + '.css';
+await writeFile(resolve(bundle, initialName), initial);
+html = html.replace(links[0][0], '<link rel="stylesheet" href="./bundle/' + initialName + '">\n' + links[0][0]);
 for (const group of [links.slice(0,split), links.slice(split+1)]) {
-  const text = (await Promise.all(group.map(match => read(match[1])))).join('\n');
+  const text = await compactCSS(group.map(([,file]) => sheets.get(file)).join('\n'));
   const name = 'table-' + hash(text) + '.css';
   await writeFile(resolve(bundle, name), text);
+  const tag = `<link rel="stylesheet" href="./bundle/${name}" media="print" onload="this.media='all'">`;
   for (const [i, match] of group.entries()) {
-    html = html.replace(match[0], i ? '' : '<link rel="stylesheet" href="./bundle/' + name + '">');
+    html = html.replace(match[0], i ? '' : tag);
   }
 }
 await writeFile(resolve(output,'index.html'), html);

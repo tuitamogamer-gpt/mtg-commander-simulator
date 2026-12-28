@@ -1,0 +1,177 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { offlineGuideLinks } from '../scripts/build-ios-web.mjs';
+
+const root = new URL('../', import.meta.url);
+const read = file => readFileSync(new URL(file, root), 'utf8');
+const origin = 'https://www.mtgpod.xyz';
+const guides = readdirSync(new URL('guides', root), {recursive:true})
+  .filter(path => path.endsWith('index.html'))
+  .map(path => '/guides/' + path.replaceAll('\\', '/').replace(/index\.html$/, ''));
+const pages = ['/', ...guides];
+const html = path => read(path.slice(1) + 'index.html');
+const find = (source, regexp) => {
+  const value = source.match(regexp)?.[1];
+  assert.ok(value, `Expected ${regexp}`);
+  return value;
+};
+const meta = (source, key) => find(source, new RegExp(`<meta (?:property|name)="${key}" content="([^"]+)"`));
+
+test('the public sitemap has exactly one clean URL per public entry and guide', () => {
+  const locs = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
+  assert.deepEqual(locs.sort(), pages.map(path => origin + path).sort());
+  assert.match(read('robots.txt'), /User-agent: \*[\s\S]+Allow: \/[\s\S]+Sitemap: https:\/\/www\.mtgpod\.xyz\/sitemap\.xml/);
+  assert.match(meta(read('404.html'), 'robots'), /noindex/);
+  const headers = JSON.parse(read('vercel.json')).headers;
+  const protectedRoutes = headers.filter(route => route.headers.some(h => h.key === 'X-Robots-Tag' && h.value.includes('noindex')));
+  assert.ok(protectedRoutes.some(route => route.source === '/api/(.*)'));
+  assert.ok(protectedRoutes.some(route => route.source === '/' && route.has?.some(h => h.type === 'query' && h.key === 'room')));
+  assert.ok(protectedRoutes.every(route => route.source.startsWith('/api/') || route.source === '/guides/print/(.*)' || route.has?.length));
+});
+
+test('titles, descriptions, social previews and structured data identify the visible page', () => {
+  const titles = new Set(), descriptions = new Set(), covers = new Set();
+  for (const path of pages) {
+    const source = html(path);
+    assert.equal(source.match(/<h1\b/g)?.length, 1, path);
+    assert.equal(source.match(/<link rel="canonical"/g)?.length, 1, path);
+    const canonical = find(source, /<link rel="canonical" href="([^"]+)"/);
+    assert.equal(canonical, origin + path);
+    assert.equal(meta(source, 'og:url'), canonical);
+    assert.match(meta(source, 'robots'), /^index,follow\b/);
+    const title = find(source, /<title>(.+?)<\/title>/);
+    const description = meta(source, 'description');
+    assert.match(title, /MTG Pod/);
+    assert.ok(description.length > 70 && description.length < 185);
+    titles.add(title);
+    descriptions.add(description);
+    const cover = meta(source, 'og:image');
+    covers.add(cover);
+    assert.equal(new URL(cover).origin, origin);
+    assert.equal(meta(source, 'og:image:width'), '1200');
+    assert.equal(meta(source, 'og:image:height'), '630');
+    assert.equal(meta(source, 'twitter:image'), cover);
+    assert.equal(meta(source, 'twitter:card'), 'summary_large_image');
+    for (const attr of ['title', 'description', 'image:alt']) assert.equal(meta(source, 'og:'+attr), meta(source, 'twitter:'+attr));
+    const jpg = readFileSync(new URL(new URL(cover).pathname.slice(1), root));
+    assert.equal(jpg.readUInt16BE(0), 0xffd8);
+    const sof = jpg.indexOf(Buffer.from([0xff, 0xc0]));
+    assert.ok(sof >= 0, 'Expected a baseline JPEG');
+    assert.deepEqual([jpg.readUInt16BE(sof+7), jpg.readUInt16BE(sof+5)], [1200,630]);
+    const data = JSON.parse(find(source, /<script type="application\/ld\+json">([^<]+)<\/script>/));
+    assert.equal(data['@context'], 'https://schema.org');
+    const graph = data['@graph'];
+    assert.equal(graph[0].url, canonical);
+    if (path === '/') {
+      assert.deepEqual(graph.map(item => item['@type']), ['WebSite','WebApplication']);
+      assert.equal(graph[1].isAccessibleForFree, true);
+    } else {
+      assert.equal(graph[0].image, cover);
+      const crumbs = graph.find(item => item['@type'] === 'BreadcrumbList').itemListElement;
+      assert.deepEqual(crumbs.map(item => item.position), crumbs.map((_,i) => i+1));
+      assert.equal(crumbs.at(-1).item, canonical);
+    }
+  }
+  for (const items of [titles,descriptions,covers]) assert.equal(items.size, pages.length);
+});
+
+test('guides are reachable from the static home and use existing destinations and assets', () => {
+  for (const source of [html('/'), read('src/modules/main.js')]) assert.match(source, /href="\.\/guides\/">Guides</);
+  for (const path of guides) {
+    if (path !== '/guides/') assert.ok(html('/guides/').includes(`href="${path}"`), path);
+    const source = html(path);
+    assert.doesNotMatch(source, /(?:src|poster)="(?:https?:|\/\/)|[?&](?:room|utm_\w+)=|<script[^>]+src="\/src\//);
+    assert.match(source, /unofficial, free fan project/);
+    for (const [,raw] of source.matchAll(/\b(?:src|href|poster)="([^"]+)"/g)) {
+      const ref = new URL(raw.replaceAll('&amp;', '&'), origin + path);
+      if (ref.origin !== origin) {
+        assert.equal(ref.protocol, 'https:');
+        continue;
+      }
+      const file = ref.pathname;
+      if (file.endsWith('/')) {
+        assert.ok(pages.includes(file), `${path} → ${file}`);
+        if (ref.hash) assert.ok(html(file).includes(`id="${ref.hash.slice(1)}"`), `${path} → ${raw}`);
+      } else {
+        assert.ok(existsSync(new URL(file.slice(1), root)), `${path} → ${raw}`);
+      }
+    }
+    for (const [tag] of source.matchAll(/<img\b[^>]*>/g)) {
+      assert.match(tag, / alt="/);
+      assert.match(tag, / width="\d+"/);
+      assert.match(tag, / height="\d+"/);
+    }
+  }
+});
+
+test('walkthroughs have a matching transcript and timed English captions, without autoplay', () => {
+  const normalize = value => value.toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const [path, stem, anchor] of [
+    ['/guides/', 'tour', 'transcript'],
+    ['/guides/', 'which-land', 'which-land-transcript'],
+    ['/guides/', 'one-block', 'one-block-transcript'],
+    ['/guides/how-to-play/', 'first-turn', 'transcript'],
+    ['/guides/how-to-play/', 'commander-basics', 'rules-transcript'],
+    ['/guides/play-with-friends/', 'play-with-friends', 'transcript'],
+    ['/guides/import-deck/', 'import-deck', 'transcript'],
+  ]) {
+    const source = html(path);
+    const movie = source.match(/<video\b[\s\S]+?<\/video>/g)?.find(tag => tag.includes(`src="/guides/media/${stem}.mp4"`));
+    assert.ok(movie, `${path} should contain ${stem}`);
+    assert.ok(source.includes(`<template>${movie}</template>`), 'load only after a player chooses the lesson');
+    assert.ok(source.includes(`class="play-film" href="/guides/media/${stem}.mp4"`), 'provide a script-free link');
+    assert.match(movie, /controls playsinline preload="none"/);
+    assert.doesNotMatch(movie, /autoplay/);
+    assert.ok(movie.includes(`srclang="en" src="/guides/media/${stem}.vtt" default`));
+    const transcript = find(source, new RegExp(String.raw`id="${anchor}"[^>]*>\s*<summary>[^<]*</summary>([\s\S]+?)</details>`));
+    const cues = read(`guides/media/${stem}.vtt`).split(/\r?\n\r?\n/);
+    assert.equal(cues.shift(), 'WEBVTT');
+    const words = [];
+    let previous = '';
+    for (const cue of cues.filter(item => item.trim())) {
+      const [times,...text] = cue.split(/\r?\n/);
+      const [start,end] = times.split(' --> ');
+      assert.ok(start >= previous && end > start, `${stem} ${times}`);
+      previous = end;
+      words.push(...text);
+    }
+    assert.equal(normalize(words.join(' ')), normalize(transcript.replace(/<[^>]+>/g,'')));
+    const video = readFileSync(new URL(`guides/media/${stem}.mp4`, root));
+    assert.ok(video.indexOf('moov') > 0 && video.indexOf('moov') < video.indexOf('mdat'), 'Web video should start without a full download');
+  }
+});
+
+test('the full sample matches the engine fixture, including its commander', () => {
+  const source = html('/guides/import-deck/');
+  const sample = find(source, /id="deck-text">([^<]+)<\/pre>/).replaceAll('&amp;', '&');
+  const lines = value => value.trim().split(/\r?\n/);
+  assert.deepEqual(lines(sample), lines(read('tests/fixtures/oracle-v6-dwynen-deck.txt')));
+  const count = lines(sample).reduce((n,line) => n + Number(line.match(/^(\d+)\s+/)?.[1] || 0), 0);
+  assert.equal(count, 100);
+  assert.ok(lines(sample).includes('39 Forest'));
+});
+
+test('release packaging includes the learning library and keeps marketing files separate', () => {
+  for (const file of ['scripts/build-web.mjs','scripts/package-public.mjs']) {
+    const source = read(file);
+    for (const item of ['guides','sitemap.xml','robots.txt','404.html']) assert.ok(source.includes(`'${item}'`));
+    assert.doesNotMatch(source, /'promotion'/);
+  }
+  assert.match(read('.vercelignore'), /^promotion\/\r?$/m);
+  const example = '<a href="./guides/">Hub</a><a href="/guides/import-deck/#sample">Deck</a><a href="/?open=solo">Play</a>';
+  assert.equal(offlineGuideLinks(example), '<a href="./guides/index.html">Hub</a><a href="/guides/import-deck/index.html#sample">Deck</a><a href="/?open=solo">Play</a>');
+});
+
+test('both printable guides are readable PDFs linked from a public lesson', () => {
+  const printRoute = JSON.parse(read('vercel.json')).headers.find(row => row.source === '/guides/print/(.*)');
+  assert.ok(printRoute?.headers.some(h => h.key === 'X-Robots-Tag' && h.value === 'noindex'));
+  for (const name of ['handbook','player-sheet']) {
+    const file = 'guides/print/'+name+'.pdf';
+    const bytes = readFileSync(new URL(file, root));
+    assert.equal(bytes.toString('ascii',0,5), '%PDF-');
+    assert.ok(bytes.subarray(-24).toString('ascii').includes('%%EOF'));
+    assert.ok(html('/guides/').includes('href="/'+file+'" download'));
+  }
+  assert.match(html('/guides/how-to-play/'), /href="\/guides\/print\/player-sheet\.pdf" download/);
+});

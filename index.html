@@ -5,25 +5,60 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#080c16">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="Play four-player Commander in your browser with 180 tested decks, visible priority and stack decisions, local AI opponents, and private Live rooms.">
-<meta name="robots" content="index,follow">
+<title>Play MTG Commander Online vs AI or Friends | MTG Pod</title>
+<meta name="description" content="Play MTG Commander for free in your browser with 180 tested decks. Face up to three AI opponents, import a decklist or invite friends to a private table.">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://www.mtgpod.xyz/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="Commander Simulator">
-<meta property="og:title" content="MTG Pod | Play Commander online">
-<meta property="og:description" content="Choose a tested deck and play Commander with local AI or in a private room for up to four human players.">
+<meta property="og:site_name" content="MTG Pod">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Play MTG Commander online against AI or friends">
+<meta property="og:description" content="Take one seat and let local AI play the other three. Try a precon, bring a decklist or invite friends. No account required.">
 <meta property="og:url" content="https://www.mtgpod.xyz/">
-<meta property="og:image" content="https://www.mtgpod.xyz/assets/menu/dragonfall.webp">
-<meta property="og:image:width" content="2043">
-<meta property="og:image:height" content="770">
-<meta property="og:image:alt" content="A wizard faces a dragon above a mountain citadel">
+<meta property="og:image" content="https://www.mtgpod.xyz/assets/menu/mtg-pod.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MTG Pod Commander Simulator overlooking Astral Harbor at sunset">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="MTG Pod | Play Commander online">
-<meta name="twitter:description" content="Commander with tested decks, local AI, visible rules decisions, and private 2–4 player Live rooms.">
-<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/menu/dragonfall.webp">
-<title>MTG Pod | Play Commander online</title>
+<meta name="twitter:title" content="Play MTG Commander online against AI or friends">
+<meta name="twitter:description" content="Take one seat and let local AI play the other three. Try a precon, bring a decklist or invite friends. No account required.">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/menu/mtg-pod.jpg">
+<meta name="twitter:image:alt" content="MTG Pod Commander Simulator overlooking Astral Harbor at sunset">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebSite",
+      "@id": "https://www.mtgpod.xyz/#website",
+      "name": "MTG Pod",
+      "url": "https://www.mtgpod.xyz/",
+      "inLanguage": "en"
+    },
+    {
+      "@type": "WebApplication",
+      "@id": "https://www.mtgpod.xyz/#simulator",
+      "name": "MTG Pod Commander Simulator",
+      "url": "https://www.mtgpod.xyz/",
+      "isPartOf": {
+        "@id": "https://www.mtgpod.xyz/#website"
+      },
+      "description": "A free, unofficial Commander simulator for one player against local AI or friends at a private browser table.",
+      "applicationCategory": "GameApplication",
+      "operatingSystem": "Any",
+      "browserRequirements": "Requires JavaScript",
+      "isAccessibleForFree": true,
+      "inLanguage": "en",
+      "image": "https://www.mtgpod.xyz/assets/menu/mtg-pod.jpg",
+      "screenshot": "https://www.mtgpod.xyz/assets/menu/command-table-preview.jpg"
+    }
+  ]
+}
+</script>
 <link rel="icon" href="./assets/menu/pod-mark.svg" type="image/svg+xml">
-<link rel="preload" as="image" href="./assets/menu/harbor.webp" type="image/webp" fetchpriority="high">
+<link rel="preload" as="image" href="./assets/menu/harbor-1280.webp" type="image/webp" fetchpriority="high" media="(max-width: 780px)">
+<link rel="preload" as="image" href="./assets/menu/harbor.webp" type="image/webp" fetchpriority="high" media="(min-width: 781px)">
 <link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-normal.woff2">
 <link rel="preload" as="font" crossorigin type="font/woff2" href="./assets/fonts/spectral-latin-600-italic.woff2">
 <link rel="stylesheet" href="./src/public-menu.css">
@@ -107,24 +142,25 @@
     <a class="mainmenu-skip" href="#primary-actions">Skip to play options</a>
     <header class="mainmenu-nav">
       <a class="mainmenu-brand" href="#landing-top" aria-label="MTG Pod home">
-        <img src="./assets/menu/pod-mark.svg" alt="" width="44" height="44"><b>MTG<span>Pod</span></b>
+        <img src="./assets/menu/pod-mark.svg" alt="" width="44" height="44"><b>MTG <span>Pod</span></b>
       </a>
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
         <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
-        <a href="#the-table" data-spy="#the-table">Table preview</a>
+        <a href="#the-table" data-spy="#the-table" aria-label="Table preview">Table<span class="nav-detail">&nbsp;preview</span></a>
+        <a href="./guides/">Guides</a>
       </nav>
       <div class="mainmenu-navtools">
         <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import" aria-label="My Library"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
-      <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></div>
+      <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><picture><source media="(max-width: 780px)" srcset="./assets/menu/harbor-1280.webp"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></picture></div>
       <div class="mainmenu-hero-copy">
         <span class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i> 2–4 players</span>
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
-        <p>Choose a deck or bring your own. Face up to three AI opponents or invite friends to your table.</p>
+        <p>Play Commander for free against up to three AI opponents or invite friends. Pick a deck or import yours.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
           <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
@@ -139,7 +175,7 @@
   </main>
 </div>
 <div id="game"></div>
-<noscript><div class="mainmenu-noscript" role="note"><b>JavaScript is required to open the table.</b><span>Enable JavaScript, then reload Commander Simulator.</span></div></noscript>
+<noscript><div class="mainmenu-noscript" role="note"><b>JavaScript is required to open the table.</b><span>Enable JavaScript to play, or <a href="./guides/how-to-play/">read the first game guide</a>.</span></div></noscript>
 <script type="module" src="./src/public-entry.js"></script>
 </body>
 </html>

@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f1b">
+<title>MTG Commander Guides, Tutorials and Practice | MTG Pod</title>
+<meta name="description" content="Learn how to play Commander in MTG Pod. Try an opening hand, playtest a deck against AI, learn the stack, practice blocking or invite friends.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://www.mtgpod.xyz/guides/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MTG Pod">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="MTG Commander Guides, Tutorials and Practice | MTG Pod">
+<meta property="og:description" content="Learn how to play Commander in MTG Pod. Try an opening hand, playtest a deck against AI, learn the stack, practice blocking or invite friends.">
+<meta property="og:url" content="https://www.mtgpod.xyz/guides/">
+<meta property="og:image" content="https://www.mtgpod.xyz/guides/images/guides-share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MTG Pod player guide · Commander guides">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MTG Commander Guides, Tutorials and Practice | MTG Pod">
+<meta name="twitter:description" content="Learn how to play Commander in MTG Pod. Try an opening hand, playtest a deck against AI, learn the stack, practice blocking or invite friends.">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/guides/images/guides-share.jpg">
+<meta name="twitter:image:alt" content="MTG Pod player guide · Commander guides">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "CollectionPage",
+      "@id": "https://www.mtgpod.xyz/guides/#page",
+      "url": "https://www.mtgpod.xyz/guides/",
+      "name": "Commander guides",
+      "description": "Learn how to play Commander in MTG Pod. Try an opening hand, playtest a deck against AI, learn the stack, practice blocking or invite friends.",
+      "image": "https://www.mtgpod.xyz/guides/images/guides-share.jpg",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://www.mtgpod.xyz/#website"
+      },
+      "about": {
+        "@id": "https://www.mtgpod.xyz/#simulator"
+      },
+      "breadcrumb": {
+        "@id": "https://www.mtgpod.xyz/guides/#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.mtgpod.xyz/guides/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "MTG Pod",
+          "item": "https://www.mtgpod.xyz/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Player guides",
+          "item": "https://www.mtgpod.xyz/guides/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="icon" href="/assets/menu/pod-mark.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/spectral-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" href="/assets/menu/harbor-1280.webp" type="image/webp" media="(max-width: 780px)" fetchpriority="high">
+<link rel="stylesheet" href="/guides/guides.css">
+<script defer src="/guides/guides.js"></script>
+</head>
+<body class="hub">
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="MTG Pod home"><img src="/assets/menu/pod-mark.svg" alt="" width="38" height="38">MTG <span>Pod</span></a>
+    <nav aria-label="Main">
+      <a href="/guides/" aria-current="page">Player guides</a>
+      <a href="/guides/how-to-play/">How to play</a>
+      <a href="/guides/import-deck/">Import a deck</a>
+    </nav>
+    <a class="play" href="/?open=solo">Play solo <span aria-hidden="true">→</span></a>
+  </div>
+</header>
+<main id="main">
+  <div class="hero">
+    <div class="wrap">
+      <div class="intro">
+        <span class="eyebrow">MTG Pod · Learn to play</span>
+        <h1>Commander <em>guides</em></h1>
+        <p>Pick a land for your first turn, then play the same hand against three AI opponents. Or bring a deck and test it before your next game night.</p>
+        <a class="primary" href="/guides/how-to-play/">Play through your first turn <span aria-hidden="true">→</span></a>
+        <a class="jump" href="#guides">Browse all guides ↓</a>
+        <div class="tour-links"><a class="tour-link" href="#tour">Watch the 42-second tour</a><a class="tour-link" href="#videos">All 7 videos ↓</a></div>
+      </div>
+      <fieldset class="decision">
+  <legend>Which land would you play first?</legend>
+  <p>You want to cast Sol Ring this turn. Pick a card.</p>
+  <div class="options">
+    <label><input type="radio" name="land" value="forest" aria-describedby="verdict"><img width="488" height="680" src="/assets/cards/forest-eed88b3afe.webp" alt=""><span>Forest</span></label>
+    <label><input type="radio" name="land" value="glade" aria-describedby="verdict"><img width="488" height="680" src="/assets/cards/cinder-glade-2eb829ba12.webp" alt=""><span>Cinder Glade</span></label>
+    <label><input type="radio" name="land" value="mountain" aria-describedby="verdict"><img width="488" height="680" src="/assets/cards/mountain-156193387b.webp" alt=""><span>Mountain</span></label>
+  </div>
+  <output id="verdict" aria-live="polite"><span class="guess">Two of these lands work. Can you spot the trap?</span><span class="basic">That works. Tap it for one mana, cast Sol Ring and use the Ring to cast Arcane Signet.</span><span class="tapped">Cinder Glade enters tapped here. Save it until you control two basic lands. Try another land.</span></output>
+</fieldset>
+    </div>
+  </div>
+  <section class="directory wrap" id="guides"><h2>What would you like to learn?</h2>
+    <div class="tiles">
+      <a class="tile" href="/guides/how-to-play/"><div class="tile-art"><img width="540" height="240" src="/guides/images/how-to-play-tile.jpg" alt="" loading="lazy"></div><div><small>First game</small><h3>How to play Commander <span aria-hidden="true">↗</span></h3><p>Keep or redraw, spend your mana and finish a turn with two artifacts in play.</p></div></a>
+      <a class="tile" href="/guides/commander-vs-ai/"><div class="tile-art"><img width="540" height="240" src="/guides/images/commander-vs-ai-tile.jpg" alt="" loading="lazy"></div><div><small>Solo</small><h3>Play Commander against AI <span aria-hidden="true">↗</span></h3><p>Choose a lineup, change one thing at a time and compare what happens.</p></div></a>
+      <a class="tile" href="/guides/import-deck/"><div class="tile-art"><img width="540" height="240" src="/guides/images/import-deck-tile.jpg" alt="" loading="lazy"></div><div><small>Decks</small><h3>Import a Commander deck <span aria-hidden="true">↗</span></h3><p>Use a plain-text export, fix a 99-card list and save your own copy.</p></div></a>
+      <a class="tile" href="/guides/priority-and-stack/"><div class="tile-art"><img width="540" height="240" src="/guides/images/priority-and-stack-tile.jpg" alt="" loading="lazy"></div><div><small>Table decisions</small><h3>Priority and the stack <span aria-hidden="true">↗</span></h3><p>Know when you can respond, which spell resolves first and what Hold does.</p></div></a>
+      <a class="tile" href="/guides/combat/"><div class="tile-art"><img width="540" height="240" src="/guides/images/combat-tile.jpg" alt="" loading="lazy"></div><div><small>Table decisions</small><h3>Which creature do you block? <span aria-hidden="true">↗</span></h3><p>Survive two attackers with one blocker, then try a different formation.</p></div></a>
+      <a class="tile" href="/guides/play-with-friends/"><div class="tile-art"><img width="540" height="240" src="/guides/images/play-with-friends-tile.jpg" alt="" loading="lazy"></div><div><small>Commander Live · Beta</small><h3>Private Commander with friends <span aria-hidden="true">↗</span></h3><p>Host a 2–4 seat room, share the invitation privately and handle a disconnect.</p></div></a>
+      <a class="tile" href="/guides/practice/"><div class="tile-art"><img width="540" height="240" src="/guides/images/practice-tile.jpg" alt="" loading="lazy"></div><div><small>Solo</small><h3>Practice one Commander turn <span aria-hidden="true">↗</span></h3><p>Take over a replay, play a single turn or share a daily challenge.</p></div></a>
+      <a class="tile" href="/guides/standard/"><div class="tile-art"><img width="540" height="240" src="/guides/images/standard-tile.jpg" alt="" loading="lazy"></div><div><small>Other formats</small><h3>Play Standard against AI <span aria-hidden="true">↗</span></h3><p>Practice land drops, test your sideboard and face five rivals in the Gauntlet.</p></div></a>
+    </div>
+  </section>
+  <section class="video-library wrap" id="videos" aria-labelledby="videos-title">
+    <div>
+      <span class="eyebrow">Watch and play</span>
+      <h2 id="videos-title">Seven video lessons</h2>
+      <p>Pick a move before you see the answer. Each video has English captions and a transcript.</p>
+      <nav aria-label="Video lessons">
+        <a href="#tour">A tour of MTG Pod <time datetime="PT42S">0:42</time></a>
+        <a href="/guides/how-to-play/#rules-video">Commander for beginners <time datetime="PT2M7S">2:07</time></a>
+        <a href="/guides/how-to-play/#walkthrough">Your first turn <time datetime="PT1M19S">1:19</time></a>
+        <a href="/guides/import-deck/#walkthrough">Import a Commander deck <time datetime="PT52S">0:52</time></a>
+        <a href="/guides/play-with-friends/#walkthrough">Play with friends <time datetime="PT1M5S">1:05</time></a>
+        <a href="#which-land">Which land comes first? <time datetime="PT19S">0:19</time></a>
+        <a href="#one-block">Which attacker do you block? <time datetime="PT23S">0:23</time></a>
+      </nav>
+    </div>
+    <div class="short-lesson" id="which-land">
+      <figure class="movie">
+        <a class="play-film" href="/guides/media/which-land.mp4" aria-label="Play video 0:19 · Which land comes first?">
+          <img width="720" height="1280" src="/guides/images/which-land-poster.jpg" loading="lazy" alt="">
+          <span>Play video <b>0:19</b></span>
+        </a>
+        <template><video aria-label="Which land comes first?" controls playsinline preload="none" poster="/guides/images/which-land-poster.jpg" width="720" height="1280" src="/guides/media/which-land.mp4"><track kind="captions" label="English" srclang="en" src="/guides/media/which-land.vtt" default></video></template>
+        <figcaption><a href="/guides/how-to-play/">Play the opening hand <span aria-hidden="true">→</span></a><span class="caption-language">English</span></figcaption>
+      </figure>
+      <details class="transcript" id="which-land-transcript">
+        <summary>Transcript · First land</summary>
+        <p>Three lands. Which one costs you two spells? Forest, Mountain, or Cinder Glade? It’s Cinder Glade. Without two basics in play, it enters tapped. Play Forest or Mountain instead. One mana gets you Sol Ring. Its two mana pay for Arcane Signet. Play the same seven in the MTG Pod guide.</p>
+      </details>
+    </div>
+    <div class="short-lesson" id="one-block">
+      <figure class="movie">
+        <a class="play-film" href="/guides/media/one-block.mp4" aria-label="Play video 0:23 · Which attacker do you block?">
+          <img width="720" height="1280" src="/guides/images/one-block-poster.jpg" loading="lazy" alt="">
+          <span>Play video <b>0:23</b></span>
+        </a>
+        <template><video aria-label="Which attacker do you block?" controls playsinline preload="none" poster="/guides/images/one-block-poster.jpg" width="720" height="1280" src="/guides/media/one-block.mp4"><track kind="captions" label="English" srclang="en" src="/guides/media/one-block.vtt" default></video></template>
+        <figcaption><a href="/guides/combat/">Try the blocking puzzle <span aria-hidden="true">→</span></a><span class="caption-language">English</span></figcaption>
+      </figure>
+      <details class="transcript" id="one-block-transcript">
+        <summary>Transcript · One blocker</summary>
+        <p>Seven life. One blocker. Block the bigger creature and you lose. A 6/6 with trample, or a 5/3. Where does your 1/1 go? Block the 6/6, and five damage tramples over. The other five gets through too. Block the 5/3 instead. No trample. You stop all five. Take six. Stay alive at one. Try the second puzzle in Combat Lab on MTG Pod.</p>
+      </details>
+    </div>
+  </section>
+  <section class="tour wrap" id="tour" aria-labelledby="tour-title">
+    <div>
+      <span class="eyebrow">42-second tour</span>
+      <h2 id="tour-title">What is MTG Pod?</h2>
+      <p>It’s a free, unofficial Magic: The Gathering simulator. Play Commander in your browser against up to three local AI opponents or invite friends to a private table. You can play as a guest.</p>
+      <p>Want to try just one move? <a href="/guides/combat/">Practice a block</a> without starting a match.</p>
+    </div>
+    <figure class="movie">
+        <a class="play-film" href="/guides/media/tour.mp4" aria-label="Play video 0:42 · MTG Pod simulator overview">
+          <img width="1280" height="720" src="/guides/images/tour-poster.jpg" loading="lazy" alt="">
+          <span>Play video <b>0:42</b></span>
+        </a>
+        <template><video aria-label="MTG Pod simulator overview" controls playsinline preload="none" poster="/guides/images/tour-poster.jpg" width="1280" height="720" src="/guides/media/tour.mp4"><track kind="captions" label="English" srclang="en" src="/guides/media/tour.vtt" default></video></template>
+        <figcaption>MTG Pod in action <span><span class="caption-language">English</span> · <a href="#transcript">Transcript</a></span></figcaption>
+      </figure>
+    <aside class="handout" aria-label="Printable guides">
+      <div><h3>Take the guide to game night</h3><p>Read the handbook offline or print the opening hand for a friend.</p></div>
+      <a href="/guides/print/handbook.pdf" download>Player handbook <span>PDF · 12 pages</span></a>
+      <a href="/guides/print/player-sheet.pdf" download>First-turn sheet <span>PDF · 1 page</span></a>
+    </aside>
+    <details class="transcript" id="transcript">
+      <summary>Video transcript</summary>
+      <p>Your Commander deck works when nobody fights back. What if they do? MTG Pod gives you a seat at a four-player table, right in your browser. Three local AI opponents take their own turns. You play yours. Try a prebuilt deck, or check your own list in My Library.</p>
+      <p>Would you keep this hand? Three lands, Sol Ring and Arcane Signet. Lead with the wrong land, and both artifacts stay in your hand. Or practice just one block. At seven life, which attacker would you stop? Block the smaller one. The other deals six, leaving you at one.</p>
+      <p>Got friends online? Invite them to a private table. Play the same opening hand in the free MTG Pod guide. No account needed.</p>
+    </details>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <nav aria-label="Footer"><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
+    <p>MTG Pod is an unofficial, free fan project. Card data and images via <a href="https://scryfall.com/">Scryfall</a>. No approval or endorsement by Wizards of the Coast. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. <a href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</a></p>
+  </div>
+</footer>
+</body>
+</html>

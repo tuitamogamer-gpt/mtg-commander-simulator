@@ -8,9 +8,14 @@ const dist = join(repo, 'dist');
 const output = join(dist, 'commander-simulator-public.zip');
 const include = [
   'index.html',
+  '404.html',
+  'robots.txt',
+  'sitemap.xml',
+  'guides',
   'logic.js',
   'package.json',
   'package-lock.json',
+  '.vercelignore',
   'vercel.json',
   'README.md',
   'PUBLIC_RELEASE.md',

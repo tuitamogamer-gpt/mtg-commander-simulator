@@ -259,24 +259,25 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     <a class="mainmenu-skip" href="#primary-actions">Skip to play options</a>
     <header class="mainmenu-nav">
       <a class="mainmenu-brand" href="#landing-top" aria-label="MTG Pod home">
-        <img src="./assets/menu/pod-mark.svg" alt="" width="44" height="44"><b>MTG<span>Pod</span></b>
+        <img src="./assets/menu/pod-mark.svg" alt="" width="44" height="44"><b>MTG <span>Pod</span></b>
       </a>
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
         <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
-        <a href="#the-table" data-spy="#the-table">Table preview</a>
+        <a href="#the-table" data-spy="#the-table" aria-label="Table preview">Table<span class="nav-detail">&nbsp;preview</span></a>
+        <a href="./guides/">Guides</a>
       </nav>
       <div class="mainmenu-navtools">
         <button type="button" id="your-library" class="mainmenu-import-action" data-menu-action="import" aria-label="My Library"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><span><b>My Library</b><small>Import &amp; saved decks</small></span></button>
       </div>
     </header>
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
-      <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></div>
+      <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><picture><source media="(max-width: 780px)" srcset="./assets/menu/harbor-1280.webp"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></picture></div>
       <div class="mainmenu-hero-copy">
         <span class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i> 2–4 players</span>
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
-        <p>Choose a deck or bring your own. Face up to three AI opponents or invite friends to your table.</p>
+        <p>Play Commander for free against up to three AI opponents or invite friends. Pick a deck or import yours.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
           <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>

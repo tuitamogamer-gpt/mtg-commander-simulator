@@ -29,8 +29,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (!deck) return '';
     const [, commander, art] = deck;
     return `<article class="lobby-deck">
-      <button type="button" class="mainmenu-featured-deck" data-menu-action="solo" data-menu-deck="${name}" aria-label="Choose ${name}, led by ${commander}">
-        <span class="mainmenu-deck-art"><img src="${art}" loading="lazy" decoding="async" alt="${commander}"></span>
+      <button type="button" class="mainmenu-featured-deck" data-menu-action="solo" data-menu-deck="${name}">
+        <span class="mainmenu-deck-art"><img src="${art}" loading="lazy" decoding="async" alt="Led by ${commander}"></span>
         <span class="mainmenu-deck-colors">${[...mana].map(color => `<img src="./assets/mana/${color}.svg" alt="${colors[color]}">`).join('')}<span>${type}</span></span>
         <b>${name}</b><span class="mainmenu-deck-description">${description}</span>
       </button>
@@ -40,8 +40,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   U.landingDetailsMarkup = (deckCount = U.landingCounts().decks) => `
     <section class="lobby-modes" aria-label="More ways to play">
-      <button type="button" class="lobby-mode qm-open" aria-label="Quick match" aria-haspopup="dialog">
-        <img class="mode-art" src="./assets/menu/duelist.webp" alt="">
+      <button type="button" class="lobby-mode qm-open" aria-haspopup="dialog">
+        <img class="mode-art" src="./assets/menu/duelist.webp" srcset="./assets/menu/duelist-768.webp 768w, ./assets/menu/duelist.webp 1493w" sizes="(max-width: 780px) 90vw, 430px" loading="lazy" decoding="async" alt="">
         ${gameIcon('flash')}<b>Quick match</b><small>Pick a lineup and play</small>${arrow}
       </button>
       <button type="button" class="lobby-mode pod-today" aria-haspopup="dialog">
@@ -55,7 +55,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     </section>
 
     <a class="tt-invite" href="?practice=turns" aria-haspopup="dialog">
-      <img loading="lazy" decoding="async" src="./assets/menu/observatory.webp" alt="">
+      <img loading="lazy" decoding="async" src="./assets/menu/observatory.webp" srcset="./assets/menu/observatory-960.webp 960w, ./assets/menu/observatory.webp 1983w" sizes="(max-width: 780px) 90vw, 1200px" alt="">
       <span><b>Turn trials</b><small>Play a single turn with a goal for each of ${Number(deckCount)} decks.</small></span>
       <strong>Choose a trial ${arrow}</strong>
     </a>
@@ -90,6 +90,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </div>
     </section>
 
+    <nav class="guide-links" aria-label="Player guides">
+      <a href="./guides/how-to-play/">Play the first turn ${arrow}</a>
+      <a href="./guides/import-deck/">Import a deck</a>
+      <a href="./guides/priority-and-stack/">Priority and the stack</a>
+      <a href="./guides/">All player guides ${arrow}</a>
+    </nav>
     <section id="the-table" class="mainmenu-showcase" aria-labelledby="table-preview-title">
       <div class="mainmenu-preview">
       <header class="mainmenu-section-head">

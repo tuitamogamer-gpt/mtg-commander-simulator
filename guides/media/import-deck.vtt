@@ -1,0 +1,61 @@
+WEBVTT
+
+00:00:00.000 --> 00:00:02.458
+Your Commander deck has a hundred cards.
+
+00:00:02.458 --> 00:00:05.083
+Why does the importer only see ninety-nine?
+
+00:00:05.125 --> 00:00:07.375
+In MTG Pod, open My Library.
+
+00:00:07.375 --> 00:00:10.750
+Sign in first if you want account storage.
+
+00:00:10.792 --> 00:00:13.292
+Export plain text from your deck builder.
+
+00:00:13.292 --> 00:00:15.750
+Paste the list here, or open a text file.
+
+00:00:15.792 --> 00:00:19.250
+Put your commander under Commander,
+and the rest under Deck.
+
+00:00:19.250 --> 00:00:20.542
+A web link won’t work.
+
+00:00:20.583 --> 00:00:23.208
+Choose Check decklist. Here’s our problem.
+
+00:00:23.250 --> 00:00:26.708
+This list includes the commander,
+but it’s one card short.
+
+00:00:26.750 --> 00:00:29.375
+Our original list has thirty-nine Forests.
+
+00:00:29.375 --> 00:00:31.958
+Restore the missing copy and check again.
+
+00:00:32.000 --> 00:00:35.083
+When you see Ready to play,
+choose Save to My Library.
+
+00:00:35.125 --> 00:00:38.167
+The deck overview opens.
+Choose Build this pod.
+
+00:00:38.208 --> 00:00:40.833
+Pick your opponents and select Review pod.
+
+00:00:40.875 --> 00:00:42.917
+Check the lineup before you start.
+
+00:00:42.917 --> 00:00:46.542
+Guest decks stay in this browser,
+so keep your original text.
+
+00:00:46.583 --> 00:00:51.667
+Try it with the full sample deck
+in the MTG Pod import guide.

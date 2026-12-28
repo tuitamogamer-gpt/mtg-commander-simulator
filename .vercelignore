@@ -9,6 +9,7 @@ POKRENI-MTG.cmd
 ZAUSTAVI-MTG.cmd
 node_modules/
 output/
+promotion/
 dist/commander-simulator-public.zip
 *.log
 ios/

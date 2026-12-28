@@ -32,9 +32,10 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
   assert.doesNotMatch(index, /id="desktop-only"/);
   assert.match(index, /type="module" src="\.\/src\/public-entry\.js"/);
   assert.doesNotMatch(index, /type="module" src="\.\/src\/(?:app|data)\.js"/);
-  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/harbor\.webp" type="image\/webp" fetchpriority="high"/);
+  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/harbor\.webp" type="image\/webp" fetchpriority="high" media="\(min-width: 781px\)"/);
+  assert.match(index, /rel="preload" as="image" href="\.\/assets\/menu\/harbor-1280\.webp" type="image\/webp" fetchpriority="high" media="\(max-width: 780px\)"/);
   for (const home of [index, main]) {
-    assert.match(home, /class="lobby-scene" data-scene="harbor"[^>]*><img src="\.\/assets\/menu\/harbor\.webp" alt="" fetchpriority="high">/);
+    assert.match(home, /class="lobby-scene" data-scene="harbor"[^>]*><picture><source media="\(max-width: 780px\)" srcset="\.\/assets\/menu\/harbor-1280\.webp"><img src="\.\/assets\/menu\/harbor\.webp" alt="" fetchpriority="high">/);
   }
   assert.match(main, /function renderMainMenu\(\)/);
   assert.match(main, /renderMainMenu\(\);[\s\S]*const smoke = initialParams/);
@@ -167,7 +168,9 @@ test('cold and warm landing menus share public sections and the same accessibili
 test('share previews and the official fan-project notice are present', () => {
   assert.match(index, /name="description"/);
   assert.match(index, /property="og:title"/);
-  assert.match(index, /property="og:image" content="https:\/\/www\.mtgpod\.xyz\/assets\/menu\/dragonfall\.webp"/);
+  assert.match(index, /property="og:image" content="https:\/\/www\.mtgpod\.xyz\/assets\/menu\/mtg-pod\.jpg"/);
+  assert.match(index, /property="og:image:width" content="1200"/);
+  assert.match(index, /property="og:image:height" content="630"/);
   assert.match(index, /name="twitter:card" content="summary_large_image"/);
   assert.match(landing, /unofficial Fan Content permitted under the/);
   assert.match(landing, /company\.wizards\.com\/en\/legal\/fancontentpolicy/);

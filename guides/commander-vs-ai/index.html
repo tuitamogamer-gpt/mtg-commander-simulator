@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f1b">
+<title>Playtest a Commander Deck Against AI | MTG Pod</title>
+<meta name="description" content="Test a Commander deck in a browser against one to three local AI opponents. Set up a pod, choose rival decks and compare two opening plans.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://www.mtgpod.xyz/guides/commander-vs-ai/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MTG Pod">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="Playtest a Commander Deck Against AI | MTG Pod">
+<meta property="og:description" content="Test a Commander deck in a browser against one to three local AI opponents. Set up a pod, choose rival decks and compare two opening plans.">
+<meta property="og:url" content="https://www.mtgpod.xyz/guides/commander-vs-ai/">
+<meta property="og:image" content="https://www.mtgpod.xyz/guides/images/commander-vs-ai-share.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MTG Pod player guide · Play Commander against AI">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Playtest a Commander Deck Against AI | MTG Pod">
+<meta name="twitter:description" content="Test a Commander deck in a browser against one to three local AI opponents. Set up a pod, choose rival decks and compare two opening plans.">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/guides/images/commander-vs-ai-share.jpg">
+<meta name="twitter:image:alt" content="MTG Pod player guide · Play Commander against AI">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "WebPage",
+      "@id": "https://www.mtgpod.xyz/guides/commander-vs-ai/#page",
+      "url": "https://www.mtgpod.xyz/guides/commander-vs-ai/",
+      "name": "Play Commander against AI",
+      "description": "Test a Commander deck in a browser against one to three local AI opponents. Set up a pod, choose rival decks and compare two opening plans.",
+      "image": "https://www.mtgpod.xyz/guides/images/commander-vs-ai-share.jpg",
+      "inLanguage": "en",
+      "isPartOf": {
+        "@id": "https://www.mtgpod.xyz/#website"
+      },
+      "about": {
+        "@id": "https://www.mtgpod.xyz/#simulator"
+      },
+      "breadcrumb": {
+        "@id": "https://www.mtgpod.xyz/guides/commander-vs-ai/#breadcrumb"
+      }
+    },
+    {
+      "@type": "BreadcrumbList",
+      "@id": "https://www.mtgpod.xyz/guides/commander-vs-ai/#breadcrumb",
+      "itemListElement": [
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "MTG Pod",
+          "item": "https://www.mtgpod.xyz/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Player guides",
+          "item": "https://www.mtgpod.xyz/guides/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Solo playtesting",
+          "item": "https://www.mtgpod.xyz/guides/commander-vs-ai/"
+        }
+      ]
+    }
+  ]
+}
+</script>
+<link rel="icon" href="/assets/menu/pod-mark.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/spectral-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" as="image" href="/assets/menu/harbor-1280.webp" type="image/webp" media="(max-width: 780px)" fetchpriority="high">
+<link rel="stylesheet" href="/guides/guides.css">
+<script defer src="/guides/guides.js"></script>
+</head>
+<body class="commander-vs-ai">
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="MTG Pod home"><img src="/assets/menu/pod-mark.svg" alt="" width="38" height="38">MTG <span>Pod</span></a>
+    <nav aria-label="Main">
+      <a href="/guides/">Player guides</a>
+      <a href="/guides/how-to-play/">How to play</a>
+      <a href="/guides/import-deck/">Import a deck</a>
+    </nav>
+    <a class="play" href="/?open=solo">Play solo <span aria-hidden="true">→</span></a>
+  </div>
+</header>
+<main id="main">
+  <div class="hero">
+    <div class="wrap">
+      <div class="intro">
+        <nav class="trail" aria-label="Breadcrumb"><a href="/">MTG Pod</a><a href="/guides/">Player guides</a><span aria-current="page">Solo playtesting</span></nav>
+        <h1>Play Commander <em>against AI</em></h1>
+        <p>Will your deck still work if someone blocks your first attack? Put a prebuilt deck or a supported list across from one, two or three local AI opponents.</p>
+        <a class="primary" href="/?open=solo">Set up a Solo game <span aria-hidden="true">→</span></a>
+        <small>Guest play is free. The AI runs on your device.</small>
+      </div>
+      <figure class="preview"><a href="/guides/images/quick-match.jpg" aria-label="Enlarge the screenshot"><img width="970" height="596" src="/guides/images/quick-match.jpg" alt="Quick match showing Draconic Destruction and three AI decks on Easy difficulty"></a><figcaption>Select the screenshot to enlarge</figcaption></figure>
+    </div>
+  </div>
+  <div class="reading wrap">
+    <nav class="contents" aria-label="On this page">
+      <b>On this page</b>
+      <a href="#start">Pick a table</a>
+      <a href="#build">Set up a useful test</a>
+      <a href="#compare">Try the same opening two ways</a>
+      <a href="#notes">Record what changed</a>
+    </nav>
+    <article>
+      <section id="start">
+        <h2>Pick a table</h2>
+        <p>In a solo Commander game you make the decisions for one player. The bots take their own turns, block, cast spells and respond to you. The AI runs on your device. You don’t need an account, model subscription or API key.</p>
+<p>For a ready table, open <a href="/?match=1.0.1509.31.28.29.32">this Quick match</a>. You’re playing Draconic Destruction with three opponents on Easy. Start only when you’re ready to use the regular Solo save slot. If you’re new, <a href="/guides/how-to-play/">play through the first turn with the guide</a>.</p>
+<p>For a custom lineup, choose <strong>Play solo</strong>. On a first visit, select <strong>Choose my first deck</strong> in the short introduction. You can also <a href="/guides/import-deck/">check your own Commander decklist</a> first.</p>
+      </section>
+      <section id="build">
+        <h2>Set up a useful test</h2>
+        <ol>
+<li><strong>Pick a question.</strong> For the Dragon deck, try “Can I produce five mana by my fourth turn?” For a creature deck, try “When does a blocker change my attack?”</li>
+<li><strong>Find a deck.</strong> Search for Draconic Destruction, select it and check the game plan. <strong>Decklist</strong> lets you inspect cards or try a hand without playing a match.</li>
+<li><strong>Choose Build this pod.</strong> Set one, two or three opponents. Select a different deck for each seat. Pick the play styles separately from the decks. Try a single aggressive opponent first if you want to practice an early defense.</li>
+<li><strong>Review pod</strong> shows your lineup, difficulty and settings. Select <strong>Start game</strong> to draw your hand. Keep the same settings for your next test.</li>
+</ol>
+<p>To give a bot your second deck, save it in My Library and choose it in the bot’s deck selector. A random opponent won’t pick your saved list.</p>
+      </section>
+      <section id="compare">
+        <h2>Try the same opening two ways</h2>
+        <p>For a built-in lineup in <strong>Quick match</strong>, choose <strong>Copy matchup link</strong> before starting. Open the link twice, one game at a time. You get the same precons, starting deal and difficulty if you leave the preview alone. Each player controls an independent game.</p>
+<p>In the sample, start once with Forest and once with Cinder Glade. After your first main phase, count the extra mana sources in play. Compare when you can afford your first Dragon. Your choices can change what the bots do next.</p>
+<aside class="note"><strong>Custom lists</strong> use the regular Solo setup. A saved pod makes it easier to repeat the lineup, but the next normal game has a fresh shuffle. The public matchup link only carries built-in deck choices.</aside>
+      </section>
+      <section id="notes">
+        <h2>Record what changed</h2>
+        <p>Write down the opening land count, your first missed land drop, the turn you cast your commander and the first opposing play that changed your plan. Use <strong>Menu → Table → Match timeline</strong> to check the board totals you’ve seen in this session.</p>
+<p>If your early plays keep getting blocked, try the same deck against flyers or tokens. If mana is the problem, test a different starting hand before swapping expensive cards. A few games can expose awkward decisions. They can’t establish a tournament win rate or predict what your friends will do.</p>
+<p>Prefer a short drill? <a href="/?practice=turns">Turn trials</a> give you a goal for one turn and keep your Solo save intact.</p>
+      </section>
+
+      <div class="repeat"><a class="primary" href="/?open=solo">Set up a Solo game <span aria-hidden="true">→</span></a><p>Guest play is free. The AI runs on your device.</p></div>
+    </article>
+  </div>
+  <section class="directory wrap related"><h2>Keep learning</h2>
+    <div class="tiles">
+      <a class="tile" href="/guides/import-deck/"><div class="tile-art"><img width="540" height="240" src="/guides/images/import-deck-tile.jpg" alt="" loading="lazy"></div><div><small>Decks</small><h3>Import a Commander deck <span aria-hidden="true">↗</span></h3><p>Use a plain-text export, fix a 99-card list and save your own copy.</p></div></a>
+      <a class="tile" href="/guides/practice/"><div class="tile-art"><img width="540" height="240" src="/guides/images/practice-tile.jpg" alt="" loading="lazy"></div><div><small>Solo</small><h3>Practice one Commander turn <span aria-hidden="true">↗</span></h3><p>Take over a replay, play a single turn or share a daily challenge.</p></div></a>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <nav aria-label="Footer"><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
+    <p>MTG Pod is an unofficial, free fan project. Card data and images via <a href="https://scryfall.com/">Scryfall</a>. No approval or endorsement by Wizards of the Coast. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. <a href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</a></p>
+  </div>
+</footer>
+</body>
+</html>

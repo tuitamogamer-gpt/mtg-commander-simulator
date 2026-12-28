@@ -37,6 +37,13 @@ const page = root && root.querySelector('.mainmenu');
 
 if (!root || !page) throw new Error('Commander Simulator entry shell is missing.');
 
+// Read this before the replay, daily and practice dialogs consume their keys.
+// A guide can request a menu only. A room, save or shared game always wins.
+const guideURL = new URL(window.location.href);
+const guideAction = [...guideURL.searchParams.keys()].every(key =>
+  key === 'open' || key === 'catalog' || key.startsWith('utm_'))
+  ? guideURL.searchParams.get('open') : null;
+
 if (!page.querySelector('.mainmenu-proof')) page.insertAdjacentHTML('beforeend', MTG.landingDetailsMarkup());
 MTG.syncLandingCounts(page);
 MTG.loadPublicTables = async () => { if (await loadGame('tables')) MTG.openPublicTables(); };
@@ -390,6 +397,11 @@ if (initialParams.get('room') || initialParams.get('onlineSmoke') || initialPara
   void showEffects(initialParams.get('scene') || undefined);
 } else if (initialParams.get('compass') === '1' && !['view','match','daily','practice'].some(key => initialParams.has(key))) {
   page.querySelector('.dc-expand').click();
+} else if (['solo', 'library', 'live', 'adventure'].includes(guideAction)) {
+  guideURL.searchParams.delete('open');
+  history.replaceState(null, '', guideURL);
+  const action = guideAction === 'library' ? 'import' : guideAction;
+  page.querySelector(`[data-menu-action="${action}"]`).click();
 }
 
 // A player who left a lost table asked for their profile, so the entry page
