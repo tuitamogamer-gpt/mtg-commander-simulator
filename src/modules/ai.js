@@ -1020,6 +1020,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const p = this.p;
       const P = this.persona;
       const out = [];
+      const pressure = new Map();
       const oppsByThreat = q.opponents.slice().sort((a, b) => this.playerThreat(g, b) - this.playerThreat(g, a));
       const leader = oppsByThreat[0];
       const grudges = p.grudges || {};
@@ -1040,15 +1041,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
       for (const c of q.eligible) {
         const forced = q.forced.includes(c);
-        let bestTarget = null, bestScore = -99;
+        let bestTarget = null, bestScore = -99, drawsBlock = false;
         for (const o of q.opponents) {
           // pregovarač: ne dira one koji ga nisu dirali i nisu lider (osim lethala)
           const isGrudge = (grudges[o.idx] || 0) > 0;
           const myDmg = g.dmgAmount(c, 'normal');
-          const blockers = g.creatures(o).filter(b => g.canBlock(b, c));
+          const assessment = MTG.assessAttackAssignment?.(g, p, c, o, pressure.get(o) || 0);
+          const blockers = assessment ? null : g.creatures(o).filter(b => g.canBlock(b, c));
           let score = 0;
-          if (MTG.assessAttackAssignment) {
-            score = MTG.assessAttackAssignment(g, p, c, o, out.filter(item => item.target === o).length).score;
+          if (assessment) {
+            score = assessment.score;
           } else if (!blockers.length) {
             score = myDmg * 1.2;
             if (o.life <= myDmg) score += 50;
@@ -1064,12 +1066,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           if (o.life <= 12) score += P.lowLifeHunt;
           if (isGrudge) score += 0.8;
           if (teaseTarget && o === teaseTarget) score += 2.5;
-          if (score > bestScore) { bestScore = score; bestTarget = o; }
+          if (score > bestScore) { bestScore = score; bestTarget = o; drawsBlock = assessment?.drawsBlock; }
         }
         const threshold = (this.difficulty === 'tough' ? 0.6 : 0) + P.atkThr;
         if (forced || bestScore > threshold || (bestScore > 0 && this.r(g) < P.atkRnd)) {
           if (!forced && out.length >= atkBudget) continue;
           if (bestTarget || forced) out.push({ card: c, target: bestTarget || leader || q.opponents[0] });
+          if (drawsBlock) pressure.set(bestTarget, (pressure.get(bestTarget) || 0) + 1);
         }
       }
       // provokator: ako ništa ne napada a ima sitne evazivce, bocni bar jednim

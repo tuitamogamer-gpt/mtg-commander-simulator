@@ -133,6 +133,110 @@ test('mandatory attacks remain available through a bad trade', async () => {
   assert.ok((await attack(game, bot, [big])).some(item => item.card === big));
 });
 
+test('a free kill on the ground does not use up the only answer to a flying finisher', async () => {
+  for (const style of styles) {
+    const { game, bot, rival } = fixture(style);
+    rival.life = 7;
+    const commander = creature(game, bot, 'Ground commander', 6);
+    commander.commander = true;
+    const flyer = creature(game, bot, 'Flying finisher', 7, 7, ['flying']);
+    creature(game, rival, 'Ground defender', 6, 7);
+    const wall = creature(game, rival, 'Reach wall', 0, 8, ['reach']);
+    assert.equal((await attack(game, bot)).length, 0, style);
+    assert.equal(MTG.assessAttackAssignment(game, bot, commander, rival).freeBlock, true);
+    const forced = bot.controller.attackers(game, { eligible: [commander, flyer], opponents: [rival], forced: [commander] });
+    assert.deepEqual(Array.from(forced, item => item.card.iid), [commander.iid], style);
+    wall.tapped = true;
+    assert.deepEqual(Array.from(await attack(game, bot), item => item.card.iid), [flyer.iid], style);
+  }
+});
+
+test('a bot does not offer a free kill to inflate damage from a larger attacker', async () => {
+  const { game, bot, rival } = fixture('aggressive');
+  creature(game, bot, 'Vulnerable attacker', 4);
+  const giant = creature(game, bot, 'Giant', 20);
+  creature(game, rival, 'Defender', 4, 5);
+  assert.deepEqual(Array.from(await attack(game, bot), item => item.card.iid), [giant.iid]);
+});
+
+test('a harmless wall does not promise lifelink when a first striker can kill the attacker first', async () => {
+  const { game, bot, rival } = fixture('aggressive', 'easy');
+  rival.life = 2;
+  const attacker = creature(game, bot, 'Lifelinker', 4, 3, ['lifelink']);
+  const striker = creature(game, rival, 'First striker', 3, 1, ['first strike']);
+  creature(game, rival, 'Wall', 0, 7);
+  assert.equal((await attack(game, bot)).length, 0);
+  assert.equal(MTG.assessAttackAssignment(game, bot, attacker, rival).combatBenefit, 0);
+  await resolveBlocks(game, bot, rival, attacker, [striker]);
+  assert.equal(attacker.zone, 'graveyard');
+  assert.equal(bot.life, 40);
+});
+
+test('two attackers still force lethal past a single blocker that can kill either for free', async () => {
+  const { game, bot, rival } = fixture();
+  rival.life = 6;
+  creature(game, bot, 'First attacker', 6);
+  creature(game, bot, 'Second attacker', 7);
+  creature(game, rival, 'Defender', 8);
+  assert.equal((await attack(game, bot)).length, 2);
+  await game.combatPhase(bot);
+  assert.equal(game.winner, bot);
+});
+
+test('a first-strike deathtoucher can cover the trampler while a token blocks the commander', async () => {
+  const { game, bot, rival } = fixture();
+  rival.life = 3;
+  const commander = creature(game, bot, 'Commander', 6);
+  commander.commander = true;
+  const trampler = creature(game, bot, 'Trampler', 4, 4, ['trample']);
+  const striker = creature(game, rival, 'First striker', 1, 1, ['first strike', 'deathtouch']);
+  const [token] = tokens(game, rival, 1);
+  assert.equal((await attack(game, bot)).length, 0, 'neither attack is necessary or profitable');
+  game.paced = true;
+  game.phase = 'main1';
+  assert.equal(MTG.botLethalAttackReady(game, bot), null);
+  game.paced = false;
+  game.phase = 'combat';
+  game.step = 'blockers';
+  const attackers = [commander, trampler];
+  for (const attacker of attackers) attacker.attacking = rival;
+  game.combat = { attackers };
+  const blocks = await rival.controller.decide(game, { type: 'blockers', player: rival, attackers, potential: [striker, token] });
+  assert.ok(blocks.some(pair => pair.blocker === striker && pair.attacker === trampler));
+  assert.ok(blocks.some(pair => pair.blocker === token && pair.attacker === commander));
+});
+
+test('an all-out finish spares an unnecessary commander even on easy difficulty', async () => {
+  const { game, bot, rival } = fixture('balanced', 'easy');
+  rival.life = 3;
+  const commander = creature(game, bot, 'Large commander', 8);
+  commander.commander = true;
+  const first = creature(game, bot, 'First attacker', 4);
+  const second = creature(game, bot, 'Second attacker', 5);
+  creature(game, rival, 'First striker', 1, 1, ['first strike', 'deathtouch']);
+  assert.deepEqual(Array.from(await attack(game, bot), item => item.card.iid), [first.iid, second.iid]);
+  assert.ok((await attack(game, bot, [commander])).some(item => item.card === commander));
+});
+
+test('saving the toughest blockers for two tramplers prevents a false all-out win', async () => {
+  const { game, bot, rival } = fixture('josh', 'easy');
+  rival.life = 4;
+  const commander = creature(game, bot, 'Exposed commander', 10, 6);
+  commander.commander = true;
+  creature(game, bot, 'First trampler', 7, 4, ['trample']);
+  creature(game, bot, 'Ground attacker', 7, 6);
+  creature(game, bot, 'Second trampler', 7, 6, ['trample']);
+  creature(game, bot, 'Guard', 6, 4, ['vigilance']);
+  creature(game, rival, 'Large blocker', 6, 11);
+  creature(game, rival, 'Second blocker', 5, 4, ['reach']);
+  creature(game, rival, 'Lifelinker', 4, 1, ['lifelink']);
+  creature(game, rival, 'Small blocker', 8, 1);
+  assert.ok(!(await attack(game, bot)).some(item => item.card === commander));
+  game.paced = true;
+  game.phase = 'main1';
+  assert.equal(MTG.botLethalAttackReady(game, bot), null);
+});
+
 test('the fallback controller also preserves commanders against joint blocks', () => {
   for (const style of styles) {
     const { game, bot, rival } = fixture(style);

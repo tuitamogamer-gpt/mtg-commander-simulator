@@ -115,6 +115,21 @@ test('split finishes respect evasion, different damage clocks, required attacks 
   assert.equal(key(await attack([forced])), key(first));
 });
 
+test('an open opponent can be finished without tapping the whole board in a pod', async () => {
+  const { bot, rivals: [open, leader, other], creature, attack } = setup([9, 25, 30]);
+  const commander = creature(bot, 5, 7);
+  commander.commander = true;
+  const flyer = creature(bot, 4, 4, ['flying']);
+  creature(bot, 3, 4, ['menace']);
+  for (const power of [3, 1, 1, 1, 1, 3, 3, 1, 1, 1]) creature(bot, power);
+  for (const power of [2, 6, 2]) creature(leader, power);
+  creature(other, 1);
+  creature(other, 1, 2);
+  const assignments = await attack();
+  assert.deepEqual(Array.from(assignments, item => item.card.iid), [commander.iid, flyer.iid]);
+  assert.ok(assignments.every(item => item.target === open));
+});
+
 test('one reach creature covers the flyer even when it could eat a bigger ground attacker', async () => {
   const { bot, rivals: [rival], creature, attack, defend, finishAvailable } = setup([1]);
   const ground = creature(bot, 4);
@@ -126,6 +141,24 @@ test('one reach creature covers the flyer even when it could eat a bigger ground
   const pairs = await defend();
   assert.ok(pairs.some(pair => pair.blocker === reach && pair.attacker === flyer));
   assert.ok(pairs.some(pair => pair.blocker === wall && pair.attacker === ground));
+  assert.equal(rival.life, 1);
+});
+
+test('a joint block on the trampler saves the defender and leaves a free first-strike kill', async () => {
+  const { bot, rivals: [rival], creature, attack, defend, finishAvailable } = setup([6], 'karina', 'easy');
+  const exposed = creature(bot, 9, 2);
+  creature(bot, 5, 2);
+  const trampler = creature(bot, 7, 6, ['trample']);
+  creature(bot, 1, 5);
+  creature(bot, 3, 3, ['menace']);
+  creature(rival, 2, 1, ['first strike']);
+  creature(rival, 2, 4, ['flying']);
+  creature(rival, 7, 1);
+  creature(rival, 3, 2);
+  assert.equal(finishAvailable(), null);
+  assert.ok(!(await attack()).some(item => item.card === exposed));
+  const pairs = await defend();
+  assert.equal(pairs.filter(pair => pair.attacker === trampler).length, 2);
   assert.equal(rival.life, 1);
 });
 
