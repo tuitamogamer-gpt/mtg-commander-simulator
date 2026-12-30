@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { inflateRawSync } from 'node:zlib';
 import { offlineGuideLinks } from '../scripts/build-ios-web.mjs';
 
 const root = new URL('../', import.meta.url);
@@ -217,4 +218,22 @@ test('both printable guides are readable PDFs linked from a public lesson', () =
     assert.ok(html('/guides/').includes('href="/'+file+'" download'));
   }
   assert.match(html('/guides/how-to-play/'), /href="\/guides\/print\/player-sheet\.pdf" download/);
+});
+
+test('the creator kit distributes the current first-turn sheet', () => {
+  const sheet = readFileSync(new URL('guides/print/player-sheet.pdf', root));
+  const kit = readFileSync(new URL('press/mtg-pod-creator-kit.zip', root));
+  // The kit generator writes a local header, filename and raw DEFLATE data
+  // for each entry. Inspect only this checked-in asset, without extracting it.
+  const name = 'teaching/first-turn.pdf';
+  const entry = kit.indexOf(name);
+  const header = entry - 30;
+  assert.ok(header >= 0, 'Missing first-turn sheet');
+  assert.equal(kit.readUInt32LE(header), 0x04034b50);
+  assert.equal(kit.readUInt16LE(header + 8), 8);
+  assert.equal(kit.readUInt16LE(header + 26), name.length);
+  const start = entry + name.length + kit.readUInt16LE(header + 28);
+  const end = start + kit.readUInt32LE(header + 18);
+  const archived = inflateRawSync(kit.subarray(start, end), {maxOutputLength: 4 * 1024 * 1024});
+  assert.ok(archived.equals(sheet), 'Rebuild the creator kit with the latest player-sheet.pdf');
 });
