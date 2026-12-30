@@ -198,6 +198,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const tools = section();
       action(tools, 'Solo journal', 'crown');
       action(tools, 'Find a card or command', 'cards', 'Hand, battlefield and public zones');
+      action(tools, 'Move history', 'clock');
       action(tools, 'Replay last combat', 'attack', 'Review strikes and damage');
       action(tools, 'Table compass', 'playmat');
       action(tools, 'Table information', 'stack');

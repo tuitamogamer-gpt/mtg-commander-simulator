@@ -221,7 +221,10 @@
             <button type="button" data-panel="outgoing">Dealt</button>
             <button type="button" data-panel="army">Creatures</button>
           </div>
-          <h4 class="tc-subhead"></h4>
+          <div class="tc-browse">
+            <h4 class="tc-subhead"></h4>
+            ${replay ? '' : '<button type="button" class="tc-find">Find cards</button>'}
+          </div>
           <div class="tc-list"></div>
         </section>
       </div>
@@ -319,6 +322,7 @@
       const title = panel === 'army' ? 'Creatures by power'
         : panel === 'incoming' ? 'Commander damage received' : 'Damage by owned commanders';
       get('.tc-subhead').textContent = title;
+      if (!replay) get('.tc-find').setAttribute('aria-label', 'Find cards on the battlefield for ' + displayName(focus));
       const list = get('.tc-list');
       const prior = list.contains(document.activeElement) ? document.activeElement.dataset.permanent : null;
       list.replaceChildren();
@@ -342,6 +346,11 @@
     get('.tc-x').onclick = close;
     if (!replay) {
       get('.tc-back').onclick = close;
+      get('.tc-find').onclick = () => {
+        if (!dlg.open || ui.retired || ui.game !== game || ui.me !== me || game.gameOver) return;
+        close();
+        ui.openCommandPalette({scope: 'board', seat: selected});
+      };
       get('.tc-timeline').onclick = () => { close(); U.openMatchTimeline(ui); };
     }
     dlg.onkeydown = e => {

@@ -63,6 +63,27 @@ At the end of a game, **Key turns** can take you back to large changes in the pu
 
 When many identical triggered abilities appear on the stack, the counter shows progress. **View stack** opens the individual objects. **Hold** still stops at the next opportunity for priority. Grouping shortens repeated animations and leaves responses, targets and resolution order intact.
 
+## Take back and redo
+
+In a Solo Commander game, wait for your decision and choose **Take back** or press `Ctrl+Z` (`⌘Z` on Mac). **History** lists moves in reverse order. Selecting a move returns you to the decision just before it. Costs, targets and modes belong to the same play. You can also go back to the opening hand.
+
+Choose **Redo**, press `Ctrl+Shift+Z` (`⌘Shift+Z` on Mac), or use `Ctrl+Y` to return. Jumping back several moves through History takes one Redo. For example, play Forest, cast Sol Ring and cast Arcane Signet in the [first turn walkthrough](https://www.mtgpod.xyz/guides/how-to-play/#try-history). Choose **Play Forest** in History. Redo restores all three plays, including which cards are tapped.
+
+- The last 12 take backs are available in this tab. A new decision, a manual change to the board or a reload clears Redo. You can change your mana and priority preferences without losing the return point.
+- The current line updates your Solo save or the named position you resumed. **Play without saving** keeps the whole exercise in this tab. Older saves may need a new turn boundary before you can take back a move.
+- History is for Solo Commander games. Live, Standard, recorded practice and Turn trials keep their own controls.
+
+## Find a card during play
+
+Choose **Find** or press `/`, `Ctrl+K` or `⌘K`. Type a card name, a type, a keyword or a command. You can also browse without typing.
+
+- **My hand → Has a play** lists cards with an action at this decision. Select a card to inspect the action and its cost. You still choose whether to play it.
+- **Battlefield** filters by controller, tap status or tokens. **Power ↓** puts the strongest creatures first. Try `untapped flying` to check a board before combat. Combat restrictions can still prevent a creature from blocking.
+- **Compass → Find cards** starts with the selected player's battlefield. Select **All players** to compare the table.
+- **Zones** includes the command zone, graveyards, exile and spells on the stack. **All cards** includes your hand. The results leave out other players' hands and all libraries.
+
+Use the arrows beside the result count to browse more than 40 cards. **Back to results** restores the query, filters and page. **Close** or `Esc` returns to play. During Live games the table can keep changing while you look.
+
 ## Practice and customize
 
 **Combat Lab** offers five introductory puzzles and eight multi-creature formations. Click or tap a blocker and then an attacker, or use the left and right arrows to choose a blocker and the number keys to assign it. Resolve the plan, review the outcome and try another assignment.

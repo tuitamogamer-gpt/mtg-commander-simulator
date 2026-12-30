@@ -16,6 +16,8 @@ Choose a ready-to-play precon, [build or draft a Solo deck](#build-or-draft-a-so
 
 ## Practice a deck
 
+[Try the first turn](https://www.mtgpod.xyz/guides/how-to-play/#try-history) and take back a spell. In Solo Commander, **Redo** restores the move you just took back, even if you jumped several moves through **History**. Open **Find → My hand → Has a play** to see what you can do now, or **Compass → Find cards** to inspect one player's battlefield. [Table controls and shortcuts](docs/table-experience.md#take-back-and-redo)
+
 Open [Deck guides](https://www.mtgpod.xyz/decks/) for a sample hand, a first-turn goal and a playable table for each of 180 decks. Compare two lists, try a Mulligan Trainer deal or run a local game with four bots in [Practice tools](https://www.mtgpod.xyz/tools/). Results against one lineup describe that particular matchup. [Watch the lessons](https://www.mtgpod.xyz/videos/) with English captions, transcripts and links back to the game.
 
 Use **Saved games & stats** on the home page to keep four named positions and review your recent record in this browser. **Copy autosave to a slot** protects a game before you start another. **Play without saving** leaves your existing checkpoint untouched and skips progress for that game. See [device storage and sharing](docs/data-and-accounts.md) for details.

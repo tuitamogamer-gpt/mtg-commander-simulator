@@ -210,3 +210,130 @@ test('result cap announces truncation and empty-state controls remain in the foc
   f.find('.commandemptyreset').focus(); f.key('Tab');
   assert.equal(f.document.activeElement, f.find('.commandclose'));
 });
+
+function choose(f, cls, value) {
+  const field = f.find('.command' + cls);
+  field.value = String(value);
+  field.onchange();
+}
+function scope(f, value) {
+  f.document.body.querySelectorAll('.commandscope').find(button => button.dataset.scope === value).click();
+}
+
+test('card pages expose every match, keep the DOM bounded and reopen at the inspected card', () => {
+  const f = palette();
+  for (let i = 0; i < 81; i++) f.me.hand.push(f.card('Test creature ' + i));
+  f.ui.openCommandPalette();
+  scope(f, 'hand');
+  f.search('creature');
+  const next = f.find('.commandnext');
+  assert.equal(f.find('.commandprev').disabled, true);
+  assert.equal(f.results().length, 40);
+  next.click();
+  assert.equal(f.results().length, 40);
+  assert.match(f.find('.commandstatus').textContent, /41–80 shown/);
+  assert.equal(f.results()[0].dataset.cardId, 'Test creature 40');
+  next.click();
+  assert.equal(next.disabled, true);
+  assert.equal(f.results().length, 1);
+  assert.equal(f.results()[0].dataset.cardId, 'Test creature 80');
+  assert.equal(f.document.activeElement, f.find('.commandprev'));
+  f.results()[0].click();
+  assert.equal(f.ui.sheet.card, f.me.hand[80]);
+  f.ui.openCommandPalette(f.ui.sheet.returnSearch);
+  assert.equal(f.find('.commandsearch').value, 'creature');
+  assert.equal(f.document.activeElement, f.results()[0]);
+  assert.equal(f.ui.commandSearchState.page, 3);
+  f.me.hand.pop();
+  f.ui.syncCommandPalette();
+  assert.equal(f.ui.commandSearchState.page, 2);
+  assert.equal(f.document.activeElement, f.find('.commandsearch'));
+  f.find('.commandprev').click();
+  assert.equal(f.results()[0].dataset.cardId, 'Test creature 0');
+  f.find('.commandnext').click();
+  f.search('creature 3');
+  assert.equal(f.ui.commandSearchState.page, 1);
+  assert.equal(f.find('.commandpager').hidden, true);
+  assert.equal(f.find('.commandsearch').value, 'creature 3');
+  f.ui.closeCommandPalette();
+  assert.equal(f.ui.commandSearchState, null);
+});
+
+test('board uses controller, current power, tap status, token, subtype and keyword with independent scopes', () => {
+  const f = palette();
+  f.opponent.name = f.me.name;
+  f.game.battlefield.push(
+    f.card('Gale', f.opponent, 'battlefield', {power: 2, toughness: 2, isToken: true, cur: {types:['Creature'], subtypes:['Bird'], kw:new Set(['flying'])}}),
+    f.card('Borrowed', f.me, 'battlefield', {ctrl:f.opponent, power: 8, toughness: 9, tapped:true}),
+    f.card('Home', f.opponent, 'battlefield', {ctrl:f.me, power: 1, toughness: 3}),
+  );
+  f.ui.openCommandPalette({scope:'board', seat:1});
+  assert.equal(f.results().length, 2);
+  assert.equal(f.find('.commandseat').value, '1');
+  choose(f, 'sort', 'power');
+  assert.equal(f.results()[0].dataset.cardId, 'Borrowed');
+  assert.match(f.results()[0].textContent, /8\/9/);
+  choose(f, 'state', 'tokens');
+  assert.equal(f.results().length, 1);
+  assert.equal(f.results()[0].dataset.cardId, 'Gale');
+  choose(f, 'state', '');
+  f.search('tapped');
+  assert.equal(f.results().length, 1);
+  assert.equal(f.results()[0].dataset.cardId, 'Borrowed');
+  f.search('untapped bird flying');
+  assert.equal(f.results()[0].dataset.cardId, 'Gale');
+  f.find('.commandclear').click();
+  assert.equal(f.results().length, 2);
+  choose(f, 'seat', 0);
+  assert.equal(f.results()[0].dataset.cardId, 'Home');
+  assert.equal(f.key('ArrowDown', f.find('.commandseat')).prevented, undefined);
+  f.me.exile.push(f.card('Gone', f.me, 'exile'));
+  choose(f, 'zone', 'exile');
+  assert.equal(f.find('.commandseat').value, '-1');
+  assert.equal(f.find('.commandsort').value, '');
+  assert.equal(f.results()[0].dataset.cardId, 'Gone');
+  scope(f, 'all');
+  assert.ok(f.results().every(button => button.dataset.command));
+});
+
+test('Has a play only reflects offered actions and stays up to date as priority moves', () => {
+  const f = palette();
+  const cards = ['Land', 'Spell', 'Cycling', 'Later'].map((name, i) => f.card(name, f.me, 'hand', {mv:3-i}));
+  f.me.hand.push(...cards);
+  let question = {lands:[cards[0]], casts:[{card:cards[1]}], acts:[{card:cards[2]}]};
+  f.ui.actionQuestion = () => question;
+  f.ui.openCommandPalette({scope:'hand'});
+  choose(f,'state','playable');
+  assert.equal(f.results().length, 3);
+  assert.match(f.results()[0].textContent,/Play land/);
+  assert.match(f.results()[1].textContent,/Cast/);
+  assert.match(f.results()[2].textContent,/Activate/);
+  choose(f, 'sort', 'mana');
+  assert.equal(f.results()[0].dataset.cardId, 'Cycling');
+  const first = f.results()[0];
+  first.focus();
+  f.ui.syncCommandPalette();
+  assert.equal(f.document.activeElement, first);
+  question = null;
+  f.ui.syncCommandPalette();
+  assert.equal(f.results().length, 0);
+  assert.equal(f.document.activeElement, f.find('.commandsearch'));
+  first.click();
+  assert.equal(f.ui.sheet, undefined);
+  assert.equal(f.ui.commandPaletteOpen, true);
+  choose(f,'state','');
+  assert.equal(f.results().length, 4);
+});
+
+test('a blink, changed controller or concealed card invalidates stale results even for the same object', () => {
+  for (const change of [{zoneVersion:3}, {ctrl:'different'}, {presentation:{hidden:true}}, {faceDown:true}]) {
+    const f = palette(), card = f.card('Visible', f.opponent, 'battlefield', {zoneVersion:1});
+    f.game.battlefield.push(card);
+    f.ui.openCommandPalette({scope:'board'});
+    const result = f.results()[0];
+    Object.assign(card, change);
+    result.click();
+    assert.equal(f.ui.sheet, undefined);
+    assert.deepEqual(f.notices, ['That card is no longer in a visible zone.']);
+  }
+});

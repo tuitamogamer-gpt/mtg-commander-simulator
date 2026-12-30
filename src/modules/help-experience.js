@@ -78,7 +78,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     entry(basics, 'crown', 'Your commander', 'Select your commander in the command zone to cast it. Each previous cast from the command zone adds {2} to its cost. When it changes zones, the game offers the command-zone choice when the rules allow it.');
     entry(basics, 'effects', 'Abilities and targets', 'Select a permanent to inspect its available abilities, including Equip, Crew, and token creation. When choosing targets, select a highlighted card or player, then confirm your choice.');
     entry(basics, 'attack', 'Attack, block, review', 'Choose your attacking creatures and what they attack. To block, choose an attacker and assign your blockers. Combat reviews wait for Proceed so you can follow the result.');
-    entry(basics, 'player', 'Read the table', 'Open a player’s name or information control for their public overview. Graveyards, exile, and command zones can be inspected. Find searches your hand, public cards, and table commands.');
+    entry(basics, 'player', 'Read the table', 'Open a player’s name or information control for their public overview. Graveyards, exile, and command zones can be inspected. Use Find to search your hand, public cards, and table commands. Choose Battlefield to filter by player or tap status. Try “untapped flying” to find creatures before combat. Back to results keeps your place.');
     const timing = content.get('timing');
     entry(timing, 'stack', 'Respond when you have priority', 'Instants and cards with flash can be cast when you have priority. Other spells normally require your main phase and an empty stack. Available actions always follow the game rules.');
     entry(timing, 'hold', 'Set your priority stops', 'Open Menu → Controls → Priority stops to choose additional response windows. HOLD, or R between decisions, arms a stop at your next priority window. Required reviews still wait for your confirmation.');
@@ -98,6 +98,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const keyboard = content.get('keyboard'), shortcuts = node('dl', 'guideshortcuts');
     for (const [keys, label] of [
       [['⌘ K', 'Ctrl K', '/'], 'Find a card or command'],
+      [['V'], 'Compare players and inspect the battlefield'],
+      [['Ctrl Z', '⌘ Z'], 'Take back your last Solo move'],
+      [['Ctrl Shift Z', '⌘ Shift Z', 'Ctrl Y'], 'Redo before choosing a new move'],
       [['?'], 'Open this guide'],
       [['P'], 'Show or hide available plays'],
       [['R'], 'Arm HOLD between decisions, or take an open response window'],

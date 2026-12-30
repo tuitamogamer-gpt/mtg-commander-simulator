@@ -7,10 +7,10 @@
 var MTG = globalThis.MTG || (globalThis.MTG = {});
 (function () {
   const U = MTG;
-  // A snapshot is a full board. Older ones are thinned out, never the first
-  // A snapshot is a full board, so only the opening one and the newest are
-  // kept. Between them a rewind replays from the opening: slower, same table.
+  // Keep the opening snapshot and the most recent turn boundaries. A return
+  // point shares those immutable boards and holds no live game or UI references.
   const MAX_SNAPSHOTS = 48;
+  const MAX_REDOS = 12;
   const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const shortName = card => String(card?.name || 'card').split(' // ')[0];
 
@@ -29,24 +29,32 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     if (type === 'attackers') return result?.length ? `Attack with ${plural(result.length, 'creature')}` : 'No attack';
     if (type === 'blockers') return result?.length ? `Block with ${plural(result.length, 'creature')}` : 'No blocks';
-    if (type === 'mulligan') return 'Opening hand';
+    if (type === 'mulligan') return result ? 'Mulligan' : 'Keep opening hand';
     return null;
   };
 
-  U.createUndoHistory = function (carried) {
+  U.soloMoveHistory = (state, legacyBoard) => {
+    if (state.standardMatch || state.mode === 'practice' || state.onlineBridge || state.diagnosticReplay ||
+        state.remoteHuman || state.remoteHumans?.length) return null;
+    return U.createUndoHistory(state.undoHistory, legacyBoard);
+  };
+
+  U.createUndoHistory = function (carried, needsCheckpoint = false) {
     const marks = (carried?.marks || []).slice();
     const snapshots = (carried?.snapshots || []).slice();
+    const future = (carried?.future || []).slice(-MAX_REDOS);
     return {
       marks, snapshots,
       // `index` is the timeline position of the decision itself, so cutting
       // the timeline there asks the same question again.
       mark(index, label, turn) {
-        if (!label || marks.some(entry => entry.index === index)) return;
+        if (!label || needsCheckpoint || !Number.isInteger(index) || index < 0 || marks.some(entry => entry.index === index)) return;
         marks.push({ index, label, turn });
         marks.sort((a, b) => a.index - b.index);
       },
       snapshot(index, state, turn) {
-        if (!state || !Number.isInteger(state.randomState)) return;
+        if (!Number.isInteger(index) || index < 0 || !Number.isInteger(state?.randomState)) return;
+        needsCheckpoint = false;
         const known = snapshots.findIndex(entry => entry.index === index && entry.turn === turn);
         if (known >= 0) snapshots.splice(known, 1);
         snapshots.push({ index, state, turn });
@@ -54,6 +62,45 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (snapshots.length > MAX_SNAPSHOTS) snapshots.splice(1, 1);
       },
       last() { return marks.at(-1) || null; },
+      next() {
+        const step = future.at(-1);
+        if (!step) return null;
+        const { label, turn, count } = step;
+        return { label, turn, count, available: future.length };
+      },
+      branch() { future.length = 0; },
+      stopReplay(index) {
+        this.branch();
+        while (marks.at(-1)?.index >= index) marks.pop();
+        while (snapshots.at(-1)?.index > index) snapshots.pop();
+      },
+      // A jump in History, even across several turns, is one reversible action.
+      // Construct the replacement without mutating the current table. A failed
+      // validation must leave both directions of navigation available.
+      rewind(index, save, settings, priority) {
+        const entry = marks.find(mark => mark.index === index);
+        if (!entry || !save || index >= save.decisions.length) return null;
+        const plan = this.plan(index);
+        const step = {
+          label: entry.label, turn: save.summary.turn, count: marks.length - plan.history.marks.length,
+          save, marks: marks.slice(), snapshots: snapshots.slice(), priority,
+        };
+        plan.history.future = [...future, step].slice(-MAX_REDOS);
+        return {
+          save: U.buildRewindSave(save, plan, settings), history: plan.history,
+          label: entry.label, priority: save.decisions[index]?.shape?.type === 'priority',
+        };
+      },
+      redo(matchId, settings) {
+        const step = future.at(-1);
+        if (!step || step.save.matchId !== matchId) return null;
+        const { save, marks, snapshots, label, priority } = step;
+        const plan = { index: save.decisions.length, state: save.state, checkpointTimelineIndex: save.checkpointTimelineIndex };
+        return {
+          save: U.buildRewindSave(save, plan, settings),
+          history: { marks, snapshots, future: future.slice(0, -1) }, label, priority,
+        };
+      },
       // What survives a rewind to `index`: everything before it.
       plan(index) {
         const from = snapshots.filter(entry => entry.index <= index).at(-1) || null;
@@ -76,7 +123,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const decisions = save.decisions.slice(0, plan.index);
     const rewound = { ...save, decisions, state: plan.state };
     delete rewound.checkpointTimelineIndex;
-    if (plan.state) rewound.checkpointTimelineIndex = plan.checkpointTimelineIndex;
+    if (plan.state && Number.isInteger(plan.checkpointTimelineIndex)) rewound.checkpointTimelineIndex = plan.checkpointTimelineIndex;
     const then = U.accountSaveSettingsAt(rewound, decisions.length);
     const changed = {};
     for (const key of ['manaMode', 'prioMode']) if (settings?.[key] && settings[key] !== then[key]) changed[key] = settings[key];
@@ -96,69 +143,119 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
   // The engine must be waiting for this player: only then is nothing of the
   // current game still running while its replacement starts.
+  const turnName = turn => turn ? 'Turn ' + turn : 'Opening hand';
+  const redoLabel = next => next.count > 1 ? plural(next.count, 'move') : next.label;
+  const describeRedo = next => 'Redo ' + redoLabel(next) + ' · ' + turnName(next.turn);
+
   P.undoState = function () {
     const undo = this.soloUndo;
-    if (!undo) return { supported: false, ready: false, last: null };
-    const waiting = !!this.pending || !!this.react;
-    const last = undo.history.last();
-    const ready = waiting && !!last && !this.game?.gameOver && !this.accountReplay && !this.fatalError;
-    return { supported: true, ready, last,
-      reason: ready ? '' : !last ? 'Nothing to undo yet' : 'Available when it is your decision' };
+    if (!undo) return { supported: false, ready: false, canRedo: false };
+    const last = undo.history.last(), next = undo.history.next();
+    const reason = undo.unavailable();
+    return { supported: true, ready: !reason && !!last, canRedo: !reason && !!next, last, next,
+      reason: reason || (!last ? 'Nothing to take back yet' : '') };
   };
   P.undoLast = function () {
     const state = this.undoState();
-    if (state.ready) this.soloUndo.rewind(state.last.index, state.last.label);
+    if (state.ready) this.soloUndo.rewind(state.last.index);
   };
-  P.renderUndoControls = function () {
+  P.redoLast = function () {
+    if (this.undoState().canRedo) this.soloUndo.redo();
+  };
+  P.renderUndoControls = function (compact = false) {
     const state = this.undoState();
-    if (!state.supported) return null;
-    const group = node('div', 'ct-undo');
+    if (!state.supported || (compact && !state.canRedo && !state.ready)) return null;
+    const group = node('div', compact ? 'ct-undo history-inline' : 'ct-undo');
     group.setAttribute('role', 'group');
-    group.setAttribute('aria-label', 'Take back a move');
-    const undo = node('button', 'ct-undo-button');
-    undo.type = 'button';
-    undo.append(node('span', 'ct-undo-arrow', '↶'), node('span', '', 'Take back'));
-    undo.disabled = !state.ready;
-    undo.title = state.ready ? `Take back: ${state.last.label} (Ctrl+Z)` : state.reason;
-    undo.setAttribute('aria-label', undo.title);
-    undo.onclick = () => this.undoLast();
-    const history = node('button', 'ct-undo-history', 'History');
-    history.type = 'button';
-    history.disabled = !state.ready;
-    history.title = state.ready ? 'Choose the action to rewind to' : state.reason;
-    history.onclick = () => { this.quickMenuOpen = 'undo'; this.render(); };
-    group.append(undo, history);
+    group.setAttribute('aria-label', 'Solo move history');
+    const pending = this.pending || this.react;
+    const control = (cls, label, hint, enabled, action, arrow) => {
+      const btn = node('button', cls);
+      btn.type = 'button';
+      if (arrow) {
+        const glyph = node('span', 'ct-undo-arrow', arrow);
+        glyph.setAttribute('aria-hidden', 'true');
+        btn.append(glyph);
+      }
+      btn.append(node('span', '', label));
+      btn.disabled = !enabled;
+      btn.title = hint;
+      btn.setAttribute('aria-label', hint);
+      btn.onclick = () => {
+        if (btn.isConnected && !btn.disabled && pending && pending === (this.pending || this.react)) action();
+      };
+      group.append(btn);
+    };
+    if (!compact || state.ready) {
+      control('ct-undo-button', 'Take back', state.ready ? `Take back ${state.last.label} (Ctrl+Z)` : state.reason,
+        state.ready, () => this.undoLast(), '↶');
+    }
+    if (state.next) {
+      control('history-redo', 'Redo', describeRedo(state.next) + ' (Ctrl+Shift+Z)', state.canRedo, () => this.redoLast(), '↷');
+    }
+    control('ct-undo-history', 'History', 'History · review Solo moves', state.ready || state.canRedo,
+      () => { this.quickMenuOpen = 'undo'; this.render(); });
     return group;
   };
   P.renderUndoHistory = function () {
     const overlay = node('div', 'quickmenuov');
-    const panel = node('div', 'quickmenu undohistory');
-    const close = () => { this.quickMenuOpen = false; this.render(); };
+    const panel = node('section', 'quickmenu undohistory');
+    const close = () => {
+      if (!overlay.isConnected || this.quickMenuOpen !== 'undo') return;
+      this.quickMenuOpen = false;
+      this.render();
+      const target = document.querySelector('.history-inline .ct-undo-history') || document.querySelector('.ct-undo-history');
+      if (target?.offsetWidth && !target.closest('[inert]')) target.focus({ preventScroll: true });
+    };
     const head = node('div', 'quickmenuhead');
     const title = node('div');
-    title.append(node('span', '', 'Solo table'), node('h2', '', 'Rewind to an action'));
+    title.append(node('span', '', (this.temporary ? 'Playtest' : 'Solo') + ' · ' + turnName(this.game.turnNo)), node('h2', '', 'Move history'));
     const dismiss = node('button', 'quickmenuclose', '×');
     dismiss.type = 'button';
-    dismiss.setAttribute('aria-label', 'Close undo history');
+    dismiss.setAttribute('aria-label', 'Close move history');
     dismiss.onclick = close;
     head.append(title, dismiss);
     const list = node('div', 'quickmenulist');
-    list.append(node('p', 'undohistorynote', 'The table returns to the moment before the action you choose. Draws and other random results stay the same.'));
-    const { ready } = this.undoState();
+    const { ready, canRedo, next } = this.undoState();
+    const pending = this.pending || this.react;
+    const current = () => overlay.isConnected && this.quickMenuOpen === 'undo' && pending === (this.pending || this.react);
+    if (next) {
+      const redo = node('button', 'quickmenuitem history-return');
+      redo.type = 'button';
+      redo.disabled = !canRedo;
+      redo.append(node('span', '', '↷  Redo ' + redoLabel(next)), node('small', '', 'Return to ' + turnName(next.turn).toLowerCase()));
+      redo.onclick = () => { if (current()) this.redoLast(); };
+      list.append(redo);
+    }
+    const note = this.temporary ? 'This playtest stays unsaved.' : 'Your save updates too.';
+    list.append(node('p', 'undohistorynote', 'Choose a move to go back to the decision before it. ' + note +
+      ' A new decision or a reload clears Redo.'));
+    const entries = this.soloUndo.history.marks;
     let turn = null;
-    for (const entry of [...(this.soloUndo?.history.marks || [])].reverse()) {
+    for (let i = entries.length - 1; i >= 0; i--) {
+      const entry = entries[i];
       if (entry.turn !== turn) {
         turn = entry.turn;
-        list.append(node('h3', 'quickmenusection', turn ? `Turn ${turn}` : 'Before the first turn'));
+        list.append(node('h3', 'quickmenusection', turnName(turn)));
       }
-      const item = node('button', 'quickmenuitem');
+      const item = node('button', 'quickmenuitem history-move');
       item.type = 'button';
       item.disabled = !ready;
-      item.append(node('span', '', entry.label), node('small', '', 'Rewind to before this'));
-      item.onclick = () => { if (this.undoState().ready) this.soloUndo.rewind(entry.index, entry.label); };
+      const step = node('b', 'history-step', String(i + 1));
+      step.setAttribute('aria-hidden', 'true');
+      item.append(step, node('span', '', entry.label), node('small', '', 'Take back ' + plural(entries.length - i, 'move')));
+      item.onclick = () => {
+        if (current() && this.undoState().ready) this.soloUndo.rewind(entry.index);
+      };
       list.append(item);
     }
-    panel.append(head, list);
+    const foot = node('footer', 'history-foot');
+    foot.append(node('span', '', plural(entries.length, 'move') + (next ? ' · ' + next.available + ' to redo' : '')));
+    const back = node('button', 'pbtn', 'Back to game');
+    back.type = 'button';
+    back.onclick = close;
+    foot.append(back);
+    panel.append(head, list, foot);
     overlay.append(panel);
     overlay.onclick = event => { if (event.target === overlay) close(); };
     return overlay;
@@ -169,11 +266,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return this.quickMenuOpen === 'undo' ? this.renderUndoHistory() : menu.call(this, game);
   };
   document.addEventListener('keydown', event => {
-    if (event.key?.toLowerCase() !== 'z' || !(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey) return;
-    if (event.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    const key = event.key?.toLowerCase();
+    const redo = key === 'z' && event.shiftKey || key === 'y' && !event.shiftKey;
+    if (!(event.ctrlKey || event.metaKey) || event.altKey || (key !== 'z' && !redo)) return;
+    if (event.defaultPrevented || event.isComposing || event.target?.isContentEditable ||
+        event.target?.closest?.('input, textarea, select, [contenteditable="true"], dialog')) return;
     const ui = globalThis._ui;
-    if (!ui?.soloUndo || !document.body.classList.contains('game-active') || ui.quickMenuOpen) return;
+    if (!ui?.soloUndo || !document.body.classList.contains('game-active') || ui.quickMenuOpen ||
+        ui.commandPaletteOpen || ui.sheet || ui.zoneBrowse || ui.playerSheet || ui.dungeonPanel ||
+        ui.showLog || ui.showHelp || ui.showStops || ui.showJudge || ui.lastResortConfirm ||
+        ui.diplomacyComposer || ui.utilityDrawerOpen || document.querySelector('dialog[open]')) return;
     event.preventDefault();
-    ui.undoLast();
+    if (event.repeat) return;
+    if (redo) ui.redoLast();
+    else ui.undoLast();
   });
 })();

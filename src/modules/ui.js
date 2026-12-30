@@ -1263,6 +1263,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         this.renderArena();
         this.liveSession?.renderControls();
         U.syncTableCompass?.(this);
+        this.syncCommandPalette?.();
         this.clearRenderRecovery();
         return true;
       } catch (error) {
@@ -1409,6 +1410,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       const g = this.game;
       if (!g) return;
       if (this.fatalError || g.gameOver) this.closeCommandPalette?.();
+      if (this.sheet?.searchItem && !U.searchableCards(g, this.me).some(item => U.sameSearchCard(item, this.sheet.searchItem))) {
+        this.sheet = null;
+      }
       const liveRoot = $('#game');
       if (!liveRoot) return;
       // Remove only our temporary accessibility attributes before comparing
@@ -1495,7 +1499,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (stage) root.appendChild(stage);
       const sp = blocked ? null : this.renderStackPopup(g);
       if (sp && !stage) root.appendChild(sp);
-      if (modal) root.appendChild(modal);
+      if (modal) {
+        // Opening and combat decisions can cover the rail. Keep history in
+        // reach without turning a secondary control into the default answer.
+        if (this.soloUndo && (this.undoState().canRedo || ['mulligan','bottomCards'].includes(this.pending?.q.type))) {
+          const footer = modal.querySelector('.decision-footer');
+          const history = footer && this.renderUndoControls(true);
+          if (history) footer.before(history);
+        }
+        root.appendChild(modal);
+      }
       // Game-over overlay se sklanja dok je otvoren log/zona/sheet — inače je
       // prekrivao "View log" i igra je izgledala zamrznuto na kraju partije.
       const gameOverHidden = !!inspection || this.showLog || this.sheet || this.playerSheet || this.zoneBrowse ||
@@ -1854,8 +1867,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       (this._tableListeners ||= []).push(() => target.removeEventListener(type, listener));
     }
 
-    disposeStandardTable() {
+    disposeStandardTable() { this.disposeTable(); }
+
+    // A rewind also replaces the UI while retaining the same document.
+    disposeTable() {
       this.retired = true;
+      this.soloUndo = null;
+      this.closeCommandPalette?.();
       U.closeTableCompass?.(this);
       for (const remove of this._tableListeners || []) remove();
       this._tableListeners = [];
@@ -3318,6 +3336,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         }).classList.add('practice-exit');
       }
       section('Pace & decisions');
+      if (this.soloUndo) {
+        const history = this.undoState();
+        const summary = history.canRedo ? 'Redo or return to an earlier move'
+          : history.ready ? 'Take back a move' : history.reason;
+        const open = action('Move history', summary, () => {
+          if (this.soloUndo && (this.undoState().ready || this.undoState().canRedo)) {
+            this.quickMenuOpen = 'undo';
+            this.render();
+          }
+        });
+        open.disabled = !history.ready && !history.canRedo;
+      }
       if (this.hasCombatReplay?.(g)) action('Replay last combat', 'Review the recorded strikes, blockers and damage', () => {
         this.quickMenuOpen = false;
         this.render();
@@ -3402,7 +3432,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       action('Find a card or command', fingerOnly ? 'Your hand and public cards' : '⌘K / Ctrl+K · your hand and public cards', () => {
         this.quickMenuOpen = false; this.render(); this.openCommandPalette();
       });
-      if (!g.gameOver) action('Table compass', (fingerOnly ? '' : 'V · ') + 'Compare players and inspect creatures', () => {
+      if (!g.gameOver) action('Table compass', (fingerOnly ? '' : 'V · ') + 'Compare players and browse the battlefield', () => {
         this.quickMenuOpen = false; this.render(); U.openTableCompass(this);
       });
       action('Table information', 'Stack, damage and threat', () => this.openUtility('table'));
@@ -7111,6 +7141,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             type: 'moveCard', toZone: zone, playerSeat: this.lastResortSeat(selected),
           });
         }
+      }
+      if (inspected.returnSearch) {
+        const back = el('button', 'pbtn wide cardinspectionresults', '← Back to results');
+        back.onclick = () => {
+          if (this.sheet !== inspected || this.retired || g !== this.game) return;
+          this.closeCardInspection();
+          this.openCommandPalette(inspected.returnSearch);
+        };
+        acts.appendChild(back);
       }
       const close = el('button', 'pbtn wide', this.sheet.lastResort && this.lastResortActive ? '← Back to Last Resort' : 'Close');
       close.classList.add('cardinspectiondone');

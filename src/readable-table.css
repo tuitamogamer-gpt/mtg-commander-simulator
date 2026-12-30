@@ -238,3 +238,76 @@ body.game-active #game#game.command-table .mini.combo-piece { outline: 2px solid
   #game.command-table.ct-review-docked .ct-decision-rail {gap:8px; padding-inline:8px}
   #game.command-table.ct-review-docked .actionstagebuttons > .pbtn {padding-inline:9px; min-width:80px}
 }
+
+/* Solo history also belongs inside a decision that covers the rail. */
+#game#game.command-table .ct-undo .history-redo {
+  border-color: rgba(var(--ds-accent-rgb), .6);
+  color: var(--ds-accent-glow);
+  background: rgba(var(--ds-accent-rgb), .12);
+}
+#game#game.command-table .history-inline {
+  display: flex;
+  align-self: center;
+  width: min(100%, 420px);
+  margin: 8px auto 10px;
+}
+#game#game.command-table .history-inline button {
+  flex: 1 1 auto; min-height: 44px; min-width: 0; justify-content: center; padding-inline: 6px;
+}
+#game#game.command-table .history-inline button:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+#game#game .undohistory .history-return {
+  color: var(--ds-accent-glow); border-color: var(--ds-accent);
+  background: rgba(var(--ds-accent-rgb), .1);
+}
+#game .quickmenu.undohistory {
+  width: min(540px, 100%); display: flex; flex-direction: column; overflow: hidden;
+  max-height: min(730px, 100%); border-color: var(--ds-line); background: var(--ds-dialog);
+}
+#game .undohistory .quickmenuhead { flex: none; padding: 16px 21px; }
+#game .undohistory .quickmenulist {
+  display: block; padding: 16px 20px; min-height: 0; overflow-y: auto; overscroll-behavior: contain;
+}
+#game .undohistory .quickmenusection {
+  display: flex; align-items: center; gap: 12px; margin: 20px 0 6px;
+  color: var(--ds-accent-soft); font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
+}
+#game .undohistory .quickmenusection::after { content: ''; height: 1px; background: var(--ds-line); flex: 1; }
+#game .undohistory .quickmenuitem {
+  width: 100%; min-height: 54px; display: flex; flex-direction: row; justify-content: space-between;
+  align-items: center; gap: 12px; padding: 10px; text-align: left; border-radius: var(--ds-r-sm);
+}
+#game .undohistory .quickmenuitem span { overflow-wrap: anywhere; flex: 1; font-size: 14px; }
+#game .undohistory .quickmenuitem small { text-align: right; font-size: 12px; }
+#game .undohistory .history-return { border: 1px solid; margin-bottom: 14px; }
+#game .undohistory .history-step {
+  flex: none; display: grid; place-items: center; width: 32px; height: 32px;
+  border: 1px solid var(--ds-line); background: var(--ds-panel-raised); color: var(--ds-accent-soft);
+  border-radius: 50%; font: 600 12px var(--ds-font-mono);
+}
+#game .undohistory .history-move:is(:hover,:focus-visible) { background: var(--ds-panel-raised); }
+#game .undohistory .history-move:is(:hover,:focus-visible) .history-step {
+  color: var(--ds-accent-ink); background: var(--ds-accent-bright);
+}
+#game .history-foot {
+  flex: none; border-top: 1px solid var(--ds-line); display: flex; align-items: center; gap: 8px;
+  justify-content: space-between; padding: 12px 20px; font-size: 13px; color: var(--ds-muted);
+}
+#game .history-foot button { min-height: 44px; margin: 0; }
+@media (max-width: 500px), (max-height: 480px) {
+  #game .undohistory :is(.quickmenuhead,.quickmenulist,.history-foot) { padding: 8px 12px; }
+  #game .undohistory .quickmenuitem { padding: 8px 2px; gap: 8px; }
+  #game .undohistory .history-return { padding-inline: 8px; }
+  #game .undohistory .quickmenuitem small { max-width: 36%; }
+  #game .undohistory .quickmenuitem span { font-size: 13px; }
+}
+@media (max-height: 520px) and (min-width: 520px) {
+  #game#game.command-table .opening-table:has(.history-inline) .modal .cardgrid { max-width: 128dvh; }
+}
+@media (max-width: 520px) and (min-height: 740px) {
+  #game#game.command-table .opening-table:has(.history-inline) .modal .cardgrid {
+    max-width: clamp(225px, 70dvh - 286px - env(safe-area-inset-top) - env(safe-area-inset-bottom), 40dvh);
+  }
+}
+@media (max-width: 1100px) {
+  #game#game.command-table .ct-undo:has(.history-redo) button { padding-inline: 5px; }
+}

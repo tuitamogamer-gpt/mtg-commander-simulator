@@ -2952,9 +2952,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const recordedTimeline = resumeSave ? resumeSave.decisions.slice() : [];
     let replayCursor = replayingBoardTail ? resumeSave.checkpointTimelineIndex : 0;
     let replayingSave = !!resumeSave && (!restoringBoard || replayingBoardTail && replayCursor < savedTimeline.length);
-    // Every table keeps its own rewind points; a rewound table inherits those
-    // that lie before the chosen action.
-    const undoHistory = standard || practice || state.onlineBridge || state.diagnosticReplay ? null : MTG.createUndoHistory(state.undoHistory);
+    // Old checkpoints have no repeatable random stream or timeline offset.
+    // Wait for a fresh boundary before offering history on these boards.
+    const legacyBoard = restoringBoard && !replayingBoardTail;
+    const undoHistory = MTG.soloMoveHistory(state, legacyBoard);
+    // Retain only the history's bounded stack in the live game closures.
+    if (state.undoHistory) state = { ...state, undoHistory: null };
+    let returningToMove = !!state.rewoundFrom;
+    const historyNotice = () => (state.redone ? 'Redone · ' : 'Undone · ') + state.rewoundFrom;
     const matchId = resumeSave?.matchId || (globalThis.crypto?.randomUUID
       ? globalThis.crypto.randomUUID() : `match-${Date.now()}-${Math.random().toString(36).slice(2)}`);
     const matchCreatedAt = resumeSave?.createdAt || new Date().toISOString();
@@ -3074,6 +3079,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
             const abandonReplay = error => {
               console.error('Saved game replay stopped early:', error);
               const restored = replayCursor;
+              undoHistory?.stopReplay(replayCursor);
+              returningToMove = false;
               savedTimeline.length = replayCursor;
               recordedTimeline.length = Math.min(recordedTimeline.length, replayCursor);
               ui.toast(`Saved game restored up to turn ${game.turnNo} (${restored} of ${resumeSave.decisions.length} actions). The rules engine changed since this save, so play continues from here.`);
@@ -3104,11 +3111,22 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               game.paced = true;
               ui.applySpeed();
               ui.accountReplay = null;
-              ui.toast(state.rewoundFrom ? `Undone: ${state.rewoundFrom}`
-                : `Saved game restored · turn ${game.turnNo} · ${recordedTimeline.length} recorded actions.`);
+              if (!state.rewoundFrom) ui.toast(`Saved game restored · turn ${game.turnNo} · ${recordedTimeline.length} recorded actions.`);
+              if (!returningToMove) queueAccountSave({ immediate: true });
+            }
+            if (returningToMove) {
+              returningToMove = false;
+              // A window that was explicitly held must survive an automatic
+              // pass preference, including on the first request of a checkpoint.
+              if (request.type === 'priority' && state.restoredPriority) ui.holdNext = true;
+              if (request.type !== 'mulligan') ui.toast(historyNotice());
               queueAccountSave({ immediate: true });
             }
             const result = await human.decide(game, request);
+            // A late callback from a replaced table must not resume that
+            // engine, record an answer or advance a second save.
+            if (ui.retired) return new Promise(() => {});
+            undoHistory?.branch();
             if (ui.countSolo && !countedAction && !request.planned) {
               countedAction = true;
               MTG.recordEvent?.('solo_action');
@@ -3202,9 +3220,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // lists when this browser has not loaded or does not own those library rows.
     const customDecksInPlay = [state.deck, ...(aiDecks || [])]
       .filter(name => name && MTG.DECKS[name]?.custom);
-    const accountCheckpointEnabled = !temporary && !state.diagnosticReplay && !!saveSetup &&
-      customDecksInPlay.every(name => !!MTG.importedDeckRecordFor?.(name) ||
+    const accountCheckpointEnabled = !temporary && !state.diagnosticReplay && replayableDecks();
+    function replayableDecks() {
+      return !!saveSetup && customDecksInPlay.every(name => !!MTG.importedDeckRecordFor?.(name) ||
         saveSetup.importedDecks.some(record => record.name === name && MTG.validateImportedDeckRecord(record).ok));
+    }
     // The board as of the last turn boundary. A resume restores this directly;
     // subsequent recorded actions replay from its exact timeline offset.
     let latestBoardState = resumeSave?.state || null;
@@ -3216,7 +3236,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         latestBoardState = snapshot;
         latestBoardTimelineIndex = replayingSave ? replayCursor : recordedTimeline.length;
         undoHistory?.snapshot(latestBoardTimelineIndex, snapshot, g.turnNo);
-        queueAccountSave();
+        if (!replayingSave && !returningToMove) queueAccountSave();
       }
     };
     let gameAccountOwnerId = globalThis.MTGAccount?.user?.id || null;
@@ -3416,8 +3436,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     };
     MTG.flushAccountSave = options => writeAccountSave(options);
     const captureAccountSideAction = entry => {
-      if (!accountCheckpointEnabled || g.gameOver || !entry) return false;
+      if ((!accountCheckpointEnabled && !(temporary && ui.soloUndo)) || g.gameOver || !entry || ui.retired) return false;
       recordedTimeline.push({ kind: 'side', action: MTG.portableAccountSideAction(g, ui.me, entry) });
+      if (entry.type !== 'settings') ui.soloUndo?.history.branch();
       queueAccountSave({ immediate: true });
       return true;
     };
@@ -3515,22 +3536,46 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (resumeSave) g.speedFactor = 0;
     if (resumeSave && !replayingSave) ui.applySpeed();
     if (undoHistory && resumeSave?.state) undoHistory.snapshot(resumeSave.checkpointTimelineIndex, resumeSave.state, resumeSave.state.turnNo);
-    ui.soloUndo = undoHistory && accountCheckpointEnabled ? {
-      history: undoHistory,
-      rewind(index, label) {
-        // The engine is waiting inside this table's own decision promise. It is
-        // never answered, so the old game stops here for good.
-        if (window._game !== g || replayingSave || g.gameOver || (!ui.pending && !ui.react)) return false;
-        const plan = undoHistory.plan(index);
-        const save = MTG.validateAccountSave(MTG.buildRewindSave(captureActiveSoloSave(g), plan,
-          { manaMode: ui.manaMode, prioMode: ui.prioMode }));
-        clearTimeout(saveTimer);
-        ui.soloUndo = null;
-        startGame({ ...save.setup, mode: 'solo', ai: save.setup.aiDecks.length, resumeSave: save,
-          deviceSlot, undoHistory: plan.history, rewoundFrom: label });
-        return true;
-      },
-    } : null;
+    if (undoHistory && !remoteHumans.length && (accountCheckpointEnabled || (temporary && replayableDecks()))) {
+      const unavailable = () => {
+        if (window._game !== g || window._ui !== ui || ui.retired || g.gameOver || ui.me.lost ||
+            ui.fatalError || ui.renderRecoveryOverlay?.isConnected || accountBindingDisabled || recoveryDiscarded)
+          return 'Move history is unavailable';
+        const owner = globalThis.MTGAccount?.user?.id || null;
+        if (!temporary && (owner !== gameAccountOwnerId || deviceSlot && deviceSlot.ownerId !== (owner || 'guest')))
+          return 'Return to the original profile to use move history';
+        if (replayingSave || ui.accountReplay || returningToMove || (!ui.pending && !ui.react) || ui.pendings?.length > 1)
+          return 'Available at your next decision';
+        if (legacyBoard && !undoHistory.snapshots.length) return 'Move history starts at the next turn';
+        if (ui.lastResortActive || g.lastResortPaused) return 'Close Last Resort to use move history';
+        return '';
+      };
+      const navigate = (forward, index) => {
+        if (unavailable()) return false;
+        const settings = { manaMode: ui.manaMode, prioMode: ui.prioMode };
+        try {
+          const step = forward ? undoHistory.redo(matchId, settings)
+            : undoHistory.rewind(index, captureActiveSoloSave(g), settings, (ui.pending || ui.react)?.q.type === 'priority');
+          if (!step) return false;
+          // startGame validates before retiring the old table. Neither a
+          // temporary session nor a named slot can become a normal autosave.
+          startGame({ ...step.save.setup, mode: 'solo', ai: step.save.setup.aiDecks.length,
+            resumeSave: step.save, temporary, deviceSlot, quickCode: ui.quickCode,
+            undoHistory: step.history, rewoundFrom: step.label, redone: forward, restoredPriority: step.priority });
+          return true;
+        } catch (error) {
+          if (ui.retired) throw error;
+          ui.toast('Could not restore that move. ' + error.message);
+          return false;
+        }
+      };
+      ui.soloUndo = { history: undoHistory, unavailable, rewind: index => navigate(false, index), redo: () => navigate(true) };
+    }
+    if (state.rewoundFrom && window._ui) {
+      window._ui.clearGameOverTransients();
+      U.releaseCommandTable?.(window._ui);
+      window._ui.disposeTable();
+    }
     window._game = g;
     window._ui = ui;
     if (ui.countSolo) {
@@ -3546,18 +3591,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     ui.render();
     if (accountCheckpointEnabled && !resumeSave) queueAccountSave({ immediate: true });
     if (resumeSave && replayingSave) {
-      ui.accountReplay = { current: 0, total: savedTimeline.length };
-      ui.toast(`Restoring ${savedTimeline.length - replayCursor} saved actions since the checkpoint…`);
+      ui.accountReplay = { current: replayCursor, total: savedTimeline.length };
+      if (!state.rewoundFrom || savedTimeline.length - replayCursor > 10) ui.toast(`Restoring ${savedTimeline.length - replayCursor} saved actions since the checkpoint…`);
     }
     const cmdTxt = (state.commanders || []).map(n => n.split(',')[0]).join(' + ');
     const smokeScenario = !standard && !practice && new URLSearchParams(window.location.search).get('smokeScenario');
-    if (temporary) ui.toast('Playtest · autosave and results are off for this game.');
-    else if (deviceSlot) ui.toast('Device game · this position saves here only.');
-    else if (ui.turnTrial) ui.toast('Turn trial · Select Goal to review your objective.');
-    else if (practice) ui.toast(`Practice · Turn ${ui.turnPractice.turn} · You play ${state.deck} · No saves or rewards`);
-    else if (!standard && !smokeScenario && !ui.soloEncounter) ui.toast(remoteHumans.length
-      ? `Seed: ${seed} · 👑 ${cmdTxt} · ${remoteHumans.length + 1} live players`
-      : `Seed: ${seed} · 👑 ${cmdTxt} · Opponents: ${aiDecks.join(', ')}`);
+    if (!state.rewoundFrom) {
+      if (temporary) ui.toast('Playtest · autosave and results are off for this game.');
+      else if (deviceSlot) ui.toast('Device game · this position saves here only.');
+      else if (ui.turnTrial) ui.toast('Turn trial · Select Goal to review your objective.');
+      else if (practice) ui.toast(`Practice · Turn ${ui.turnPractice.turn} · You play ${state.deck} · No saves or rewards`);
+      else if (!standard && !smokeScenario && !ui.soloEncounter) ui.toast(remoteHumans.length
+        ? `Seed: ${seed} · 👑 ${cmdTxt} · ${remoteHumans.length + 1} live players`
+        : `Seed: ${seed} · 👑 ${cmdTxt} · Opponents: ${aiDecks.join(', ')}`);
+    }
     // Deterministički browser scenario za card-sheet interakcije koje bi kroz
     // nasumičnu biblioteku bilo teško pouzdano dovesti na ekran. Aktivira se
     // isključivo eksplicitnim smokeScenario query parametrom.
@@ -5653,7 +5700,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         MTG.restoreGameState(g, resumeSave.state);
         ui.render();
         if (!state.rewoundFrom) ui.toast(`Saved game restored · turn ${g.turnNo + 1} · the board is exactly as you left it.`);
-        else if (!replayingSave) ui.toast(`Undone: ${state.rewoundFrom}`);
         await MTG.resumeGame(g);
       })()
       : g.start();
@@ -6022,6 +6068,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return {
       mode: g.gameOver ? 'gameover' : 'game',
       tableCompass: U.tableCompassState?.(ui) || null,
+      history: ui?.soloUndo ? ui.undoState() : null,
       turnPractice: ui.turnPractice || null,
       trial: U.trialTableState?.(ui,g) || null,
       ...(ui?.soloEncounter && { encounter: { id: ui.soloEncounter.id, title: ui.soloEncounter.title,
@@ -6055,6 +6102,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         arenaBackgroundPickerOpen: ui.quickMenuOpen === 'backgrounds',
         highContrast: !!document.body?.classList?.contains('high-contrast'),
         searchOpen: !!ui.commandPaletteOpen,
+        cardSearch: ui.commandSearchState || null,
         searchQuery: document.querySelector('.commandsearch')?.value || '',
         searchResults: [...(document.querySelectorAll?.('.commandresultcopy') || [])].map(result => result.textContent),
       } : null,

@@ -287,3 +287,27 @@ test('table studio keeps both choices for the session when local storage is bloc
   assert.equal(U.playerPreferences().cardBack,'harbor');
   assert.equal(U.cardBackURL(),'./assets/cardbacks/harbor.webp');
 });
+
+test('search never dereferences a hidden identity, including private sources referenced by abilities on the stack', () => {
+  const { U } = tools();
+  const viewer = { name:'You', hand:[] }, rival = {name:'Rival', exile:[]};
+  const secret = (zone, extra = {}) => ({
+    zone, owner:rival, ctrl:rival, ...extra,
+    get def() { throw Error('read hidden definition'); },
+    get name() { throw Error('read hidden name'); },
+    get mv() { throw Error('read hidden mana value'); },
+  });
+  const hidden = [secret('battlefield', {faceDown:true}), secret('battlefield', {hidden:true}),
+    secret('battlefield', {presentation:{hidden:true}}), secret('battlefield', {phasedOut:true}), secret('unknown')];
+  rival.exile.push(secret('exile', {meta:{faceDown:true}}), secret('exile', {meta:{foretold:true}}));
+  const publicSpell = { name:'Spell', owner:rival, ctrl:rival, zone:'stack', def:{types:['Instant']} };
+  const game = {players:[viewer,rival], bf:() => hidden, stack:[
+    {card:secret('hand')}, {card:secret('library')}, {card:secret('unknown')},
+    {card:secret('stack'), castOpts:{faceDownCast:'morph'}}, {card:publicSpell, ctrl:viewer},
+  ]};
+  const cards = U.searchableCards(game, viewer);
+  assert.equal(cards.length, 1);
+  assert.equal(cards[0].seat, 0);
+  assert.equal(cards[0].scope, 'stack');
+  assert.equal(cards[0].card, publicSpell);
+});

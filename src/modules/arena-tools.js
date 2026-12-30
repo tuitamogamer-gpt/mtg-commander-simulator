@@ -217,8 +217,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     this.showHelp = false;
     this.showLog = false;
   };
-  U.UI.prototype.openCommandPalette = function () {
-    if (this.commandPaletteOpen || this.fatalError) return;
+  U.UI.prototype.openCommandPalette = function (resume = {}) {
+    if (this.commandPaletteOpen || this.fatalError || this.retired) return;
     this.commandPaletteOpen = true;
     const ui = this, game = this.game, viewer = this.me;
     const gameRoot = document.querySelector('#game');
@@ -239,7 +239,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const search = node('div', 'commandsearchwrap');
     const input = node('input', 'commandsearch');
     input.type = 'search';
-    input.placeholder = 'Card name, zone, or setting';
+    input.placeholder = 'Name, type, or ability';
     input.setAttribute('aria-label', 'Search cards and commands');
     input.setAttribute('aria-controls', 'command-results');
     input.autocomplete = 'off';
@@ -249,6 +249,66 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     clear.setAttribute('aria-label', 'Clear search');
     clear.hidden = true;
     search.append(input, clear);
+    const filters = node('div', 'commandfilters');
+    filters.setAttribute('role', 'group');
+    filters.setAttribute('aria-label', 'Where to search');
+    const makeSelect = (cls, label, choices) => {
+      const control = node('select', cls);
+      control.setAttribute('aria-label', label);
+      for (const [value, text] of choices) {
+        const option = node('option', '', text);
+        option.value = String(value);
+        control.appendChild(option);
+      }
+      return control;
+    };
+    const shortcuts = [['all', 'All'], ['hand', 'My hand'], ['board', 'Battlefield']].map(([scope, label]) => {
+      const button = node('button', 'commandscope', label);
+      button.type = 'button';
+      button.dataset.scope = scope;
+      button.onclick = () => setScope(scope);
+      filters.appendChild(button);
+      return button;
+    });
+    const zones = [['', 'Zones'], ['cards', 'All cards'], ['command', 'Command zone'],
+      ['graveyard', 'Graveyard'], ['exile', 'Exile'], ['stack', 'Stack']];
+    const zone = makeSelect('commandzone', 'More card zones', zones);
+    zone.onchange = () => setScope(zone.value || 'all');
+    filters.appendChild(zone);
+    const options = node('div', 'commandoptions');
+    const seat = makeSelect('commandseat', 'Player', [[-1, 'All players'], ...game.players.map((player, i) =>
+      [i, player === viewer ? 'You' : player.name])]);
+    const state = makeSelect('commandstate', 'Card status', [
+      ['', 'Any status'], ['playable', 'Has a play'], ['untapped', 'Untapped'], ['tapped', 'Tapped'], ['tokens', 'Tokens'],
+    ]);
+    const [anyStatus, playable, ...boardStates] = state.querySelectorAll('option');
+    const sort = makeSelect('commandsort', 'Sort cards by', [
+      ['', 'Table order'], ['name', 'Name A–Z'], ['mana', 'Mana value'], ['power', 'Power ↓'],
+    ]);
+    const powerOption = sort.querySelectorAll('option')[3];
+    options.append(seat, state, sort);
+    const summary = node('div', 'commandsummary');
+    const pager = node('div', 'commandpager');
+    const previous = node('button', 'commandprev', '‹');
+    const next = node('button', 'commandnext', '›');
+    previous.type = next.type = 'button';
+    previous.setAttribute('aria-label', 'Previous cards');
+    next.setAttribute('aria-label', 'Next cards');
+    const position = node('span', 'commandposition');
+    pager.append(previous, position, next);
+    const pageSize = 40;
+    let scope = resume.scope || 'all', page = resume.page || 0;
+    input.value = resume.query || '';
+    seat.value = String(resume.seat ?? -1);
+    state.value = resume.state || '';
+    sort.value = resume.sort || '';
+    const selection = () => ({ scope, seat: Number(seat.value), state: state.value, sort: sort.value, page });
+    const setScope = value => {
+      scope = value;
+      seat.value = '-1';
+      state.value = sort.value = '';
+      restart();
+    };
     const results = node('div', 'commandresults');
     results.id = 'command-results';
     const status = node('div', 'commandstatus');
@@ -261,22 +321,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       item.append(node('kbd', '', key), node('span', '', label));
       foot.appendChild(item);
     }
-    panel.append(head, search, status, results, foot);
+    summary.append(status, pager);
+    panel.append(head, search, filters, options, summary, results, foot);
     overlay.appendChild(panel);
     document.body.appendChild(overlay);
     if (gameRoot) gameRoot.inert = true;
-    let active = -1, closed = false;
+    let active = -1, closed = false, lastSignature, lastVisible;
     const dismiss = () => {
       if (closed) return;
       closed = true;
       overlay.remove();
       if (gameRoot) gameRoot.inert = wasInert;
       ui.commandPaletteOpen = false;
-      ui.closeCommandPalette = null;
+      ui.closeCommandPalette = ui.syncCommandPalette = ui.commandSearchState = null;
       if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
       else document.querySelector('.commandbutton')?.focus({ preventScroll: true });
     };
-    const isCurrent = () => !closed && overlay.isConnected && ui.closeCommandPalette === dismiss && ui.game === game && ui.me === viewer;
+    const isCurrent = () => !closed && overlay.isConnected && ui.closeCommandPalette === dismiss && !ui.retired && ui.game === game && ui.me === viewer;
     ui.closeCommandPalette = dismiss;
     close.onclick = dismiss;
     overlay.onclick = event => { if (event.target === overlay) dismiss(); };
@@ -287,39 +348,78 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ['playmats', 'Playmats', 'Choose your battlefield art', 'playmat', 'play mats appearance table felt jade drake cinderbird moonray', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
       ['cardbacks', 'Card backs', 'Choose a sleeve for concealed cards', 'cards', 'cardbacks sleeves appearance deck', () => { ui.quickMenuOpen = 'cardbacks'; ui.render(); }],
       ['log', 'Game log', 'Review every public event', 'log', 'history timeline activity', () => ui.openUtility('log')],
-      ['compass', 'Table compass', 'Compare players and inspect creatures', 'playmat', 'life poison power untapped lands commander damage board', () => U.openTableCompass(ui)],
+      ['compass', 'Table compass', 'Compare players and browse the battlefield', 'playmat', 'life poison power untapped lands commander damage board', () => U.openTableCompass(ui)],
       ['timeline', 'Match timeline', 'Life, creatures and lands by turn', 'log', 'graph history chart board', () => U.openMatchTimeline(ui)],
       ['table', 'Stack and table', 'Stack, commander damage, and threat', 'stack', 'battlefield information', () => ui.openUtility('table')],
       ['stops', 'Priority stops', 'Choose when the game waits for you', 'hold', 'pause response combat timing', () => { ui.showStops = true; ui.render(); }],
       ['help', 'Help and shortcuts', 'Controls and a quick rules guide', 'info', 'keyboard how play instructions', () => { ui.showHelp = true; ui.render(); }],
       ['graveyard', 'Your graveyard', 'Browse cards in your graveyard', 'graveyard', 'discard dead', () => { ui.zoneBrowse = { player: viewer, zone: 'graveyard' }; ui.render(); }],
     ];
-    const normalize = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const history = ui.undoState?.();
+    if (history?.ready || history?.canRedo) {
+      commands.push(['moves', 'Move history', 'Take back or redo a Solo move', 'clock', 'undo rewind', () => {
+        const now = ui.undoState();
+        if (now.ready || now.canRedo) ui.quickMenuOpen = 'undo';
+        ui.render();
+      }]);
+    }
     const activate = run => {
       if (!isCurrent()) return;
       dismiss();
       run();
     };
-    const draw = () => {
+    const draw = (refresh = false) => {
       if (!isCurrent()) { dismiss(); return; }
-      const query = normalize(input.value.trim()), words = query.split(/\s+/).filter(Boolean);
-      const matches = value => words.every(word => normalize(value).includes(word));
+      const query = U.searchText(input.value.trim()), words = query.split(/\s+/).filter(Boolean);
+      const matches = value => words.every(word => U.searchText(value).includes(word));
+      const actions = scope === 'all' ? commands.filter(([, label, description, , aliases]) => matches(`${label} ${description} ${aliases}`)) : [];
+      const question = ui.actionQuestion?.();
+      const cards = scope !== 'all' || query ? U.filterSearchCards(U.searchableCards(game, viewer, question), selection(), words) : [];
+      const pages = Math.max(1, Math.ceil(cards.length / pageSize));
+      page = Math.max(0, Math.min(page, pages - 1));
+      const start = page * pageSize;
+      const visible = cards.slice(start, start + pageSize);
+      const focus = document.activeElement, scroll = results.scrollTop;
+      const focusedResult = focus?.classList?.contains('commandresult');
+      if (refresh && gameRoot) gameRoot.inert = true;
+      // A table render can be only an animation tick. Retain the actual
+      // buttons, focus and scroll position when the visible rows are unchanged.
+      const signature = JSON.stringify([cards.length, page, !!question, visible.map(item =>
+        [item.card.iid, item.version, item.seat, item.text, item.power, item.toughness, item.mana, item.play])]);
+      if (refresh && signature === lastSignature && visible.every((item, i) => item.card === lastVisible[i].card)) return;
+      lastSignature = signature;
+      lastVisible = visible;
+      ui.commandSearchState = { ...selection(), page: page + 1, pages, cards: cards.length };
       results.replaceChildren();
+      results.scrollTop = 0;
       clear.hidden = !input.value;
       active = -1;
-      const actions = commands.filter(([, label, description, , aliases]) => matches(`${label} ${description} ${aliases}`));
-      const cards = query ? U.searchableCards(game, viewer).filter(item => matches(item.text)) : [];
+      for (const button of shortcuts) button.setAttribute('aria-pressed', button.dataset.scope === scope);
+      zone.value = zones.some(([value]) => value === scope) ? scope : '';
+      zone.classList.toggle('selected', !!zone.value);
+      options.hidden = scope === 'all';
+      seat.hidden = scope === 'hand';
+      state.hidden = scope !== 'board' && scope !== 'hand';
+      anyStatus.textContent = scope === 'hand' ? 'All cards' : 'Any status';
+      playable.disabled = !question;
+      for (const option of boardStates) option.hidden = option.disabled = scope !== 'board';
+      powerOption.disabled = powerOption.hidden = scope !== 'board';
+      pager.hidden = pages === 1;
+      previous.disabled = page === 0;
+      next.disabled = page === pages - 1;
+      position.textContent = `${page + 1} / ${pages}`;
       const group = (name, count, key) => {
         const section = node('section', 'commandgroup');
         const heading = node('h2', 'commandgrouphead', name);
         heading.id = `command-group-${key}`;
+        if (scope !== 'all') heading.classList.toggle('sr-only', true);
         heading.appendChild(node('span', 'commandgroupcount', String(count)));
         section.setAttribute('aria-labelledby', heading.id);
         section.appendChild(heading);
         results.appendChild(section);
         return section;
       };
-      const add = (parent, label, detail, run, card, icon, key) => {
+      const add = (parent, label, detail, run, card, icon, key, value) => {
         const button = node('button', 'commandresult');
         button.type = 'button';
         if (card) {
@@ -335,8 +435,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         copy.append(node('b', '', label), node('small', '', detail));
         const go = node('span', 'commandresultgo');
         go.innerHTML = U.icon('expand');
-        button.append(copy, go);
-        button.onclick = () => activate(run);
+        button.appendChild(copy);
+        if (value) button.appendChild(node('span', 'commandvalue', value));
+        button.appendChild(go);
+        button.onclick = () => { if (button.isConnected) activate(run); };
         button.onfocus = () => {
           const buttons = [...results.querySelectorAll('.commandresult')];
           active = buttons.indexOf(button);
@@ -353,32 +455,73 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       if (cards.length) {
         const section = group('Cards', cards.length, 'cards');
-        cards.slice(0, 40).forEach(({ card, zone, owner }) => add(section, card.name, `${zone} · ${(owner || card.ctrl || card.owner)?.name || ''}`, () => {
-          // A card can move while this dialog is open. Recheck public visibility
-          // at activation rather than trusting a result captured earlier.
-          if (U.searchableCards(game, viewer).some(item => item.card === card)) {
+        for (const item of visible) {
+          const { card, zone, playerName, state, token, power, toughness, mana } = item;
+          const detail = [item.scope === 'board' && scope === 'board' ? '' : zone,
+            item.scope === 'hand' ? '' : playerName, token ? 'Token' : '',
+            state && (state === 'tapped' ? 'Tapped' : 'Untapped'), item.play].filter(Boolean).join(' · ');
+          const value = power != null ? `${power}/${toughness}`
+            : Number.isFinite(mana) && (mana || sort.value === 'mana') ? `MV ${mana}` : '';
+          add(section, card.name, detail, () => {
+            if (!U.searchableCards(game, viewer).some(row => U.sameSearchCard(row, item))) {
+              ui.toast('That card is no longer in a visible zone.');
+              return;
+            }
             ui.clearInspectionViews();
-            ui.sheet = { card, fromSearch: true }; ui.render();
-          } else ui.toast('That card is no longer in a visible zone.');
-        }, card));
+            const returnSearch = { ...selection(), query: input.value, focusId: String(card.iid) };
+            ui.sheet = { card, fromSearch: true, searchItem: item, returnSearch };
+            ui.render();
+          }, card, null, null, value);
+        }
       }
-      status.textContent = query ? `${cards.length} card${cards.length === 1 ? '' : 's'} · ${actions.length} command${actions.length === 1 ? '' : 's'}${cards.length > 40 ? ' · first 40 cards shown' : ''}` : 'Search by card name, zone, or setting';
+      const cardCount = `${cards.length} card${cards.length === 1 ? '' : 's'}`;
+      const range = pages === 1 ? '' : page === 0 ? ' · first 40 cards shown' : ` · ${start + 1}–${start + visible.length} shown`;
+      status.textContent = scope !== 'all' ? cardCount + range : query
+        ? `${cardCount} · ${actions.length} command${actions.length === 1 ? '' : 's'}${range}`
+        : 'Search by name, type, ability, zone, or setting';
       if (!actions.length && !cards.length) {
         const empty = node('div', 'commandempty');
-        empty.append(node('h2', '', 'No matches yet'), node('p', '', 'Try a card name, a zone, or a setting. Search includes your hand and cards you can inspect.'));
+        const help = scope === 'all' ? 'Try a card name, a zone, or a setting. Search includes your hand and cards you can inspect.'
+          : state.value === 'playable' ? 'No matching cards have an action at this step. Choose another status to see more cards.'
+          : 'Try a different name or filter, or choose another zone.';
+        empty.append(node('h2', '', 'No matches yet'), node('p', '', help));
         const reset = node('button', 'commandemptyreset', 'Show all commands');
         reset.type = 'button';
-        reset.onclick = () => { if (isCurrent()) { input.value = ''; draw(); input.focus(); } };
+        reset.onclick = () => {
+          if (!isCurrent()) return;
+          input.value = '';
+          setScope('all');
+          input.focus();
+        };
         empty.appendChild(reset);
         results.appendChild(empty);
       }
+      if (refresh) {
+        results.scrollTop = scroll;
+        if (focusedResult) {
+          const replacement = [...results.querySelectorAll('.commandresult')].find(button =>
+            button.dataset.cardId === focus.dataset.cardId && button.dataset.command === focus.dataset.command);
+          (replacement || input).focus({ preventScroll: true });
+        }
+      }
     };
-    input.oninput = draw;
-    clear.onclick = () => { if (isCurrent()) { input.value = ''; draw(); input.focus(); } };
+    const restart = () => { page = 0; draw(); };
+    const turnPage = delta => {
+      page += delta;
+      draw();
+      (delta > 0 && !next.disabled || previous.disabled ? next : previous).focus();
+    };
+    previous.onclick = () => turnPage(-1);
+    next.onclick = () => turnPage(1);
+    ui.syncCommandPalette = () => draw(true);
+    seat.onchange = state.onchange = sort.onchange = restart;
+    input.oninput = restart;
+    clear.onclick = () => { if (isCurrent()) { input.value = ''; restart(); input.focus(); } };
     panel.onkeydown = event => {
       if (!isCurrent()) return;
       const buttons = [...results.querySelectorAll('.commandresult')];
       if (event.key === 'Escape' || ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k')) { event.preventDefault(); event.stopPropagation(); dismiss(); return; }
+      if (event.isComposing || [zone, seat, state, sort].includes(event.target)) return;
       if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && buttons.length) {
         event.preventDefault();
         const current = buttons.indexOf(document.activeElement);
@@ -400,7 +543,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     };
     draw();
-    input.focus();
+    const target = resume.focusId && [...results.querySelectorAll('.commandresult')].find(button => button.dataset.cardId === resume.focusId);
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: 'nearest' });
+    } else if (scope !== 'all') (shortcuts.find(button => button.dataset.scope === scope) || zone).focus();
+    else input.focus();
   };
 
   U.UI.prototype.renderHandTools = function () {

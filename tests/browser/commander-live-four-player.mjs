@@ -232,6 +232,27 @@ try {
   await main(host);
   assert.equal(await host.evaluate(() => _game.players.length === 4 && _game.players.every(p => !p.isAI)), true);
   mark('four isolated browsers join, ready, keep opening hands and start a human-only Live table');
+  // At this pause every card in every hand is a distinct object. Verify
+  // the controls each player can actually open, including the host view.
+  const hands = await host.evaluate(() => Array.from({length:4}, (_, seat) =>
+    _game.players.find(p => p.onlineSeat === seat).hand.map(c => String(c.iid))));
+  await Promise.all(pages.map(async (page, seat) => {
+    await page.waitForFunction(n => window._ui?.me?.hand.length === n, hands[seat].length);
+    await page.keyboard.press('Control+k');
+    await page.locator('.commandscope[data-scope="hand"]').click();
+    const results = page.locator('.commandresult[data-card-id]');
+    const ids = () => results.evaluateAll(rows => rows.map(row => row.dataset.cardId));
+    assert.deepEqual(await ids(), hands[seat]);
+    await page.locator('.commandzone').selectOption('cards');
+    const all = await ids();
+    assert.ok(hands[seat].every(id => all.includes(id)));
+    assert.ok(hands.every((hand, i) => i === seat || hand.every(id => !all.includes(id))));
+    await page.locator('.commandclose').click();
+    assert.equal(await page.locator('.ct-undo, .undohistory').count(), 0);
+    assert.equal(await page.evaluate(() => _ui.undoState().supported), false);
+  }));
+  assert.equal(await question(host), 'main');
+  mark('Find shows each hand only to its own seat. Solo history stays out of all four Live clients.');
   const ids = await host.evaluate(() => {
     const g = _game; g.speedFactor = 0;
     const put = (name, player, zone) => {

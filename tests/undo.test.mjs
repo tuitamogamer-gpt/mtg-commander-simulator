@@ -127,8 +127,122 @@ test('long games keep a bounded number of snapshots and always the newest', () =
 });
 
 test('Solo undo excludes Standard, recorded practice, Live and diagnostic replays', () => {
-  const main = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
-  assert.match(main, /undoHistory = standard \|\| practice \|\| state\.onlineBridge \|\| state\.diagnosticReplay \? null : MTG\.createUndoHistory\(state\.undoHistory\)/);
+  for (const flags of [{standardMatch:{}}, {mode:'practice',practice:{}}, {onlineBridge:{}},
+    {remoteHuman:{}}, {remoteHumans:[{}]}, {diagnosticReplay:true}]) {
+    assert.equal(MTG.soloMoveHistory({mode:'solo', ...flags}), null);
+  }
+  for (const flags of [{}, {temporary:true}, {deviceSlot:{index:0}}]) {
+    const history = MTG.soloMoveHistory({mode:'solo', ...flags});
+    history.mark(0, 'Keep opening hand', 0);
+    assert.equal(history.last().index, 0);
+  }
   for (const list of ['app.js', 'app-startup.js'])
     assert.match(readFileSync(new URL(`../src/${list}`, import.meta.url), 'utf8'), /modules\/undo\.js/);
+});
+
+test('one redo restores a jump across turns including the original random stream', {timeout: 110000}, async () => {
+  const live = await play({setup, stopAt: (g, q) => g.turnNo >= 7 && q.type === 'main'});
+  const {undo, timeline} = live;
+  const source = {
+    matchId: 'source', setup: {manaMode: 'auto', prioMode: MTG.DEFAULT_PRIO_MODE},
+    summary: {turn: live.game.turnNo}, decisions: timeline,
+  };
+  const boundary = undo.snapshots.at(-1);
+  source.state = boundary.state;
+  source.checkpointTimelineIndex = boundary.index;
+  const first = undo.marks.find(e => e.label.startsWith('Play '));
+  const jump = undo.rewind(first.index, source, {}, false);
+  assert.equal(undo.next(), null);
+  assert.equal(jump.save.decisions.length, first.index);
+  const earlier = await play({setup, save: wire(jump.save), history: jump.history, stopAt: () => true});
+  assert.ok(earlier.game.turnNo < live.game.turnNo);
+  assert.ok(earlier.undo.next().count > 1);
+  assert.equal(earlier.undo.redo('other-table', {}), null);
+  const back = earlier.undo.redo('source', {});
+  assert.equal(back.save.state, source.state, 'share the immutable snapshot');
+  assert.deepEqual(wire(back.save.decisions), wire(timeline));
+  const restored = await play({setup, save: wire(back.save), history: back.history, stopAt: () => true});
+  assert.equal(restored.undo.next(), null);
+  assert.deepEqual(wire(restored.undo.marks), wire(undo.marks));
+  assert.equal(MTG.gameStateFingerprint(restored.game), MTG.gameStateFingerprint(live.game));
+  assert.equal(restored.game.rnd.state, live.game.rnd.state);
+  for (const key of ['library','hand']) {
+    const names = game => wire(game.players.map(player => player[key].map(card => card.name)));
+    assert.deepEqual(names(restored.game), names(live.game));
+  }
+});
+
+test('redo keeps current settings, remembers a held priority and carries no future in the save', () => {
+  const history = MTG.createUndoHistory();
+  history.mark(1, 'Cast a spell', 1);
+  const save = {
+    matchId:'one', setup:{manaMode:'auto', prioMode:'end'}, summary:{turn:1},
+    decisions:[{kind:'decision'}, {kind:'decision', shape:{type:'priority'}}],
+  };
+  assert.equal(history.rewind(0, save, {}), null);
+  const step = history.rewind(1, save, {}, true);
+  assert.equal(step.priority, true);
+  assert.equal(JSON.stringify(step.save).includes('future'), false);
+  const after = MTG.createUndoHistory(step.history);
+  const redo = after.redo('one', {manaMode:'manual', prioMode:'combat'});
+  assert.equal(redo.priority,true);
+  assert.deepEqual(wire(redo.save.decisions.at(-1)), {kind:'side',action:{type:'settings',manaMode:'manual',prioMode:'combat'}});
+  assert.equal(redo.save.decisions.length,3);
+  assert.equal(save.decisions.length,2);
+  assert.equal(after.next().label,'Cast a spell');
+  after.branch();
+  assert.equal(after.next(), null);
+  assert.equal(after.redo('one', {}), null);
+});
+
+test('repeated take backs have a bounded future with no recursive history or game references', () => {
+  let moves = MTG.createUndoHistory();
+  const count = 30;
+  for (let i=0;i<count;i++) moves.mark(i,'Play '+i,i);
+  let save = {
+    matchId:'solo', setup:{manaMode:'auto',prioMode:'end'}, summary:{turn:count},
+    decisions:Array.from({length:count},()=>({kind:'decision'})),
+  };
+  for (let i=count-1;i>=0;i--) {
+    const step=moves.rewind(i,save,{});
+    assert.ok(step.history.future.length<=12);
+    assert.ok(step.history.future.every(row=>!row.future && !row.game && !row.history));
+    moves=MTG.createUndoHistory(step.history);
+    save=step.save;
+  }
+  for (let i=0;i<12;i++) {
+    assert.equal(moves.next().label,'Play '+i);
+    const step=moves.redo('solo',{});
+    assert.equal(step.save.decisions.length,i+1);
+    moves=MTG.createUndoHistory(step.history);
+  }
+  assert.equal(moves.redo('solo',{}),null);
+});
+
+test('a legacy board needs both the random stream and a decision offset before marks are safe', () => {
+  const h = MTG.createUndoHistory(null, true);
+  h.snapshot(undefined, {randomState:10}, 1);
+  h.snapshot(-1, {randomState:10}, 1);
+  h.snapshot(3, {}, 2);
+  h.mark(4, 'Stale position', 2);
+  assert.equal(h.last(), null);
+  assert.equal(h.snapshots.length, 0);
+  h.snapshot(7, {randomState:22}, 3);
+  h.mark(7, 'Play land', 3);
+  assert.equal(h.last().index, 7);
+  assert.equal(h.plan(7).state.randomState, 22);
+});
+
+test('a shortened replay drops navigation to decisions and snapshots that were never reached', () => {
+  const h = MTG.createUndoHistory({future:[{label:'Lost',turn:3,count:1}]});
+  for (const i of [0, 4, 7, 8]) {
+    h.snapshot(i, {randomState:i}, i);
+    h.mark(i, 'Play land', i);
+  }
+  h.stopReplay(4);
+  assert.equal(h.next(), null);
+  assert.equal(h.last().index, 0);
+  assert.equal(h.snapshots.at(-1).index, 4);
+  h.mark(4, 'New decision', 4);
+  assert.equal(h.last().label, 'New decision');
 });

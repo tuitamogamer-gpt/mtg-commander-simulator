@@ -220,25 +220,68 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (mode === 'type') copy.sort((a, b) => rank(a) - rank(b) || mana(a) - mana(b) || a.name.localeCompare(b.name));
     return copy;
   };
-  U.searchableCards = (game, viewer) => {
+  // Start from the viewer's visible zones. A stack entry can reference the
+  // source of an ability in a private zone. Only index spells on the stack.
+  U.searchableCards = (game, viewer, question) => {
+    // Reuse exactly the actions offered by the waiting decision. Looking up
+    // a card should never run the rules engine or change a mana choice.
+    const plays = new Map();
+    for (const entry of question?.acts || []) plays.set(entry.card, 'Activate');
+    for (const entry of question?.casts || []) plays.set(entry.card, 'Cast');
+    for (const card of question?.lands || []) plays.set(card, 'Play land');
     const results = [], seen = new Set();
-    const add = (cards, zone, owner) => {
-      for (const card of cards || []) {
-        // Face-down identity must never enter search text or an image URL.
-        if (!card || seen.has(card) || (card.faceDown && card.ctrl !== viewer) ||
-            (card.zone === 'exile' && (card.meta?.foretold || card.meta?.faceDown) && card.owner !== viewer)) continue;
-        seen.add(card);
-        results.push({ card, zone, owner, text: `${card.name} ${zone} ${(owner || card.ctrl || card.owner)?.name || ''} ${(card.def?.types || []).join(' ')}`.toLowerCase() });
-      }
+    const add = (card, scope, zone, owner) => {
+      if (!card || seen.has(card) || card.hidden || card.presentation?.hidden || card.phasedOut) return;
+      const board = scope === 'board';
+      if (card.zone && card.zone !== (board ? 'battlefield' : scope)) return;
+      if (card.faceDown && (!viewer || card.ctrl !== viewer)) return;
+      if (scope === 'exile' && (card.meta?.foretold || card.meta?.faceDown) && (!viewer || card.owner !== viewer)) return;
+      seen.add(card);
+      const player = owner || card.ctrl || card.owner;
+      const current = board && card.cur;
+      const types = current?.types || card.def?.types || [];
+      const subtypes = current?.subtypes || card.def?.subtypes || [];
+      const keywords = current?.kw || card.def?.kws || [];
+      const creature = board && types.includes('Creature');
+      const state = board ? (card.tapped ? 'tapped' : 'untapped') : '';
+      const token = !!card.isToken;
+      results.push({
+        card, scope, zone, owner, seat: game.players.indexOf(player), playerName: player?.name || '',
+        version: card.zoneVersion, state, token, play: plays.get(card), power: creature ? card.power : null,
+        toughness: creature ? card.toughness : null, mana: card.mv,
+        text: [card.name, zone, player?.name, ...types, ...subtypes, ...keywords, state, token ? 'token' : ''].join(' ').toLowerCase(),
+      });
     };
-    add(viewer?.hand, 'Your hand', viewer);
-    add(game.bf(), 'Battlefield', null);
+    for (const card of viewer?.hand || []) add(card, 'hand', 'Your hand', viewer);
+    for (const card of game.bf()) add(card, 'board', 'Battlefield');
     for (const player of game.players) {
-      add(player.command, 'Command zone', player);
-      add(player.graveyard, 'Graveyard', player);
-      add(player.exile, 'Exile', player);
+      for (const card of player.command || []) add(card, 'command', 'Command zone', player);
+      for (const card of player.graveyard || []) add(card, 'graveyard', 'Graveyard', player);
+      for (const card of player.exile || []) add(card, 'exile', 'Exile', player);
     }
-    add(game.stack.map(item => item.card), 'Stack', null);
+    for (const item of game.stack) {
+      if (item.card?.zone === 'stack' && !item.castOpts?.faceDownCast) add(item.card, 'stack', 'Stack', item.ctrl);
+    }
     return results;
+  };
+
+  U.sameSearchCard = (item, prior) => item.card === prior.card && item.scope === prior.scope &&
+    item.seat === prior.seat && item.version === prior.version;
+  U.searchText = value => String(value || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+  U.filterSearchCards = (items, {scope, seat, state, sort}, words) => {
+    const matches = items.filter(item => {
+      if (scope !== 'all' && scope !== 'cards' && item.scope !== scope) return false;
+      if (seat >= 0 && item.seat !== seat) return false;
+      if (state === 'playable' && !item.play || state === 'tokens' && !item.token) return false;
+      if ((state === 'tapped' || state === 'untapped') && item.state !== state) return false;
+      const text = U.searchText(item.text);
+      return words.every(word => word === 'tapped' || word === 'untapped' ? word === item.state : text.includes(word));
+    });
+    const byName = (a, b) => a.card.name.localeCompare(b.card.name);
+    if (sort === 'name') matches.sort(byName);
+    if (sort === 'mana') matches.sort((a, b) => a.mana - b.mana || byName(a, b));
+    if (sort === 'power') matches.sort((a, b) => (b.power ?? -Infinity) - (a.power ?? -Infinity) || byName(a, b));
+    return matches;
   };
 })();

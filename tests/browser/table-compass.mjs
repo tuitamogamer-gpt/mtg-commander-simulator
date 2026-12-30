@@ -5,7 +5,7 @@ import {mkdir} from 'node:fs/promises';
 import {fileURLToPath} from 'node:url';
 import express from 'express';
 
-const {chromium} = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const root = fileURLToPath(new URL('../../',import.meta.url));
 const output = process.env.GAME_QA_OUTPUT || root+'output/table-compass';
 const server = process.env.GAME_URL ? null : express()
@@ -15,10 +15,16 @@ const server = process.env.GAME_URL ? null : express()
 if (server) await once(server,'listening');
 const base = process.env.GAME_URL || 'http://127.0.0.1:' + server.address().port;
 await mkdir(output,{recursive:true});
-const browser = await chromium.launch({headless:true});
-const page = await browser.newPage({viewport:{width:1440,height:900},hasTouch:true,reducedMotion:'reduce'});
+const browser = await pw[process.env.ENGINE || 'chromium'].launch({headless:true});
+const page = await browser.newPage({serviceWorkers:'block',viewport:{width:1440,height:900},hasTouch:true,reducedMotion:'reduce'});
 page.setDefaultTimeout(15000);
 const errors=[];
+if (process.env.GAME_URL) await page.route('**/*', route => {
+  const request = route.request(), url = new URL(request.url());
+  if (url.origin === new URL(base).origin && ['GET','HEAD'].includes(request.method())) return route.continue();
+  errors.push('Blocked '+request.method()+' '+url.pathname);
+  return route.abort();
+});
 page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
 page.on('response',r=>{if(r.status()>=400 && r.url().includes('/assets/'))errors.push(r.url());});
 await page.addInitScript(()=>{
@@ -104,6 +110,131 @@ const fits = async width => {
   });
   assert.deepEqual(issues,[],width+'px layout');
 };
+
+async function verifySearch() {
+  const palette = page.locator('.commandpalette');
+  const result = palette.locator('.commandresult[data-card-id]');
+  const input = palette.locator('.commandsearch');
+  const seat = palette.locator('.commandseat');
+  const state = palette.locator('.commandstate');
+  const sort = palette.locator('.commandsort');
+  const cards = () => page.evaluate(() => JSON.parse(render_game_to_text()).playerTools.cardSearch);
+  await press('v');
+  await modal.locator('[data-seat="2"]').tap();
+  await modal.locator('.tc-find').tap();
+  assert.equal(await seat.inputValue(), '2');
+  assert.equal(await result.count(), 9);
+  await sort.selectOption('power');
+  assert.match(await result.first().innerText(), /Riders of Gavony/);
+  assert.match(await result.last().innerText(), /Sol Ring/);
+  await shot('battlefield');
+  await state.selectOption('tapped');
+  assert.equal(await result.count(), 3);
+  await input.fill('creature');
+  assert.equal(await result.count(), 1);
+  assert.match(await result.first().innerText(), /Humble Defector/);
+  await result.first().tap();
+  const sheet = page.locator('.cardinspectionoverlay');
+  await sheet.locator('.cardinspectionresults').tap();
+  assert.equal(await input.inputValue(), 'creature');
+  assert.equal(await sort.inputValue(), 'power');
+  assert.equal(await state.inputValue(), 'tapped');
+  assert.equal(await seat.inputValue(), '2');
+  assert.equal(await result.first().evaluate(el => el === document.activeElement), true);
+  await page.evaluate(() => { _game.bf().find(c => c.name === 'Humble Defector' && c.tapped).tapped = false; _ui.render(); });
+  await palette.locator('.commandempty').waitFor();
+  assert.equal(await page.evaluate(() => document.querySelector('#game').inert), true);
+  await state.selectOption('untapped');
+  assert.equal(await result.count(), 3);
+  await seat.selectOption('-1');
+  assert.equal(await result.count(), 12);
+  await palette.locator('.commandclear').tap();
+  assert.equal(await result.count(), 28);
+  await palette.locator('[data-scope="hand"]').tap();
+  assert.equal(await result.count(), 6);
+  await state.selectOption('playable');
+  const advertised = await page.evaluate(() => {
+    const q = _ui.pending.q;
+    return new Set([...q.lands, ...q.casts.map(e => e.card)].filter(c => _ui.me.hand.includes(c))).size;
+  });
+  assert.equal(await result.count(), advertised);
+  assert.ok(advertised >= 3);
+  await shot('available');
+  await palette.locator('.commandzone').selectOption('cards');
+  assert.equal((await cards()).cards, 46);
+  assert.equal(await result.count(), 40);
+  await palette.locator('.commandnext').click();
+  assert.equal(await result.count(), 6);
+  const last = await result.last().getAttribute('data-card-id');
+  await shot('page-two');
+  await result.last().click();
+  await sheet.locator('.cardinspectionresults').click();
+  assert.equal((await cards()).page, 2);
+  assert.equal(await page.evaluate(() => document.activeElement.dataset.cardId), last);
+  await palette.locator('.commandprev').tap();
+  await input.fill('Swords to Plowshares');
+  assert.equal(await result.count(), 0);
+  await input.fill('Sol Ring');
+  assert.equal(await result.count(), 5);
+  await result.last().click();
+  await sheet.waitFor();
+  await page.evaluate(() => {
+    const card = _ui.sheet.card;
+    window.__inspected = card;
+    card.zoneVersion++;
+    _ui.render();
+  });
+  assert.equal(await sheet.count(), 0);
+  await page.evaluate(() => {
+    window.__inspected.zoneVersion--;
+    const target = _game.players[2];
+    _game.bf().find(c => c.name === 'Humble Defector' && c.ctrl === target).tapped = true;
+    _ui.render();
+  });
+  assert.equal(await unanswered(), true);
+  console.log('PASS Find by seat, status, power and play. Back restores filters and the second page. A new object closes the inspection.');
+}
+
+async function searchFits(width) {
+  await modal.locator('.tc-find').tap();
+  const palette = page.locator('.commandpalette');
+  assert.equal(await palette.locator('.commandseat').inputValue(), '1');
+  await palette.locator('.commandsort').selectOption('power');
+  const check = async () => {
+    const bad = await palette.evaluate(panel => {
+      const elements = [...panel.querySelectorAll('button, input, select, .commandoptions, .commandfilters, .commandresults')];
+      return elements.filter(el => {
+        const r = el.getBoundingClientRect();
+        return r.height && (r.left < -1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1 ||
+          el.matches('button, input, select') && r.height < 43);
+      }).map(el => [el.className, el.clientWidth, el.scrollWidth, el.offsetHeight]);
+    });
+    assert.deepEqual(bad, [], 'Search controls at '+width+'px '+JSON.stringify(bad));
+    const visible = await palette.locator('.commandresult').first().evaluate(el => {
+      const box = el.getBoundingClientRect(), list = el.closest('.commandresults').getBoundingClientRect();
+      return box.bottom <= Math.min(list.bottom, innerHeight) + 1 && box.top >= Math.max(0, list.top) - 1;
+    });
+    assert.equal(visible, true, 'A full result should be visible at '+width+'px');
+  };
+  await check();
+  if ([320,390,568,810,1366].includes(width)) {
+    await shot('find-'+width);
+    const first = palette.locator('.commandresult[data-card-id]').first();
+    await first.tap();
+    await page.locator('.cardinspectionoverlay').waitFor();
+    await shot('inspect-'+width);
+    await page.locator('.cardinspectionresults').tap();
+    await palette.locator('.commandzone').selectOption('cards');
+    await check();
+    await palette.locator('.commandnext').tap();
+    await shot('all-'+width);
+    await check();
+    assert.equal(await palette.locator('.commandresult[data-card-id]').count(),6);
+  }
+  await palette.locator('.commandclose').tap();
+  assert.equal(await unanswered(),true);
+}
+
 try {
   await arrange();
   await shot('board');
@@ -148,12 +279,22 @@ try {
     return [a,b];
   });
   assert.deepEqual(same[0],same[1]);
-  console.log('PASS online projection has matching public metrics');
+  const projected = await page.evaluate(() => {
+    const game = new MTG.OnlineArenaView();
+    game.update(JSON.parse(JSON.stringify(MTG.onlineArenaView(_game, _ui.me))), 0);
+    const read = (g, who) => MTG.searchableCards(g, who).map(({text,seat,state,version,power}) => ({text,seat,state,version,power}));
+    return [read(_game, _ui.me), read(game, game.viewer)];
+  });
+  assert.deepEqual(projected[0],projected[1]);
+  assert.doesNotMatch(JSON.stringify(projected[1]),/swords to plowshares/i);
+  console.log('PASS online projection has matching public metrics and searchable cards');
+  await verifySearch();
 
   for(const [width,height] of [[320,568],[360,740],[390,844],[568,320],[600,880],[760,984],[810,390],[910,650],[1024,768],[1280,720],[1920,1080]]) {
     await page.setViewportSize({width,height});
     await page.waitForFunction(()=>document.querySelector('#game .arenaheader')?.offsetHeight);
     if (width<=390) {
+      await page.locator('#game .ct-hero .zbtns').waitFor({state:'attached'});
       const collision=await page.evaluate(()=>{
         const hero=document.querySelector('.ct-hero');
         const zones=hero.querySelector('.zbtns').getBoundingClientRect();
@@ -185,7 +326,8 @@ try {
     }
     await modal.locator('[data-seat="1"]').tap();
     assert.equal((await info()).selected,1);
-    await modal.locator('.tc-back').tap();
+    if ([320,360,390,568,810,1024,1920].includes(width)) await searchFits(width);
+    else await modal.locator('.tc-back').tap();
     assert.equal(await unanswered(),true);
   }
   console.log('PASS narrow menu, touch and 320–1920px layouts');

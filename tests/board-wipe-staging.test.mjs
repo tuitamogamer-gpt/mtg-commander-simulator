@@ -188,7 +188,6 @@ const A = sandbox.MTG;
 const cues = event => Array.from(A.audioCuesForEvent({type: 'gameEffect', ...event}, {}), cue => cue.id);
 // The audio module runs in its own context: its arrays are compared as plain lists.
 const played = audio => Array.from(audio.history, row => row.id);
-const flush = (ms = 100) => new Promise(resolve => setTimeout(resolve, ms));
 
 test('a staged wipe has a sound for each beat; an unstaged one keeps the single burst', () => {
   const timing = M.boardWipeTiming(14, 1.5625);
@@ -224,11 +223,28 @@ test('the cards break one after another at the times the table plays them', () =
 
 function audioFixture() {
   const sources = [];
+  // Keep the browser and audio clocks on the same timeline. Run due timers
+  // in time order and let the real loader and mixer promises settle between them.
+  let now = 0;
+  const timers = new Set();
+  const advance = async ms => {
+    const end = now + ms;
+    for (let i = 0; i < 100; i++) {
+      await new Promise(resolve => setImmediate(resolve));
+      const timer = [...timers].sort((a, b) => a.at - b.at)[0];
+      if (!timer || timer.at > end) { now = end; return; }
+      timers.delete(timer);
+      now = timer.at;
+      timer.callback();
+    }
+    assert.fail('Audio timer loop did not settle');
+  };
   const param = () => ({value: 0, setTargetAtTime(value) { this.value = value; }, setValueAtTime(value) { this.value = value; },
     linearRampToValueAtTime(value) { this.value = value; }, cancelScheduledValues() {}});
   const node = () => ({connect() {}, disconnect() {}, gain: param()});
   class Context {
-    state = 'suspended'; currentTime = 10; destination = {};
+    state = 'suspended'; destination = {};
+    get currentTime() { return 10 + now / 1000; }
     createGain() { return node(); }
     createDynamicsCompressor() { return {...node(), ...Object.fromEntries(['threshold', 'knee', 'ratio', 'attack', 'release'].map(key => [key, param()]))}; }
     createBufferSource() { return {...node(), playbackRate: param(), start(at) { this.at = at; sources.push(this); }, stop() { this.onended?.(); }}; }
@@ -237,30 +253,31 @@ function audioFixture() {
     async close() { this.state = 'closed'; }
     async decodeAudioData(data) { return {duration: 1, data}; }
   }
-  const env = {AudioContext: Context, performance, setTimeout, clearTimeout,
+  const env = {AudioContext: Context, performance: {now: () => now},
+    setTimeout(callback, delay) { const timer = {callback, at: now + delay}; timers.add(timer); return timer; },
+    clearTimeout(timer) { timers.delete(timer); },
     document: {hidden: false, addEventListener() {}, removeEventListener() {}},
     localStorage: {getItem() {}, setItem() {}},
     fetch: async () => ({ok: true, arrayBuffer: async () => new ArrayBuffer(4)})};
   const audio = new A.GameAudio(env), game = {}; audio.attach(game);
-  return {audio, game, sources};
+  return {audio, game, sources, advance};
 }
 
 test('the breaking cards are one voice of the mixer, scheduled ahead and gone when they end', async () => {
   const f = audioFixture();
-  await f.audio.unlock(); await flush(30);
+  await f.audio.unlock(); await f.advance(30);
   const timing = M.boardWipeTiming(8, 1);
-  f.audio.handle({type: 'gameEffect', kind: 'boardWipe', count: 8, timing}, f.game); await flush();
+  f.audio.handle({type: 'gameEffect', kind: 'boardWipe', count: 8, timing}, f.game); await f.advance(100);
   assert.deepEqual(played(f.audio), ['wipe-charge']);
   f.sources.length = 0;
-  f.audio.handle({type: 'gameEffect', kind: 'boardWipeImpact', count: 8, timing}, f.game); await flush(160);
+  const started = f.audio.context.currentTime;
+  f.audio.handle({type: 'gameEffect', kind: 'boardWipeImpact', count: 8, timing}, f.game); await f.advance(160);
   const impact = f.sources.filter(source => source.audioCueId === 'wipe-impact');
   const breaks = f.sources.filter(source => !source.audioCueId);
   assert.equal(impact.length, 1);
-  // One break per card. A break whose moment passed while the sound was
-  // being admitted is skipped, which a slow machine can do to the first ones.
-  assert.ok(breaks.length >= 6 && breaks.length <= 8, `one break per card: ${breaks.length}`);
-  assert.ok(breaks.every((source, index) => !index || source.at > breaks[index - 1].at), 'each later than the one before');
-  assert.ok(breaks[0].at - 10 > (timing.lead - 60) / 1000 && breaks.at(-1).at - 10 < (timing.lead + timing.stagger * 7 + 60) / 1000);
+  assert.equal(breaks.length, 8, 'one break per card');
+  assert.deepEqual(breaks.map(part => Math.round((part.at - started) * 1000)),
+    Array.from({length: 8}, (_, i) => Math.round(timing.lead + timing.stagger * i)));
   assert.ok(breaks.every(source => source.playbackRate.value > .7 && source.playbackRate.value < 1.3));
   // The charge is retired by the impact; the breaks count once however many they are.
   assert.equal(f.audio.status().activeEffects, 2);
@@ -270,16 +287,30 @@ test('the breaking cards are one voice of the mixer, scheduled ahead and gone wh
   assert.equal(f.audio.status().activeEffects, 1, 'the voice leaves with its last break');
 });
 
+test('a delayed sound skips expired breaks and keeps the remaining timestamps', async () => {
+  const f = audioFixture();
+  await f.audio.unlock();
+  await f.advance(0);
+  f.sources.length = 0;
+  const timing = {lead: 100, stagger: 80, death: 300};
+  const cue = A.audioSequenceForEvent({type: 'gameEffect', kind: 'boardWipeImpact', count: 5, timing});
+  const start = f.audio.context.currentTime;
+  await f.advance(195);
+  f.audio.startSequence(cue, {}, cue.priority, 0);
+  // The first break expired. The second is 15 ms late, so it starts at once.
+  assert.deepEqual(f.sources.map(part => Math.round((part.at - start) * 1000)), [195, 260, 340, 420]);
+});
+
 test('muted, replayed and simulated games stay silent through all three beats', async () => {
   const timing = M.boardWipeTiming(6, 1);
   for (const setup of ['muted', 'replay', 'simulation']) {
     const f = audioFixture();
-    await f.audio.unlock(); await flush(30);
+    await f.audio.unlock(); await f.advance(30);
     if (setup === 'muted') f.audio.configure({muted: true});
     if (setup === 'simulation') f.game._simulation = true;
     f.sources.length = 0;
     for (const kind of ['boardWipe', 'boardWipeImpact']) f.audio.handle({type: 'gameEffect', kind, count: 6, timing}, f.game, {replay: setup === 'replay'});
-    await flush(160);
+    await f.advance(160);
     assert.equal(f.sources.length, 0, setup);
   }
 });
