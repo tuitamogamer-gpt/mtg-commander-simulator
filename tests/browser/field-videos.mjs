@@ -97,6 +97,40 @@ try{
     assert.equal(await page.locator('video').evaluate(v=>v.currentTime),0,invalid);
   }
   if (server && engine==='chromium') {
+    // Reproduce WebKit completing consecutive startup seeks at the beginning
+    // of the stream. Keep the native player for the successful seek.
+    await page.addInitScript(()=>{
+      const mode=new URLSearchParams(location.search).get('simulateSeek');
+      if (!mode) return;
+      const proto=HTMLMediaElement.prototype;
+      const native=Object.getOwnPropertyDescriptor(proto,'currentTime');
+      window.seekAttempts=0;
+      Object.defineProperty(proto,'currentTime',{...native,set(value){
+        if (value!==13 || (++window.seekAttempts>2 && mode==='recover')) {
+          return native.set.call(this,value);
+        }
+        queueMicrotask(()=>{
+          this.dispatchEvent(new Event('seeked'));
+          if (mode==='user') this.dispatchEvent(new Event('pointerdown'));
+        });
+      }});
+    });
+    const moment=films[0].path+'?t=13&simulateSeek=';
+    await visit(moment+'recover');
+    await page.waitForFunction(()=>{
+      const v=document.querySelector('video');
+      return !v.seeking && v.currentTime===13 && v.paused;
+    },null,{timeout:10000});
+    assert.equal(await page.evaluate(()=>window.seekAttempts),3);
+    await visit(moment+'user');
+    await page.waitForFunction(()=>window.seekAttempts>0);
+    await page.waitForTimeout(350);
+    assert.equal(await page.evaluate(()=>window.seekAttempts),1);
+    await visit(moment+'stuck');
+    await page.waitForFunction(()=>document.querySelector('#playback').textContent.includes('0:13'),null,{timeout:10000});
+    assert.equal(await page.evaluate(()=>window.seekAttempts),4);
+    assert.equal(await page.locator('.transcript button').first().isEnabled(),true);
+    console.log('PASS • Shared timestamp recovers after two resets, yields to the viewer and stops on a persistent error.');
     // An unavailable video or caption host must leave a usable lesson.
     const lesson=films[0];
     await page.route(base+lesson.track,route=>route.abort());

@@ -93,15 +93,24 @@ if (video) {
     const t = params.get('t');
     if (!userSelected && params.getAll('t').length===1 && /^\d+$/.test(t) && Number(t)>0 && Number(t)<video.duration) {
       const target=Number(t);
-      // A newly opened media stream can report a completed first seek at
-      // zero. Retry once on the next frame, only before user interaction.
-      video.addEventListener('seeked',()=>{
-        if (video.currentTime>=0.25) return;
-        requestAnimationFrame(()=>{
-          if (!userSelected && !video.seeking && video.paused && video.currentTime<0.25) video.currentTime=target;
-        });
-      },{once:true});
-      video.currentTime=target;
+      // WebKit can finish multiple early seeks at zero while loading a
+      // stream. Allow the decoder time to settle and respect manual input.
+      const delays=[100,300,900];
+      const atStart=()=>!userSelected && video.paused && !video.error && video.currentTime<0.25;
+      function seekMoment(){
+        video.addEventListener('seeked',()=>{
+          if (!atStart()) return;
+          if (!delays.length) {
+            if (!status.textContent) status.textContent='Use the video controls to jump to '+time(target)+' or choose a transcript line below.';
+            return;
+          }
+          setTimeout(()=>{
+            if (atStart() && !video.seeking) seekMoment();
+          },delays.shift());
+        },{once:true});
+        video.currentTime=target;
+      }
+      seekMoment();
     }
     clock.textContent=time(seconds());
     share.hidden=false;
