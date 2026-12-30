@@ -80,8 +80,20 @@ try {
   await page.setViewportSize({width:320,height:720});await checkWidth();
   const row=pods[0].results.find(g=>g.turns>0 && g.turns<40 && g.winner && !g.fallback && !g.limited);
   assert.ok(row,'Choose a short reproducible game in pod one');
-  await page.getByRole('link',{name:String(row.seed),exact:true}).click();
-  await $('#seed').waitFor();
+  // A slow module must not leave a native form that submits the default deck
+  // and discards the selected seed before the URL is applied.
+  let release;
+  const gate=new Promise(resolve=>{release=resolve;});
+  await page.route('**/src/field/lab.js',async route=>{await gate;await route.continue();},{times:1});
+  try {
+    await page.getByRole('link',{name:String(row.seed),exact:true}).click({noWaitAfter:true});
+    await $('#lab').waitFor({state:'attached'});
+    assert.equal(await $('#lab').evaluate(el=>el.inert),true);
+    assert.equal(await $('.lab-loading').isVisible(),true);
+    assert.equal(await $('#lab [type=submit]').isVisible(),false);
+  } finally { release(); }
+  await $('#lab:not([inert]) #seed').waitFor();
+  assert.equal(await $('.lab-loading').count(),0);
   assert.equal(await $('#games').inputValue(),'1');
   assert.equal(await $('#seed').inputValue(),String(row.seed));
   assert.deepEqual(await page.locator('#deck, .rival').evaluateAll(elements=>elements.map(el=>el.value)),decks.slice(0,4).map(d=>d.slug));

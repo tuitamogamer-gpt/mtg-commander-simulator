@@ -15,7 +15,9 @@ const examples = {
   draw:'Calculate the chance of drawing a land, one of your answers or a specific card without replacement in a Commander game.',
 };
 function cardForm(decks, tool) {
-  return `<form class="lab-form" id="lab" novalidate>
+  return `<div class="lab-form">
+  <p class="lab-loading note" role="status">Loading deck settings… If the controls stay hidden, reload this page.</p>
+  <form id="lab" novalidate inert aria-busy="true">
     <div class="filters"><label>Built-in Commander deck<select id="deck" name="deck">${choose(decks,'draconic-destruction')}</select></label>
     ${tool==='benchmark'?'':'<button type="submit" class="action">'+({doctor:'Run Deck Doctor',trainer:'Deal seven',power:'Check power'})[tool]+' →</button>'}</div>
     <details class="paste"><summary>Use my own decklist</summary>
@@ -24,7 +26,7 @@ function cardForm(decks, tool) {
     <p class="note">The full catalog downloads on first use. Your pasted list stays in this tab. Nothing is added to My Library.</p>
     <div class="actions">${tool==='benchmark'?'':'<button class="action">Use pasted deck</button>'}<button type="button" data-clear>Clear list</button></div></details>
     ${tool==='benchmark'?benchControls(decks):''}
-  </form>
+  </form></div>
   <div class="run-status"><p id="lab-note" role="status" aria-live="polite"></p><button id="cancel" hidden>Stop</button></div>
   ${tool==='benchmark' ? `<div class="slow-turn sheet" id="slow-turn" hidden><p id="slow-note" role="status"></p><button type="button" id="wait-longer">Keep running without a time limit</button></div>
   <div class="slow-turn sheet" id="paused-run" hidden>

@@ -288,4 +288,7 @@ paste.ontoggle=()=>{
     status.textContent=copyTable ? 'Paste a supported list and choose Start simulation. Custom lists cannot be shared by URL.' : 'Paste the list and choose Use pasted deck.';
   } else status.textContent='';
 };
+// The static defaults must stay inactive until the link has selected all four seats.
+busy(false);
+get('.lab-loading')?.remove();
 if (tool!=='benchmark') void analyze(true);

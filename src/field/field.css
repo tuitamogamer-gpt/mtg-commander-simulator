@@ -281,6 +281,10 @@ td{font-variant-numeric:tabular-nums}
 .lab-intro{margin:36px 0 26px}
 .lab-intro h1{margin:7px 0 13px;font-size:clamp(37px,5vw,65px)}
 .lab-form,.calculators,.run-status,#report:not(:empty){margin-bottom:28px}
+.lab-form{position:relative}
+.lab-loading{position:absolute;inset:0 0 auto;margin:0}
+.lab-loading + #lab{visibility:hidden}
+@media (scripting:none){.lab-form{display:none}}
 .lab-form .filters{max-width:790px}
 .paste{max-width:790px}
 .paste .actions{margin:10px 0 17px}
