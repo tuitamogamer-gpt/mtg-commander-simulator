@@ -25,6 +25,13 @@ const ship = async (width, js = true) => {
   });
   page.setDefaultTimeout(20000);
   page.on('pageerror', error => errors.push(error.message));
+  page.on('websocket', () => errors.push('Unexpected room connection during guide check'));
+  page.on('request', request => {
+    const { pathname } = new URL(request.url());
+    if (pathname.startsWith('/api/') && !['GET','HEAD'].includes(request.method())) {
+      errors.push('Unexpected API write during guide check: ' + pathname);
+    }
+  });
   page.on('response', response => {
     if (response.status() >= 400) errors.push(`${response.status()} ${response.url()}`);
   });
@@ -244,6 +251,33 @@ async function sampleDeck() {
   console.log('PASS deck copy, download, manual fallback, 99-card rejection, 100-card validation and table review');
 }
 
+// Reaching setup never establishes that hosted room storage is available.
+// Check both the normal shortcut and the explicit choice during an outage.
+async function liveGuide(p, simulateOutage = false) {
+  if (simulateOutage) {
+    assert.ok(!live);
+    await p.route(url => url.pathname === '/api/ws' && url.searchParams.get('availability') === '1',
+      route => route.fulfill({json:{service:'commander-live', available:false}}));
+  }
+  await visit(p,'/?open=live');
+  const panel = p.locator('.pod-panel[open]');
+  await shown(p,'.deckentry:visible, .pod-panel[open] [data-setup]');
+  const offered = await panel.isVisible();
+  if (!live) assert.equal(offered, simulateOutage);
+  if (offered) {
+    assert.equal(await p.locator('.mainmenu').first().getAttribute('data-live-status'), 'offline');
+    assert.match(await panel.innerText(), /Live rooms are temporarily unavailable/);
+    assert.ok(await panel.locator('[data-solo]').isVisible());
+    assert.ok(await panel.locator('[data-retry]').isVisible());
+    assert.equal(await p.locator('.deckentry:visible').count(), 0);
+    await panel.getByRole('button', {name:'Open setup anyway'}).click();
+  }
+  await shown(p,'.deckentry');
+  assert.ok(!new URL(p.url()).searchParams.has('open'));
+  assert.equal(await p.evaluate(() => !!window._game), false);
+  console.log('PASS Live guide reached setup' + (offered ? ' after the unavailable-room prompt' : ' directly'));
+}
+
 async function practice() {
   const p = await ship(1280);
   await visit(p,'/guides/combat/');
@@ -260,7 +294,6 @@ async function practice() {
     ['/?practice=turns&trial=Blight+Curse','.tt-picker'],
     ['/?open=solo&utm_source=example','.mainmenu-onboarding'],
     ['/?open=adventure','.solo-adventure'],
-    ['/?open=live','.deckentry'],
     ['/?format=standard','.std-primary'],
   ]) {
     await visit(p,path);
@@ -269,6 +302,8 @@ async function practice() {
     if (path.includes('utm_source')) assert.equal(new URL(p.url()).searchParams.get('utm_source'),'example');
     assert.equal(await p.evaluate(() => !!window._game), false);
   }
+  await liveGuide(p);
+  if (!live) await liveGuide(p, true);
   await p.close();
   console.log('PASS lethal and surviving blocks, practice precedence, Solo, adventure, Live setup and Standard');
 }
