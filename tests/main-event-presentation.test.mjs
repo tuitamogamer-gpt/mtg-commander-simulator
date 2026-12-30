@@ -5,7 +5,7 @@ import vm from 'node:vm';
 import { loadEngine } from './helpers/load-engine.mjs';
 
 const M = loadEngine();
-const source = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8');
+const source = readFileSync(new URL('../src/modules/main.js', import.meta.url), 'utf8').replaceAll('\r\n', '\n');
 
 // Mount the same observer that startGame passes to the engine. Keep the real
 // card move and match completion. Only the browser and account are doubled.
