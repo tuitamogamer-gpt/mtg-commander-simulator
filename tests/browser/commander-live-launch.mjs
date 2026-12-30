@@ -173,9 +173,9 @@ try {
   check('private guest decision crosses WebSockets and plays an imported Forest on the host battlefield');
 
   const originalSeat = latest('guest').you;
-  const revision = latest('guest').revision;
+  const beforeGuestReload = latest('guest').revision;
   await guest.reload({ waitUntil: 'domcontentloaded' });
-  await until(() => latest('guest')?.revision > revision && latest('guest')?.you === originalSeat && latest('guest')?.seats[originalSeat]?.connected, 'guest reconnects into the same seat', 120000);
+  await until(() => latest('guest')?.revision > beforeGuestReload && latest('guest')?.you === originalSeat && latest('guest')?.seats[originalSeat]?.connected, 'guest reconnects into the same seat', 120000);
   await until(() => latest('guest')?.phase === 'running', 'room resumes automatically after guest reconnects');
   assert.equal(latest('guest').seats[originalSeat].deckRecord.name, guestDeck);
   await until(async () => {
@@ -185,14 +185,22 @@ try {
   }, 'guest pending decision is available after resume');
   const resumedDecision = latest('guest').pendingDecision.id;
   if (server) {
-    const revision = latest('host').revision;
+    // The two sockets can receive the same recovery in either order. Wait for
+    // the host to see it before starting a separate host disconnect.
+    const guestRecovery = latest('guest').revision;
+    await until(() => latest('host')?.revision >= guestRecovery && latest('host').phase === 'running',
+      'host observes guest recovery');
+    const hostResumesSince = revision => frames.get('host').filter(message =>
+      message.view?.revision > revision && message.view.lastEvent?.type === 'resume');
+    assert.equal(hostResumesSince(beforeGuestReload).length, 1, 'guest recovery resumes once');
+    const beforeHostDisconnect = latest('host').revision;
     const hostClient = [...server.commanderLive.clients].find(client => client.mayCreate);
     hostClient.ws.close(1012, 'Test socket replacement');
     await until(() => latest('guest').phase === 'paused' && !latest('guest').seats[0].connected, 'guest sees host disconnect');
-    await until(() => latest('host').revision > revision && ['host', 'guest'].every(name =>
+    await until(() => latest('host').revision > beforeHostDisconnect && ['host', 'guest'].every(name =>
       latest(name).phase === 'running' && latest(name).seats.every(seat => seat.connected)), 'original host automatically resumes');
     assert.equal(latest('guest').pendingDecision.id, resumedDecision);
-    assert.equal(frames.get('host').filter(message => message.view?.revision > revision && message.view.lastEvent?.type === 'resume').length, 1);
+    assert.equal(hostResumesSince(beforeHostDisconnect).length, 1, 'host recovery resumes once');
     check('a host socket replacement automatically resumes exactly once and preserves the pending decision');
   }
   assert.equal(await clickVisible(guest, /^(Continue|End turn|Proceed|No attacks|No blocks)/), true);
