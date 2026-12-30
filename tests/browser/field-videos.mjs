@@ -48,7 +48,10 @@ try{
     assert.equal(data.poster,f.poster);
     assert.equal(data.src,f.source);
     assert.equal(data.caps,f.series?'hidden':'showing');
-    const cc=page.getByRole('button',{name:f.series?'Additional English captions':'English captions',exact:true});
+    const ccLabel=f.series?'Additional English captions':'English captions';
+    const cc=page.getByRole('button',{name:ccLabel,exact:true});
+    assert.equal(await cc.evaluate(node=>node.firstChild.textContent.trim()),ccLabel);
+    assert.equal(await cc.locator('span').getAttribute('aria-hidden'),'true');
     assert.equal(await cc.getAttribute('aria-pressed'),String(!f.series));
     await cc.click();
     assert.equal(await cc.getAttribute('aria-pressed'),String(!!f.series));

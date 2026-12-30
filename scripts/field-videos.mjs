@@ -76,7 +76,7 @@ export function filmPages(add) {
       ${f.slug==='play-with-friends'?'<p class="note">Live is in beta. If the server is unavailable, you can still practice against AI.</p>':''}
       <div class="actions">${action(f.url,f.label)}<button id="share-moment" hidden type="button">Copy link at <span>0:00</span></button>${href('/guides/'+f.guide+'/','Read the guide →')}</div>
       <p role="status" class="note" id="playback"></p>
-      <div class="media-links"><button type="button" aria-label="${f.series?'Additional English captions':'English captions'}" aria-pressed="${!f.series}" id="video-cc" hidden>${f.series?'Extra CC':'CC'} <span>${f.series?'off':'on'}</span></button>${href(f.source,'Open MP4')}${href(f.track,'English captions (VTT)')}${href('#transcript','Read transcript')}</div></div>
+      <div class="media-links"><button type="button" aria-pressed="${!f.series}" id="video-cc" hidden>${f.series?'Additional English captions':'English captions'} <span aria-hidden="true">${f.series?'off':'on'}</span></button>${href(f.source,'Open MP4')}${href(f.track,'English captions (VTT)')}${href('#transcript','Read transcript')}</div></div>
       <section class="text-block" id="transcript"><h2>Transcript</h2><p>Choose a timestamp to play from that point.</p>
       <ol class="transcript">${f.cues.map(c=>`<li><button data-seconds="${c.start}" aria-label="Play at ${time(c.start)}">${time(c.start)}</button><span>${e(c.text)}</span></li>`).join('\n')}</ol>
       ${links([['/videos/','All 12 videos'],['/guides/','Player guides'],['/challenges/','Try a practice board']])}</section></article>`}));
