@@ -14,3 +14,10 @@
 /guides/media/*.mp4 binary
 /guides/images/*.jpg binary
 /guides/media/*.vtt text eol=lf
+/press/series/*.mp4 binary
+/press/series/*.jpg binary
+/press/series/*.vtt text eol=lf
+/press/*.zip binary
+/assets/field/**/*.jpg binary
+/assets/field/benchmark.csv text eol=lf
+/scripts/local-live.cmd text eol=crlf

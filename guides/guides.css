@@ -130,6 +130,7 @@ figcaption { font-size: .82rem; line-height: 1.55; color: var(--muted); margin-t
 .video-library time { font-size: .86rem; color: var(--copy); font-variant-numeric: tabular-nums; }
 .short-lesson { width: min(100%, 324px); justify-self: center; }
 .short-lesson, .movie[id] { scroll-margin-top: 22px; }
+.short-lesson .watch-times { display: inline-flex; align-items: center; min-height: 44px; font-size: .92rem; }
 .short-lesson .play-film img, .short-lesson video { aspect-ratio: 9 / 16; }
 .short-lesson .movie figcaption { justify-content: flex-start; column-gap: 1em; }
 .short-lesson figcaption > a { font-weight: 750; }

@@ -1,8 +1,9 @@
 import { build } from 'esbuild';
+import { communityEnabled } from '../server/community-config.js';
 import { gzipSync } from 'node:zlib';
 import { readBatchModule } from './oracle-batch-file.mjs';
 import { lobbyRules, compactCSS } from './lobby-styles.mjs';
-import { cp, mkdir, readFile, writeFile, rm, realpath } from 'node:fs/promises';
+import { cp, mkdir, readFile, readdir, writeFile, rm, realpath } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve, basename } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -22,7 +23,8 @@ await rm(output, { recursive: true });
 await mkdir(bundle, { recursive: true });
 await cp('src', resolve(output, 'src'), {recursive: true});
 await cp('assets', resolve(output, 'assets'), {recursive: true});
-for (const path of ['guides', 'robots.txt', 'sitemap.xml', '404.html']) {
+const sections = ['guides','decks','compare','videos','tools','learn','challenges','news','roadmap','press','privacy'];
+for (const path of [...sections, 'robots.txt', 'sitemap.xml', '404.html']) {
   await cp(path, resolve(output, path), {recursive: true});
 }
 
@@ -49,6 +51,17 @@ const catalog = 'export const base = import.meta.url;\nexport const packs = ' + 
 const fullFile = 'catalog-' + hash(catalog) + '.js';
 await writeFile(resolve(bundle, fullFile), catalog);
 
+// On-demand Deck Doctor / AI batch worker, in a separate JS realm. Share
+// the same on-demand Oracle manifest without a second full catalog bundle.
+await build({
+  entryPoints: ['src/field/engine-worker.js'], bundle:true, format:'esm',
+  outfile:resolve(output,'src/field/engine-worker.js'), target:'es2022', charset:'utf8',
+  minifyWhitespace:true, keepNames:true, treeShaking:false,
+  plugins:[{name:'worker-catalog',setup(builder) {
+    builder.onResolve({ filter:/oracle-catalog-full\.js$/ }, () => ({ path:'../../bundle/'+fullFile,external:true }));
+  }}],
+});
+
 // One shared module graph, with separate, on-demand data and rules chunks.
 // Keep names and syntax intact: the engine uses function names in diagnostics.
 const result = await build({
@@ -67,6 +80,15 @@ const entryInfo = name => {
 };
 const entry = name => './bundle/' + basename(entryInfo(name)[0]);
 let html = (await read('index.html')).replace('./src/public-entry.js', entry('public-entry.js'));
+
+// Optional public URL-prefix property proof. Never include a service key
+// or a credential file in the client build.
+const proof = process.env.GOOGLE_SITE_VERIFICATION?.trim();
+if (proof) {
+  if (!/^[a-zA-Z0-9_-]{12,200}$/.test(proof))
+    throw new Error('GOOGLE_SITE_VERIFICATION must contain only the verification token.');
+  html = html.replace('</head>', '<meta name="google-site-verification" content="' + proof + '">\n</head>');
+}
 
 // Fetch only the shell's static imports in parallel with its entry module.
 // Dynamic imports include the rules and game data. Keep those on demand.
@@ -99,6 +121,21 @@ for (const group of [links.slice(0,split), links.slice(split+1)]) {
   const tag = `<link rel="stylesheet" href="./bundle/${name}" media="print" onload="this.media='all'">`;
   for (const [i, match] of group.entries()) {
     html = html.replace(match[0], i ? '' : tag);
+  }
+}
+// Paused services must not invite requests or create a browser alias.
+// Apply the same switch to the home page, original guides and all new pages.
+if (!communityEnabled(process.env)) {
+  const mark = source => source.replace('</head>', '<meta name="mtg-community" content="paused">\n</head>');
+  html = mark(html);
+  for (const section of sections) {
+    const dir = resolve(output,section);
+    for (const file of await readdir(dir,{recursive:true,withFileTypes:true})) {
+      if (file.isFile() && file.name === 'index.html') {
+        const path = resolve(file.parentPath,file.name);
+        await writeFile(path,mark(await read(path)));
+      }
+    }
   }
 }
 await writeFile(resolve(output,'index.html'), html);

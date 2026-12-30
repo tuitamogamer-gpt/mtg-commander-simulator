@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f1b">
+<title>MTG Draw Probability Calculator | MTG Pod</title>
+<meta name="description" content="Calculate the chance of drawing a land, one of your answers or a specific card without replacement in a Commander game.">
+<meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1">
+<link rel="canonical" href="https://www.mtgpod.xyz/tools/draw-probability/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MTG Pod">
+<meta property="og:title" content="MTG Draw Probability Calculator | MTG Pod">
+<meta property="og:description" content="Calculate the chance of drawing a land, one of your answers or a specific card without replacement in a Commander game.">
+<meta property="og:url" content="https://www.mtgpod.xyz/tools/draw-probability/">
+<meta property="og:image" content="https://www.mtgpod.xyz/assets/field/pages/tools--draw-probability.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="MTG Draw Probability Calculator · MTG Pod">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="MTG Draw Probability Calculator | MTG Pod">
+<meta name="twitter:description" content="Calculate the chance of drawing a land, one of your answers or a specific card without replacement in a Commander game.">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/field/pages/tools--draw-probability.jpg">
+<link rel="icon" href="/assets/menu/pod-mark.svg">
+<link rel="stylesheet" href="/src/field/field.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://www.mtgpod.xyz/tools/draw-probability/#page","url":"https://www.mtgpod.xyz/tools/draw-probability/","name":"MTG Draw Probability Calculator","description":"Calculate the chance of drawing a land, one of your answers or a specific card without replacement in a Commander game.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"MTG Pod","url":"https://www.mtgpod.xyz/"},"breadcrumb":{"@id":"https://www.mtgpod.xyz/tools/draw-probability/#trail"}},{"@type":"BreadcrumbList","@id":"https://www.mtgpod.xyz/tools/draw-probability/#trail","itemListElement":[{"@type":"ListItem","position":1,"name":"MTG Pod","item":"https://www.mtgpod.xyz/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://www.mtgpod.xyz/tools/"},{"@type":"ListItem","position":3,"name":"Draw Probability","item":"https://www.mtgpod.xyz/tools/draw-probability/"}]}]}</script>
+<script type="module" src="/src/field/shell.js"></script>
+<script type="module" src="/src/field/calculators.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap"><a class="brand" href="/" aria-label="MTG Pod home"><img src="/assets/menu/pod-mark.svg" alt="" width="34" height="38"><span>MTG <i>Pod</i></span></a>
+<nav aria-label="Explore"><a href="/decks/">Decks</a><a href="/compare/">Compare</a><a href="/tools/" aria-current="true">Tools</a><a href="/learn/">Learn</a><a href="/videos/">Videos</a><a href="/challenges/">Challenges</a></nav>
+<a class="action" href="/?open=solo">Play solo →</a></div></header>
+<main id="main" tabindex="-1" class="wrap">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">MTG Pod</a> <span>/</span> <a href="/tools/">Tools</a> <span>/</span> <span aria-current="page">Draw Probability</span></nav>
+<nav class="toolnav" aria-label="Practice tools"><a href="/tools/" data-tool="doctor">Deck Doctor</a><a href="/tools/mulligan-trainer/" data-tool="trainer">Mulligan Trainer</a><a href="/tools/commander-power-level/" data-tool="power">Commander Power Level</a><a href="/tools/benchmark/" data-tool="benchmark">Deck Benchmark</a><a href="/tools/mana-base-calculator/" data-tool="mana">Mana Base Calculator</a><a href="/tools/draw-probability/" data-tool="draw" aria-current="page">Draw Probability</a></nav>
+      <header class="lab-intro"><span class="eyebrow">Commander tools</span><h1>Draw Probability</h1><p class="lead">Calculate the chance of drawing a land, one of your answers or a specific card without replacement in a Commander game.</p></header>
+      <noscript><p class="callout">Enable JavaScript to use this tool. You can still read every list and strategy in the <a href="/decks/">deck library</a>.</p></noscript>
+      <div class="split calculators"><form id="calc" class="sheet">
+
+    <div class="fields"><label>Unseen cards<input type="number" required id="size" name="size" step="1" min="1" max="1000" value="92"></label>
+    <label>Cards that count<input type="number" required id="hits" name="hits" step="1" min="0" max="1000" value="8"></label>
+    <label>Cards to draw<input type="number" required id="draws" name="draws" step="1" min="0" max="1000" value="3"></label><label>At least this many hits<input type="number" required id="target" name="target" step="1" min="1" max="1000" value="1"></label>
+    </div>
+    <div class="actions"><button class="action">Calculate</button><button type="reset">Reset</button></div>
+    <p class="note">Remove known cards first. If your opening seven includes two of ten answers, enter 92 unseen cards and eight remaining answers.</p>
+    </form>
+    <div><div id="math" role="status" aria-live="polite"></div><button id="share-calc" type="button">Copy calculation link</button><p role="status" id="copy-note"></p></div></div>
+    <section class="text-block"><h2>How to use the odds</h2>
+    <p>Choose a group of cards that all solve the same problem. Count each card once, even if it fits two roles. A card already in your hand cannot be one of the unseen hits.</p>
+    <p>The calculation samples without replacement using the hypergeometric distribution. It assumes a random library, with no extra draws, searches, mulligans or top-deck manipulation. For example, a single specific card in 99 has a 7 in 99 chance to appear in the first seven, about 7.07%.</p></section>
+
+
+      <section class="more"><h2>Keep exploring</h2><a href="/decks/">Browse the deck library →</a><a href="/learn/playtest-commander-deck-online/">Plan a playtest →</a><a href="/guides/import-deck/">Import a list →</a></section>
+</main>
+<footer class="sitefoot"><div class="wrap"><a class="brand" href="/" aria-label="MTG Pod home"><img src="/assets/menu/pod-mark.svg" alt="" width="34" height="38"><span>MTG <i>Pod</i></span></a><nav aria-label="More from MTG Pod"><a href="/guides/">How to play</a><a href="/learn/glossary/">Rules glossary</a><a href="/news/">What’s new</a><a href="/roadmap/">Roadmap</a><a href="/press/">Press kit</a><a href="/privacy/">Privacy</a><a href="#top">Back to top ↑</a></nav>
+<p>MTG Pod is an unofficial, free fan project. Commander Simulator is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy">Wizards Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data and images via Scryfall.</p></div></footer>
+<script type="application/json" id="page-data">{"tool":"draw"}</script>
+</body>
+</html>

@@ -111,7 +111,53 @@ try {
   check('host sees readiness, open seats, actual commanders and a disabled start until ready');
   await page.screenshot({ path: `${out}/desktop-lobby.png`, fullPage: true, mask: [page.locator('.online-invite b')], maskColor: '#1a222b' });
 
+  const qr = page.locator('.online-qr');
+  assert.equal(await qr.locator('canvas').count(), 0);
+  assert.equal(await page.evaluate(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('qrcode-generator'))), false);
+  const qrRequests=[];
+  const visiting=req=>qrRequests.push(req.url());
+  page.on('request',visiting);
+  await qr.locator('summary').press('Enter');
+  await qr.locator('canvas').waitFor();
+  page.off('request',visiting);
+  assert.deepEqual(qrRequests,[new URL('/src/vendor/qrcode-generator.js',url).href]);
+  const codeUrl = await page.locator('.online-invite-copy b').textContent();
+  assert.equal(codeUrl,new URL('/?room=qa-invite&players=4',url).href);
+  assert.equal(await qr.locator('canvas').evaluate(canvas=>canvas.width===canvas.height && canvas.width>200), true);
+  if (process.env.QR_READER_MODULE) {
+    const {default:read}=await import(process.env.QR_READER_MODULE);
+    const {width, pixels}=await qr.locator('canvas').evaluate(canvas=>{
+      const side=Math.round(canvas.getBoundingClientRect().width);
+      const image=document.createElement('canvas');
+      image.width=image.height=side;
+      const context=image.getContext('2d');
+      context.imageSmoothingEnabled=false;
+      context.drawImage(canvas,0,0,side,side);
+      return {width:side,pixels:Array.from(context.getImageData(0,0,side,side).data)};
+    });
+    assert.equal(read(Uint8ClampedArray.from(pixels),width,width)?.data,codeUrl,'independent phone-size decode');
+  }
+  await qr.screenshot({path:out+'/host-code.png'});
+  await page.evaluate(()=>window.lobby.render());
+  assert.equal(await qr.getAttribute('open'),'');
+  await qr.locator('summary').press('Enter');
+  const rejected = await page.evaluate(()=>{
+    const parent=document.createElement('div');
+    for (const tail of ['&code=12345678','&_vercel_share=demo','&players=9','&players=2&players=3','&room=other','#tabs'])
+      window.lobby.addInviteCode(parent,location.origin+'/?room=qa'+tail);
+    window.lobby.addInviteCode(parent,'https://example.org/?room=qa');
+    window.lobby.addInviteCode(parent,location.origin+'/elsewhere?room=qa');
+    const marker=document.createElement('meta');
+    marker.name='mtg-build'; marker.content='local-live';document.head.appendChild(marker);
+    window.lobby.addInviteCode(parent,location.origin+'/?room=qa&players=3');
+    marker.remove();
+    return parent.childElementCount;
+  });
+  assert.equal(rejected,0);
+  check('the QR panel loads locally, persists while the room updates and omits protected, mixed and loopback-only invites');
+
   await mount(guestPage, { guest: true });
+  assert.equal(await guestPage.locator('.online-qr').count(),0);
   const combatToggle = client => client.locator('[data-combat-animation-toggle]');
   const publicState = client => client.evaluate(() => JSON.stringify({ room: window.room, calls: window.calls }));
   assert.equal(await combatToggle(page).isChecked(), true);

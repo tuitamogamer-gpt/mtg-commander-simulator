@@ -77,6 +77,7 @@
 <link rel="preload" href="/assets/fonts/spectral-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/assets/menu/harbor-1280.webp" type="image/webp" media="(max-width: 780px)" fetchpriority="high">
 <link rel="stylesheet" href="/guides/guides.css">
+<script type="module" src="/guides/usage.js"></script>
 <script defer src="/guides/guides.js"></script>
 </head>
 <body class="how-to-play">
@@ -100,7 +101,7 @@
         <h1>How to play <em>Commander</em></h1>
         <p>You have three lands, two cheap artifacts and a Dragon deck. Walk through your first turn, then play the very same hand against three AI opponents.</p>
         <a class="primary" href="/?match=1.0.1509.31.28.29.32">Preview this hand <span aria-hidden="true">→</span></a>
-        <small>Opening the preview is safe. Starting a match uses your Solo save slot.</small>
+        <small>Preview the hand, then choose Play without saving to keep your current Solo game.</small>
       </div>
       <figure class="movie" id="walkthrough">
         <a class="play-film" href="/guides/media/first-turn.mp4" aria-label="Play video 1:19 · How to play Commander tutorial">
@@ -108,7 +109,7 @@
           <span>Play video <b>1:19</b></span>
         </a>
         <template><video aria-label="How to play Commander tutorial" controls playsinline preload="none" poster="/guides/images/first-turn-poster.jpg" width="1280" height="720" src="/guides/media/first-turn.mp4"><track kind="captions" label="English" srclang="en" src="/guides/media/first-turn.vtt" default></video></template>
-        <figcaption>Watch the walkthrough <span><span class="caption-language">English</span> · <a href="#transcript" aria-label="Transcript for the first turn">Transcript</a></span></figcaption>
+        <figcaption><a href="/videos/first-turn/" aria-label="Watch the walkthrough with timestamps · First turn">Watch the walkthrough ↗</a> <span><span class="caption-language">English</span> · <a href="#transcript" aria-label="Transcript for the first turn">Transcript</a></span></figcaption>
       </figure>
     </div>
   </div>
@@ -137,14 +138,14 @@
           <span>Play video <b>2:07</b></span>
         </a>
         <template><video aria-label="Commander rules for beginners" controls playsinline preload="none" poster="/guides/images/commander-basics-poster.jpg" width="1280" height="720" src="/guides/media/commander-basics.mp4"><track kind="captions" label="English" srclang="en" src="/guides/media/commander-basics.vtt" default></video></template>
-        <figcaption>Commander basics <span><span class="caption-language">English</span> · <a href="#rules-transcript" aria-label="Transcript for Commander rules for beginners">Transcript</a></span></figcaption>
+        <figcaption><a href="/videos/commander-basics/" aria-label="Commander basics · Watch with timestamps">Commander basics ↗</a> <span><span class="caption-language">English</span> · <a href="#rules-transcript" aria-label="Transcript for Commander rules for beginners">Transcript</a></span></figcaption>
       </figure>
 <details class="transcript" id="rules-transcript"><summary>Commander basics transcript</summary><p>You start with forty life. Can two attacks from this Dragon knock you out? Let’s play Commander. Four players share a table. The last one left wins.</p><p>Choose a commander and ninety-nine other cards. Here, our commander is Atarka, World Render. For this deck, stick to red, green and colorless cards. Check each card’s color identity. Atarka starts in the command zone. Casting her from there costs seven mana the first time. Each previous cast from there adds two more mana. That extra cost is called commander tax.</p><p>Draw seven cards. Keep a hand with lands and something you can cast early. On your turn, untap your cards. Handle upkeep effects, then draw. In your main phase, play a land. You normally get one land drop each turn.</p><p>Tap a Forest to make one green mana. Tapping turns the card sideways. You can spend that mana to cast Sol Ring. Once it resolves, tap it for two colorless mana. Now you can cast Arcane Signet. That’s two spells from a single land drop.</p><p>On a later turn, take a look at Drumhunter. The top right shows what you pay. One green mana, plus three more of any type. The total is four.</p><p>Casting a spell puts it on the stack. Players can respond before it resolves. If Drumhunter resolves, it enters the battlefield. See the two numbers at the bottom? Two power usually deals two damage in combat. With two toughness, two damage can kill it.</p><p>A creature usually waits a turn before it can attack. Haste lets it attack sooner. In combat, choose who to attack. Defenders can block with eligible untapped creatures. Then you get another main phase. Use any remaining plays before you end your turn.</p><p>Back to our Dragon. Atarka attacks, and her ability gives her double strike. With no blockers or other effects, she deals six damage twice. That’s twelve. Another attack like that makes twenty-four. Your opponent still has sixteen life. But twenty-one combat damage from the same commander is enough to eliminate that player.</p><p>Try the opening hand in MTG Pod. Which land gets both artifacts into play?</p></details>
       </section>
       <section id="keep">
         <h2>Start with the same seven</h2>
         <p class="sheet-link"><a href="/guides/print/player-sheet.pdf" download>Download the first-turn sheet</a> <span>PDF · 1 page</span></p>
-        <p><a href="/?match=1.0.1509.31.28.29.32">Preview the four-player Quick match</a>. Leave the lineup and difficulty unchanged. Select <strong>Start match</strong>. If you see <strong>Replace save &amp; play</strong>, close the preview to keep your current Solo game. You can still follow along here.</p>
+        <p><a href="/?match=1.0.1509.31.28.29.32">Preview the four-player Quick match</a>. Leave the lineup and difficulty unchanged. Choose <strong>Play without saving</strong> to follow along without changing your Solo autosave. To continue this match later, use <strong>Start match</strong>. If it says <strong>Replace save &amp; play</strong>, you can first <a href="/guides/practice/#saves">copy the current game to a device slot</a>.</p>
 <figure><img src="/guides/images/opening-hand.jpg" width="1280" height="800" loading="lazy" alt="The opening seven with Keep, Mulligan and Solo Coach below the hand."><figcaption>Draconic Destruction against First Flight, Grave Danger and Token Triumph. You play first.</figcaption></figure>
 <p>You drew Mountain, Drumhunter, Cinder Glade, Sol Ring, Clan Defiance, Arcane Signet and Forest. You have both colors, land drops for the next few turns and two ways to make extra mana. Choose <strong>Keep</strong>.</p>
 <p>With a weaker hand, <strong>Mulligan</strong> deals another seven. The first redraw is free in MTG Pod Commander. Each extra redraw means putting one more card on the bottom of your library when you keep. Try <strong>Check hand</strong> for a second opinion from Solo Coach.</p>
@@ -174,7 +175,7 @@
 <p>For the tabletop rules, see the <a href="https://magic.wizards.com/en/formats/commander">official Commander format guide</a> and <a href="https://magic.wizards.com/en/how-to-play">Magic basics</a>.</p>
       </section>
       <details class="transcript" id="transcript"><summary>First turn transcript</summary><p>Which land would you play first? This hand can cast two spells on turn one. Open the practice link in the guide. It sets up a Quick match with three AI opponents. Leave the decks as they are. Choose Start match only if your Solo save slot is free to use.</p><p>You're playing Draconic Destruction. Here's your opening seven. I'd keep. We have three lands, Sol Ring and Arcane Signet. When your first main phase begins, select the plays count or press P.</p><p>You can play one land this turn. Cinder Glade looks tempting. It makes either color. But it enters tapped unless you already control two basic lands. Here, it buys you nothing this turn. Let's try the same hand with Forest. Select Play land beside it. Mountain works too.</p><p>Open your plays again. Choose Cast beside Sol Ring. Automatic payment taps the Forest. Once it resolves, Sol Ring can tap for two colorless mana. Open plays one more time. Spend both mana to cast Arcane Signet.</p><p>You now have a land and two artifacts. The Signet can make red or green mana. Choose Continue to combat. With no creatures to attack, you can move on to End turn. Next turn, play Mountain. If everything survives, you'll have five mana available.</p><p>Try this hand yourself in MTG Pod. What would you cast on turn two?</p></details>
-      <div class="repeat"><a class="primary" href="/?match=1.0.1509.31.28.29.32">Preview this hand <span aria-hidden="true">→</span></a><p>Opening the preview is safe. Starting a match uses your Solo save slot.</p></div>
+      <div class="repeat"><a class="primary" href="/?match=1.0.1509.31.28.29.32">Preview this hand <span aria-hidden="true">→</span></a><p>Preview the hand, then choose Play without saving to keep your current Solo game.</p></div>
     </article>
   </div>
   <section class="directory wrap related"><h2>Keep learning</h2>
@@ -186,7 +187,7 @@
 </main>
 <footer class="foot">
   <div class="wrap">
-    <nav aria-label="Footer"><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
+    <nav aria-label="Footer"><a href="/videos/">Videos</a><a href="/decks/">Deck guides</a><a href="/tools/">Tools</a><a href="/learn/">Learn</a><a href="/challenges/">Challenges</a><a href="/privacy/">Privacy &amp; counts</a><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
     <p>MTG Pod is an unofficial, free fan project. Card data and images via <a href="https://scryfall.com/">Scryfall</a>. No approval or endorsement by Wizards of the Coast. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. <a href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</a></p>
   </div>
 </footer>

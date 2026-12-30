@@ -99,6 +99,36 @@ function readLocalRecovery(ownerId) {
   }
 }
 
+// Four named local positions are independent of the automatic recovery and
+// the single cloud checkpoint. A slot can only be replaced by the revision
+// the player saw. Re-check identity and revision after async catalog loads.
+const positionCount = 4;
+function positionKey(ownerId, index) {
+  if (!ownerId || ownerId !== recoveryOwner() || !Number.isInteger(index) || index < 0 || index >= positionCount)
+    throw new Error('Select a position for the current profile.');
+  return 'mtg-solo-position/v1/' + encodeURIComponent(ownerId) + '/' + index;
+}
+function readPosition(ownerId, index) {
+  const key = positionKey(ownerId, index);
+  const raw = localStorage.getItem(key);
+  if (raw === null) return { ownerId, index, revision: null };
+  try {
+    if (utf8Bytes(raw) > MAX_LOCAL_SAVE_BYTES + 2000) throw new Error();
+    const entry = JSON.parse(raw);
+    if (entry.ownerId !== ownerId || entry.index !== index || typeof entry.name !== 'string'
+      || !entry.revision || typeof entry.revision !== 'string' || entry.revision.length > 128) throw new Error();
+    return { ownerId, index, name: entry.name.slice(0, 48), revision: entry.revision,
+      updatedAt: entry.updatedAt, save: recoverySave(entry.save) };
+  } catch {
+    throw new Error('This position is damaged. The original autosave is separate.');
+  }
+}
+function checkPosition(ref) {
+  const { ownerId, index, revision } = ref;
+  const current = readPosition(ownerId, index);
+  if (current.revision !== revision) throw new Error('This position changed. Reopen Saved games before continuing.');
+  return current;
+}
 function clearLocalRecoveryRecord(ownerId, condition = {}) {
   try {
     if (!condition || typeof condition !== 'object' || Array.isArray(condition))
@@ -269,6 +299,10 @@ function closeModal() {
 }
 
 function modalShell(view) {
+  if (document.querySelector('meta[name="mtg-build"]')?.content === 'local-live') {
+    alert('Local Live uses temporary guest seats. Accounts are available on the main MTG Pod website.');
+    return;
+  }
   closeModal();
   const overlay = document.createElement('div');
   overlay.className = 'account-overlay';
@@ -470,9 +504,12 @@ function renderEntry() {
       tools.appendChild(button);
     }
     button.disabled = state.loading;
-    button.innerHTML = state.loading ? '<i></i><span>Profile</span>' : state.user
+    const content = state.loading ? '<i></i><span>Profile</span>' : state.user
       ? `<i>${esc(state.user.displayName.slice(0, 1).toUpperCase())}</i><span>${esc(state.user.displayName)}</span>`
       : '<svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span>Sign in</span>';
+    // pagehide saves recovery too. Keep the existing SVG in place so leaving
+    // a game never starts a redundant icon request during navigation.
+    if (button.innerHTML !== content) button.innerHTML = content;
     button.setAttribute('aria-label', state.user ? 'Profile of ' + state.user.displayName : 'Sign in');
     button.onclick = () => modalShell(state.user ? 'profile' : 'login');
   }
@@ -636,6 +673,38 @@ const api = {
   render() { renderEntry(); },
   setGameLoader(loader) { gameLoader = loader; renderEntry(); },
   onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+  devicePositions() {
+    const ownerId = recoveryOwner();
+    if (!ownerId) return [];
+    return Array.from({ length: positionCount }, (_, index) => {
+      try { return readPosition(ownerId, index); }
+      catch (error) { return { ownerId, index, error: error.message }; }
+    });
+  },
+  storePosition(ref, save, name) {
+    const before = checkPosition(ref);
+    const cleanName = String(name || before.name || save?.setup?.deck || 'Solo game')
+      .replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 48) || 'Solo game';
+    const entry = { ownerId: before.ownerId, index: before.index, name: cleanName,
+      revision: globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + '-' + (++localRecoveryRevision) + Math.random().toString(36).slice(2),
+      updatedAt: new Date().toISOString(), save: recoverySave(save) };
+    checkPosition(before);
+    try { localStorage.setItem(positionKey(entry.ownerId, entry.index), JSON.stringify(entry)); }
+    catch { throw new Error('No space for this game. Free some browser storage and retry. Your previous position is unchanged.'); }
+    return entry;
+  },
+  removePosition(ref) {
+    const entry = checkPosition(ref);
+    if (!entry.save) throw new Error('This position is empty.');
+    localStorage.removeItem(positionKey(entry.ownerId, entry.index));
+  },
+  verifyPosition(ref) { return checkPosition(ref); },
+  async resumePosition(ref) {
+    const entry = checkPosition(ref);
+    if (!entry.save || !gameLoader) throw new Error('This position cannot be opened yet.');
+    const { ownerId, index, revision } = entry;
+    return gameLoader(entry.save, { expectedOwnerId: ownerId, deviceSlot: { ownerId, index, revision } });
+  },
   saveLocalRecovery(save, ownerId) {
     if (!ownerId || ownerId !== recoveryOwner(true))
       return { saved: false, revision: null, error: 'The player identity changed. Device recovery was not saved.' };

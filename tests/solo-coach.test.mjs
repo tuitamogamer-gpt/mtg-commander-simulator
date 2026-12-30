@@ -59,3 +59,25 @@ test('card suggestions keep the original legal objects, skip concealed identitie
   assert.equal(items[0].card, land);
   assert.equal(q.lands.length, 3);
 });
+
+test('coach compares available lands, explains a missed play once, and skips plans and Live hands',()=>{
+  const me={hand:[]},g={players:[me,{isAI:true}],phase:'main1',turnNo:1};
+  const ui={temporary:true,game:g,me};
+  const card=name=>({name,owner:me,zone:'hand',def:M.DEFS[name],mv:M.mv(M.DEFS[name].cost || '')});
+  const basic=card('Mountain'),slow=card('Cinder Glade');
+  const hidden={zone:'library',get name(){throw Error('Hidden');},get def(){throw Error('Hidden');}};
+  const q={type:'main',lands:[basic,slow,hidden],casts:[]};
+  me.hand=[basic,slow,card('Sol Ring')];
+  assert.match(coach.alternatives(ui,q)[0].text,/Mountain.*Cinder Glade/);
+  coach.reviewDecision(ui,{...q,planned:true},{kind:'land',card:slow});
+  coach.reviewDecision({...ui,liveSession:true},q,{kind:'land',card:slow});
+  assert.equal(ui.coachNotes,undefined);
+  for(let i=0;i<2;i++)coach.reviewDecision(ui,q,{kind:'land',card:slow});
+  assert.equal(ui.coachNotes.length,1);
+  assert.match(ui.coachNotes[0].text,/Cinder Glade.*Mountain.*Sol Ring/);
+  g.phase='main2';
+  coach.reviewDecision(ui,q,{kind:'done'});
+  assert.match(ui.coachNotes[1].text,/legal land drop/);
+  assert.equal(coach.available({...ui,deviceSlot:{},temporary:false}),true);
+  assert.deepEqual(me.hand.map(c=>c.name),['Mountain','Cinder Glade','Sol Ring']);
+});

@@ -8,7 +8,7 @@ Guest Solo play does not require registration or an external AI service. The bro
 
 A different domain is a different browser storage origin. Moving the website does not automatically move guest libraries or custom skills. Keep original decklist text and skill JSON files so you can import them again. An account library and a guest library are separate; signing in does not silently merge the guest library into the account.
 
-Requests for unbundled artwork go to Scryfall. The web host, room service, account storage provider, and image provider receive the network requests needed for their respective features. Bot decisions run locally without sending prompts to a model API.
+On the hosted site, requests for unbundled artwork can send the card name or printing ID to Scryfall. Local Live and the iOS offline reader use bundled text for missing card images where available. The web host, room service, account storage provider, and image provider receive the network requests needed for their respective features. Bot decisions run locally without sending prompts to a model API.
 
 ## Optional accounts
 
@@ -36,6 +36,21 @@ Solo keeps a private checkpoint in browser storage before the cloud-save delay a
 A confirmed cloud save clears only its acknowledged device revision, preserving a newer pending checkpoint. Failed cloud saves retain the device copy when browser storage succeeds, and an online event retries a pending cloud save. **Save & Exit** requires a confirmed cloud save. For a signed-in game, only a confirmed match result discards its matching device recovery; a failed result submission stays pending and can be retried. Repeated completion requests share the same pending confirmation, and an already-recorded result is accepted without counting it again. Guest completion or explicitly exiting without saving discards its matching device recovery. A quota or storage error cannot provide a local backup, and deleting site data removes it.
 
 Recovery uses the existing safe board checkpoint and completed decision history. It does not preserve a running JavaScript call or an unfinished choice; a rules change can prevent an older decision from replaying.
+
+## Named positions and personal stats
+
+Open **Saved games & stats** to manage four named positions in the current browser. Each guest or account profile has its own set. A position contains the private game state needed to resume, including imported cards and recorded decisions. Pausing a restored position updates its own slot. Saving or deleting checks the current profile and stored revision. If another tab has changed it, reopen the list before continuing. These copies are independent of the single cloud checkpoint. Clearing site data also removes device copies.
+
+**Personal stats** summarizes up to 200 completed local games per browser profile. Each row includes a match ID, deck name, difficulty, outcome, turn count, visible playing time and finish time. Short clock records keep a pause or a hidden tab out of the duration. Clearing local history does not change the account record.
+
+Choose **Play without saving** before a test game to leave the autosave and positions untouched. Test games skip result history, account results, quest credit and progress. Browser preferences and imported deck libraries are independent of this choice.
+
+## Optional sharing and counters
+
+- Invitation cards are created on the device from a public challenge or lineup. They omit private hands, room addresses, names and the sequence of plays. Review a public turn export before sharing it. A diagnostic problem replay can contain private state.
+- If public scores are enabled, a player can post a winning turn count for the current UTC date. A random browser secret manages an alias for the current Monday–Sunday week. Removing scores requires this device and that secret. Scores are self-reported and expire in the store. They are separate from account identity.
+- Usage counts require a separate affirmative choice. The client respects Do Not Track and Global Privacy Control. It sends a named event to the same host without cookies, query strings or a referrer. The service keeps daily aggregates for 90 full days after the event day. Daily device markers live in browser storage. The endpoint uses a short-lived, keyed rate limit. Hosting access logs are separate from these aggregates.
+- The [release runbook](practice-release.md) describes the service switches. Private Live state can use a separate room store without moving any account or library records.
 
 ## Current account limits
 

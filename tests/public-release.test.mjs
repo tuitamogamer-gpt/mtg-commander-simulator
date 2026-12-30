@@ -18,8 +18,8 @@ test('public home is the default entry and exposes clear Solo, Live, import, gui
   assert.match(index, /id="setup" data-app-view="home" aria-busy="true"/);
   assert.match(index, /class="mainmenu mainmenu-boot"/);
   for (const home of [index, main]) {
-    assert.match(home, /id="primary-actions"[^>]*>\s*<button[^>]*class="mainmenu-primary" data-menu-action="live"[^>]*>[\s\S]*?<b>Play multiplayer<\/b>/);
-    assert.match(home, /class="mainmenu-secondary" data-menu-action="solo"/);
+    assert.match(home, /id="primary-actions"[^>]*>\s*<button[^>]*class="mainmenu-primary" data-menu-action="solo"[^>]*>[\s\S]*?<b>Play solo<\/b>/);
+    assert.match(home, /class="mainmenu-secondary" data-menu-action="live"/);
   }
   assert.match(index, /class="mainmenu-import-action" data-menu-action="import"/);
   assert.match(index, /assets\/menu\/pod-mark\.svg/);
@@ -198,6 +198,7 @@ test('public backend response and hosting headers are safe for an audience build
 test('public archive script includes local media, backend, tests, and integrity verification', () => {
   assert.match(packageScript, /'assets'/);
   assert.match(packageScript, /'api'/);
+  assert.match(packageScript, /'server'/);
   assert.match(packageScript, /'tests'/);
   assert.match(packageScript, /spawnSync\('unzip', \['-tq', output\]/);
   assert.match(packageScript, /commander-simulator-public\.zip/);

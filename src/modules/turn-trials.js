@@ -448,6 +448,12 @@
     const line=example(trial);
     line.ontoggle=()=>{if(line.open)line.scrollIntoView({block:'nearest'});};
     body.append(status,line);
+    if(U.challengeFriend) {
+      const share=node('button','tt-friend','Challenge a friend');
+      share.type='button';
+      share.onclick=()=>U.challengeFriend({trial:trial.deck,won:result?.achieved});
+      body.append(share);
+    }
     const button=(label,css,fire)=>{
       const b=node('button',css,label);
       b.type='button';
@@ -497,6 +503,7 @@
     game.lg('Turn trial · '+mission(trial),'turn');
     // Use the normal turn, including untap, priority, combat and cleanup.
     // No match checkpoint or game-over event is fabricated to end a trial.
+    U.recordEvent?.('trial_start');
     await game.runTurn();
     if(ui.retired)return;
     const result=U.turnTrialProgress(game,trial);
@@ -505,6 +512,7 @@
       records.add(signature(trial));
       result.saved=U.writePreference(key,[...records]);
     }
+    U.recordEvent?.('trial_finish');
     ui.trialOutcome=result;
     ui.queueRender();
     if(game.gameOver)return;

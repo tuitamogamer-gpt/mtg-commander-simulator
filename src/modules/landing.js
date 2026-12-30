@@ -143,7 +143,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </div>
     </section>
 
-    <footer class="mainmenu-footer"><div><b>COMMANDER SIMULATOR</b><span>Free, browser-based fan project. Card data and images are provided through Scryfall.</span><a href="#landing-top">Back to top ↑</a></div><p>Commander Simulator is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noreferrer">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p></footer>`;
+    <footer class="mainmenu-footer"><nav class="player-shortcuts" aria-label="More from MTG Pod"><a href="./videos/">Videos</a><a href="./learn/">Learn</a><a href="./news/">What’s new</a><a href="./roadmap/">Roadmap</a><a href="./press/">Press kit</a><a href="./privacy/">Privacy &amp; counts</a></nav><div><b>COMMANDER SIMULATOR</b><span>Free, browser-based fan project. Card data and images are provided through Scryfall.</span><a href="#landing-top">Back to top ↑</a></div><p>Commander Simulator is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy" target="_blank" rel="noreferrer">Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC.</p></footer>`;
 
   // ---------- Scroll motion ----------
   // One small engine for the landing page and the setup steps. It tags the

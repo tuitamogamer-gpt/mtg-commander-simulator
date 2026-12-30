@@ -180,6 +180,12 @@
         <ol class="trends-log"></ol>
       </section>`;
     const get = selector => dlg.querySelector(selector);
+    if (U.openReplayStudio) {
+      const studio=node('button','trends-studio','Replay Studio');
+      studio.type='button';
+      studio.onclick=()=>U.openReplayStudio(ui.game);
+      get('.trends-inspect').append(studio);
+    }
     const graph = get('svg'), ruler = get('input'), [prev,next] = dlg.querySelectorAll('.trends-nav button');
     let compare,summary;
     if(comparison){

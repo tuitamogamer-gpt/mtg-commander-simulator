@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en" id="top">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080f1b">
+<title>Commander Simulator With AI Opponents | MTG Pod</title>
+<meta name="description" content="Run a four-player AI match with a repeatable seed, read the win-rate interval and test a different pod. Then take a seat and try the opening yourself.">
+<meta name="robots" content="index,follow,max-image-preview:large,max-video-preview:-1">
+<link rel="canonical" href="https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="MTG Pod">
+<meta property="og:title" content="Commander Simulator With AI Opponents | MTG Pod">
+<meta property="og:description" content="Run a four-player AI match with a repeatable seed, read the win-rate interval and test a different pod. Then take a seat and try the opening yourself.">
+<meta property="og:url" content="https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/">
+<meta property="og:image" content="https://www.mtgpod.xyz/assets/field/pages/learn--commander-simulator-with-ai-opponents.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Commander Simulator With AI Opponents · MTG Pod">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Commander Simulator With AI Opponents | MTG Pod">
+<meta name="twitter:description" content="Run a four-player AI match with a repeatable seed, read the win-rate interval and test a different pod. Then take a seat and try the opening yourself.">
+<meta name="twitter:image" content="https://www.mtgpod.xyz/assets/field/pages/learn--commander-simulator-with-ai-opponents.jpg">
+<link rel="icon" href="/assets/menu/pod-mark.svg">
+<link rel="stylesheet" href="/src/field/field.css">
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/#page","url":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/","name":"Commander Simulator With AI Opponents","description":"Run a four-player AI match with a repeatable seed, read the win-rate interval and test a different pod. Then take a seat and try the opening yourself.","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"MTG Pod","url":"https://www.mtgpod.xyz/"},"breadcrumb":{"@id":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/#trail"},"mainEntity":{"@id":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/#article"}},{"@type":"BreadcrumbList","@id":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/#trail","itemListElement":[{"@type":"ListItem","position":1,"name":"MTG Pod","item":"https://www.mtgpod.xyz/"},{"@type":"ListItem","position":2,"name":"Learn","item":"https://www.mtgpod.xyz/learn/"},{"@type":"ListItem","position":3,"name":"Four-seat testing","item":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/"}]},{"@type":"Article","@id":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/#article","headline":"Commander Simulator With AI Opponents","description":"Run a four-player AI match with a repeatable seed, read the win-rate interval and test a different pod. Then take a seat and try the opening yourself.","mainEntityOfPage":"https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/","image":"https://www.mtgpod.xyz/assets/field/pages/learn--commander-simulator-with-ai-opponents.jpg","author":{"@type":"Organization","name":"MTG Pod","url":"https://www.mtgpod.xyz/"}}]}</script>
+<script type="module" src="/src/field/shell.js"></script>
+
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="mast"><div class="wrap"><a class="brand" href="/" aria-label="MTG Pod home"><img src="/assets/menu/pod-mark.svg" alt="" width="34" height="38"><span>MTG <i>Pod</i></span></a>
+<nav aria-label="Explore"><a href="/decks/">Decks</a><a href="/compare/">Compare</a><a href="/tools/">Tools</a><a href="/learn/" aria-current="true">Learn</a><a href="/videos/">Videos</a><a href="/challenges/">Challenges</a></nav>
+<a class="action" href="/?open=solo">Play solo →</a></div></header>
+<main id="main" tabindex="-1" class="wrap">
+<nav class="crumb" aria-label="Breadcrumb"><a href="/">MTG Pod</a> <span>/</span> <a href="/learn/">Learn</a> <span>/</span> <span aria-current="page">Four-seat testing</span></nav>
+<article class="reading"><header><div class="eyebrow">Four-seat testing</div><h1>Commander Simulator With AI Opponents</h1><p class="lead">Run a four-player AI match with a repeatable seed, read the win-rate interval and test a different pod. Then take a seat and try the opening yourself.</p></header>
+  <div class="columns"><div class="article-copy"><p>You have two ways to practice. Take the first seat in <a href="/guides/commander-vs-ai/">Solo</a> to practice choices, or let four bots play in Deck Benchmark to compare outcomes across several games.</p>
+    <section><h2>Reproduce one match</h2><ol><li>Open Deck Benchmark and choose <b>Draconic Destruction</b>.</li><li>Seat First Flight, Grave Danger and Token Triumph in that order.</li><li>Set Games to 1 and First seed to <b>1509</b>. Start the simulation.</li></ol>
+    <a class="action" href="/tools/benchmark/?deck=draconic-destruction&amp;rival=first-flight&amp;second=grave-danger&amp;third=token-triumph&amp;games=1&amp;seed=1509">Set up the table →</a>
+    <details><summary>Check the reference result</summary><p>In the tested build, Draconic Destruction won on table turn 40. That count advances each time a player takes a turn. A rules or AI update may change the result.</p></details></section>
+    <section id="method"><h2>How the deck guides were tested</h2>
+    <p>We split 180 decks into 45 fixed groups of four in catalog order. Each group played 20 games, for 900 attempts. Four balanced bots on Normal. Default commanders, shuffled turn order, standard commander damage, no diplomacy. A table turn is one player’s turn.</p>
+    <p>Only games with a winner before turn 200 count. Draws, incomplete games, bot fallbacks and engine errors are excluded. Across all groups, 900 counted and 0 were excluded. The counted games lasted 47.8 table turns on average.</p>
+    <p>Every deck meets the same three opponents in this sample. A win rate against one group cannot rank all 180 decks. Use the 95% Wilson interval to gauge uncertainty, then try other opponents.</p>
+    <p>To repeat a sample, open a deck guide and choose <b>Load these 20 games</b>. Keep the order of the four lists, even if your deck appears later in the list. The tool shows each list in the results table. To repeat just one game, open the results in a guide and select its seed.</p>
+    <p>The first seed is 450000 plus the group number multiplied by 100. Each game adds one. Results apply to the engine and card lists used for this release. Later versions can play differently.</p>
+    <p><a href="/learn/commander-game-length/">Explore game lengths by deck and get the CSV</a></p>
+    <p><a href="/assets/field/benchmark.json">Download all attempts (JSON)</a> · <a href="/tools/benchmark/?deck=abzan-armor&amp;rival=animated-army&amp;second=avengers-assemble&amp;third=blame-game&amp;games=20&amp;seed=450100">Load group 1</a></p></section>
+    <section><h2>What can you infer?</h2><p>A win in one game says the list can win this matchup. It tells you very little about how often. Set Games to 10 and look at the range next to the win rate. If the interval is wide, plausible outcomes still vary a lot.</p>
+    <p>Run the same first seed to reproduce a result. Use a new seed outside the last range when adding games to a sample. Repeating the same ten seeds with the same setup gives you the same evidence twice.</p></section>
+    <section><h2>Test a specific weakness</h2><p>Replace one opposing deck with a token strategy such as <a href="/decks/quantum-quandrix/">Quantum Quandrix</a>. Keep the other seats and seed range fixed. See whether games end sooner or a different opponent wins. Swapping a deck changes the sequence of decisions, so the games can diverge early.</p>
+    <p>Finally, play a hand yourself. A human can negotiate with friends, hold an answer or take a risk that a balanced bot rarely takes. Bring those observations to the next pod.</p><a class="action" href="/?match=1.0.1509.31.28.29.32">Take the first seat →</a></section></div><aside><a class="mini" href="/tools/benchmark/"><span><b>AI vs AI</b><span>Run a fresh sample in your browser.</span></span><i aria-hidden="true">↗</i></a>
+<a class="mini" href="/compare/"><span><b>Compare the curves</b><span>Look at the cost of early plays.</span></span><i aria-hidden="true">↗</i></a>
+<a class="mini" href="/learn/playtest-commander-deck-online/"><span><b>Test a deck change</b><span>Compare two versions of a list.</span></span><i aria-hidden="true">↗</i></a></aside></div>
+  <section class="more"><h2>Keep exploring</h2><a href="/guides/commander-vs-ai/">Solo difficulty and styles →</a><a href="/decks/">Pick a different deck →</a></section></article>
+</main>
+<footer class="sitefoot"><div class="wrap"><a class="brand" href="/" aria-label="MTG Pod home"><img src="/assets/menu/pod-mark.svg" alt="" width="34" height="38"><span>MTG <i>Pod</i></span></a><nav aria-label="More from MTG Pod"><a href="/guides/">How to play</a><a href="/learn/glossary/">Rules glossary</a><a href="/news/">What’s new</a><a href="/roadmap/">Roadmap</a><a href="/press/">Press kit</a><a href="/privacy/">Privacy</a><a href="#top">Back to top ↑</a></nav>
+<p>MTG Pod is an unofficial, free fan project. Commander Simulator is unofficial Fan Content permitted under the <a href="https://company.wizards.com/en/legal/fancontentpolicy">Wizards Fan Content Policy</a>. Not approved/endorsed by Wizards. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Card data and images via Scryfall.</p></div></footer>
+
+</body>
+</html>

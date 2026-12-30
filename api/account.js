@@ -576,13 +576,21 @@ function clientIp(request) {
 }
 
 export function createAccountHandler({
-  store = createAccountStoreFromEnv(), limiter = undefined,
+  store = createAccountStoreFromEnv(), limiter = undefined, clock = Date.now,
   allowedOrigins = parseOrigins(process.env.ACCOUNT_ALLOWED_ORIGINS, 'ACCOUNT_ALLOWED_ORIGINS'),
 } = {}) {
   const rateLimiter = limiter === undefined && store.redis
     ? new Ratelimit({ redis: store.redis, limiter: Ratelimit.slidingWindow(8, '10 m'), prefix: `${ACCOUNT_PREFIX}:ratelimit` })
     : (limiter === undefined ? store.limiter : limiter);
 
+  // A provider capacity rejection is temporary. Cool down per warm handler.
+  // A passive guest request still works and logout still clears its cookie.
+  let retryAfter = 0;
+  const paused = (response,ownerBoundRequest,ownerId) => send(response,503,{
+    ok:false, code:'ACCOUNT_STORAGE_PAUSED',
+    error:'Account storage is temporarily unavailable. You can still play Solo without saving. Please try again later.',
+    ...(ownerBoundRequest ? { ownerId } : {}),
+  },{'Retry-After':String(Math.max(1,Math.ceil((retryAfter-clock())/1000)))});
   return async function accountHandler(request, response) {
     let ownerBoundRequest = false;
     let responseOwnerId = null;
@@ -613,6 +621,7 @@ export function createAccountHandler({
       // and check storage for any session cookie, even a malformed one.
       const passiveGuest = store.kind === 'postgres' && request.method === 'GET' && action === 'session'
         && url.searchParams.get('passive') === '1' && !request.headers.cookie?.includes(SESSION_COOKIE);
+      if (!passiveGuest && clock()<retryAfter) return paused(response,ownerBoundRequest,responseOwnerId);
       if (!passiveGuest) await store.ping();
       const session = rawSession ? await store.getSession(sha256(rawSession)) : null;
       const user = session ? await store.getUser(session.userId) : null;
@@ -709,6 +718,11 @@ export function createAccountHandler({
       }
       return send(response, 400, { ok: false, error: 'Unknown account action.' }, sessionHeaders);
     } catch (error) {
+      if (store.kind==='postgres' && error.code==='53000') {
+        if (clock()>=retryAfter) console.warn('Commander account storage reported limited capacity. Retrying in one minute.');
+        retryAfter=clock()+60000;
+        return paused(response,ownerBoundRequest,responseOwnerId);
+      }
       if (!error.status || error.status >= 500) console.error('Commander account request failed:', error);
       return send(response, error.status || 500, {
         ok: false,

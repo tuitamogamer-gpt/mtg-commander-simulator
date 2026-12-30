@@ -3412,6 +3412,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         action('Solo journal', this.soloEncounter?.title || 'Quests & cosmetics', () => U.openSoloAdventure(this, 'quests'));
       const account = globalThis.MTGAccount;
       const soloSaveAvailable = !!MTG.activeAccountMatch?.setup;
+      if ((soloSaveAvailable || this.deviceSlot) && account && !g.gameOver && U.openPositions)
+        action('Save position', 'Keep a separate named copy on this device', () => {
+          this.quickMenuOpen = false;
+          this.render();
+          void U.openPositions({ game: g, ui: this });
+        });
       if (soloSaveAvailable && account?.user) {
         action('Save & exit', this.accountSaveStatus?.text || 'Autosave this Solo table to your profile', async () => {
           this.quickMenuOpen = false;
@@ -3471,9 +3477,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           void this.leaveAsLoss(null);
         });
       }
-      action('Main menu', soloSaveAvailable && account?.user ? 'Leave after the latest autosave' : 'Leave the current game', async () => {
+      action('Main menu', soloSaveAvailable && account?.user ? 'Leave after the latest autosave' : this.deviceSlot ? 'Return to your saved games' : 'Leave the current game', async () => {
         const serverTable = U.serverTable?.(this.liveSession?.room) && !g.gameOver;
         const warning = serverTable ? 'Leave this table? A bot takes over your seat, and another player can have it.'
+          : this.deviceSlot && !g.gameOver
+          ? this.accountSaveStatus?.state === 'error' ? 'Device saving failed. Leave and lose your unsaved actions?' : 'Leave this game? Your latest device position stays in Saved games.'
           : soloSaveAvailable && account?.user
           ? 'Leave this game? Your latest recorded action will be saved to your profile first.'
           : 'Leave this game? The current game will be lost.';
@@ -7887,6 +7895,33 @@ Sorceries and creatures can normally be cast only during your main phase. Instan
       const timeline = el('button', 'pbtn', this.turnPractice ? 'Compare runs' : 'Match timeline');
       timeline.onclick = () => U.openMatchTimeline(this);
       actions.appendChild(timeline);
+      if (U.challengeFriend && !this.liveSession && !this.standardMatch && !this.diagnosticReplay &&
+          (this.dailyDate || this.quickCode || this.turnTrial)) {
+        const options=this.turnTrial
+          ? {trial:this.turnTrial.deck,won:this.trialOutcome?.achieved}
+          : {date:this.dailyDate,code:this.quickCode,won:g.winner===this.me,turns:g.turnNo,publish:!this.temporary};
+        const share=el('button','pbtn','Challenge a friend');
+        share.onclick=()=>U.challengeFriend(options);
+        actions.appendChild(share);
+        const mini=el('button','recap-result');
+        mini.setAttribute('aria-label','Open result card');
+        const canvas=document.createElement('canvas');
+        canvas.setAttribute('role','img');
+        mini.append(canvas);mini.onclick=share.onclick;
+        m.append(mini);
+        U.resultCard?.(canvas,options).catch(()=>mini.remove());
+      }
+      if (U.openReplayStudio) {
+        const studio=el('button','pbtn','Replay Studio');
+        studio.onclick=()=>U.openReplayStudio(g);
+        actions.appendChild(studio);
+      }
+      if (this.coachNotes?.length && !this.liveSession) {
+        const review=el('details','recap-coach');
+        review.append(el('summary','','Solo Coach · review decisions'));
+        for (const note of this.coachNotes) review.append(el('p','', 'Turn '+note.turn+' · '+esc(note.text)));
+        m.append(review);
+      }
       if (!this.standardMatch && globalThis.MTGAccount?.user) {
         const profile = el('button', 'pbtn', 'Profile & stats');
         profile.onclick = () => globalThis.MTGAccount.open('profile');

@@ -916,9 +916,16 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return lines;
   }
   const escape = value => String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-  U.standardTextFace = name => {
-    if (faces.has(name)) return faces.get(name);
-    const d = U.DEFS[name], metadata = U.CARD_CATALOG[name];
+  U.standardTextFace = (name, requested = name) => {
+    const main = U.DEFS[name], metadata = U.CARD_CATALOG[name];
+    const face = main.oracleFaces?.faces.find(entry => entry.def.name === requested);
+    const key = face ? name + '\n' + face.key : name;
+    if (faces.has(key)) return faces.get(key);
+    const d = face?.def || main;
+    // Alternate printings can refer to themselves by a different rules name.
+    const alias = U.CARD_IMAGE_MISSING?.includes(name)
+      && U.DECK_CARD_ALIASES?.cards?.find(row => row.aliases.includes(name));
+    const title = wrap(face ? requested : name,20);
     const colors = U.cardColorIdentity(d);
     const footer = [metadata.set?.toUpperCase(),metadata.collectorNumber,
       metadata.standardImportEligible ? 'BETA' : 'OFFLINE'].filter(Boolean).join(' · ');
@@ -929,16 +936,24 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       <rect width="360" height="502" rx="20" fill="#0d1627"/>
       <rect x="8" y="8" width="344" height="486" rx="15" fill="none" stroke="${theme}" stroke-width="4"/>
       <g font-family="Arial,sans-serif" fill="#f4f1ed">
-        <g font-weight="bold">${text(wrap(name,20),47,25,3)}</g>
+        <g font-weight="bold">${text(title,47,25,3)}</g>
+        ${alias && title.length<3 ? text(['Rules name · '+alias.name],104,16,1) : ''}
         <g fill="${theme}">${text([d.cost || ''],139,22,1)}
-        ${text(wrap(metadata.typeLine || d.types.join(' '),30),170,18,2)}</g>
+        ${text(wrap((!face && metadata.typeLine) || d.types.join(' '),30),170,18,2)}</g>
         <path d="M24 210H336" stroke="${theme}" opacity=".65"/>
-        ${text(wrap(d.oracle,29),240,19,9)}
+        ${text((d.oracle || '').split(/\r?\n/).flatMap(line => wrap(line,29)),240,19,9)}
         <text x="25" y="471" fill="${theme}" font-size="16">${escape(footer)}</text>
         <text x="332" y="471" text-anchor="end" font-size="24" font-weight="bold">${d.power!=null?escape(d.power+'/'+d.toughness):''}</text>
       </g></svg>`;
     const url = 'data:image/svg+xml,' + encodeURIComponent(svg).replaceAll("'",'%27');
-    faces.set(name,url);
+    faces.set(key,url);
     return url;
   };
+  // An illustration lookup can identify a card in a player's hand. Use the
+  // printed text we already ship on private tables and in the offline app.
+  const mode = globalThis.document?.querySelector?.('meta[name="mtg-build"]')?.content;
+  if (mode === 'local-live' || mode === 'ios-offline') {
+    U.offlineCardFace = (name, requested) => U.DEFS?.[name] && U.CARD_CATALOG?.[name]
+      ? U.standardTextFace(name, requested) : U.CARD_IMAGE_PLACEHOLDER;
+  }
 })(MTG);

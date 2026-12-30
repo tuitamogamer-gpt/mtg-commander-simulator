@@ -1140,6 +1140,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return share.toString();
   }
 
+  // A local table on a private HTTP address can use getRandomValues, but
+  // browsers may omit randomUUID. Keep the same v4 receipt and seat format.
+  function roomUUID() {
+    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, v => v.toString(16).padStart(2, '0')).join('');
+    return [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+  }
+
   function createHiggsfieldRoomClient(options = {}) {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') {
       throw new Error('Higgsfield rooms require a browser WebSocket runtime.');
@@ -1163,7 +1175,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const identityKey = `commander-live-player-id:v2:${room.toLowerCase()}`;
     let playerId = sessionStorage.getItem(identityKey);
     if (!playerId) {
-      playerId = `p-${crypto.randomUUID()}`;
+      playerId = `p-${roomUUID()}`;
       sessionStorage.setItem(identityKey, playerId);
     }
     const shareUrl = onlineRoomShareUrl(location.href, room, playerCount);
@@ -1193,7 +1205,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let actionReplay = false;
     // The stream identity survives socket replacement, but deliberately changes
     // on page reload. Server receipts make an uncertain request safe to resend.
-    const actionStream = crypto.randomUUID();
+    const actionStream = roomUUID();
     let nextSendAt = 0, pumpTimer = null;
     const maxBusyRetries = 6;
     const busyRetryDelay = (message, attempt) => Math.min(2000,

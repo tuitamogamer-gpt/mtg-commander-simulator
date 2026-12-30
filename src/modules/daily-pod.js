@@ -83,8 +83,10 @@
     dialog.innerHTML = `<button type="button" class="pod-dismiss" aria-label="Close daily pod">×</button>
       <div class="pod-lineup"></div>
       <nav class="pod-days" aria-label="Last seven challenges"></nav>
+      <button class="pod-invite" type="button">Challenge a friend</button>
       <p class="pod-note" role="status"></p>
       <footer><button type="button" class="pod-share">Copy link</button>
+      <button type="button" class="pod-temporary">Play without saving</button>
       <button type="button" class="pod-start" disabled>Play this pod ${icon}</button></footer>`;
     const find = selector => dialog.querySelector(selector);
     const last = dayNow();
@@ -100,6 +102,10 @@
       const {row, rivals} = lineup(day);
       const result = history[iso(day)];
       const turns = Number.isSafeInteger(result?.turns) ? result.turns : 0;
+      const invite = find('.pod-invite');
+      invite.hidden = !U.challengeFriend;
+      invite.textContent = result ? 'Result card · Challenge a friend' : 'Challenge a friend';
+      invite.onclick = () => U.challengeFriend?.({ date:iso(day), won:result?.won, turns, publish:true });
       find('.pod-lineup').innerHTML = `
         <div class="pod-banner" style="--pod-art:url('${new URL(row[2],document.baseURI).href}')">
           <span>Daily pod &nbsp; / &nbsp; ${dateLabel(day)} UTC</span>
@@ -125,9 +131,13 @@
     }
     function inform() {
       const account = globalThis.MTGAccount;
-      const hasSave = account?.getLocalRecovery?.() || account?.save;
-      note.textContent = hasSave ? 'Starting a new match will replace your current solo save.' :
+      let hasSave;
+      try { hasSave = account?.getLocalRecovery?.() || account?.save; }
+      catch { play.disabled = true; note.textContent = 'The current save is unreadable. You can still play without saving.'; return; }
+      play.innerHTML = (hasSave ? 'Replace save &amp; play ' : 'Play this pod ') + icon;
+      note.textContent = hasSave ? 'A new saved game replaces your autosave. Play without saving keeps it and skips local results.' :
         'Everyone gets the same opening deal. Win in as few turns as you can. Your best results stay on this device.';
+      if (hasSave) U.addBackupLink?.(note);
       play.disabled = !!account?.loading;
     }
     const unsubscribe = globalThis.MTGAccount?.onChange?.(inform);
@@ -139,6 +149,7 @@
         if (url.searchParams.get('daily') === iso(day)) share.textContent = 'Copied ✓';
       } catch { window.prompt('Copy the daily pod link', url.href); }
     };
+    find('.pod-temporary').onclick = () => { dialog.close(); start(iso(day), { temporary: true }); };
     play.onclick = () => { dialog.close(); start(iso(day)); };
     find('.pod-dismiss').onclick = () => dialog.close();
     dialog.addEventListener('click', event => {
@@ -165,7 +176,7 @@
     button.title = `${dateLabel(today)} · ${row[1]} against three AI rivals`;
     button.onclick = () => openChallenge(dayNow(), start);
     const url = new URL(location.href);
-    const shared = getDay(url.searchParams.get('daily'));
+    const shared = url.searchParams.get('daily') === 'today' ? today : getDay(url.searchParams.get('daily'));
     if (shared !== null && shared <= today && !['room','view','onlineSmoke','smokeDeck'].some(k => url.searchParams.has(k))) {
       url.searchParams.delete('daily');
       history.replaceState(null, '', url);

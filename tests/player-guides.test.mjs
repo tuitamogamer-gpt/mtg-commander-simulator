@@ -10,6 +10,9 @@ const guides = readdirSync(new URL('guides', root), {recursive:true})
   .filter(path => path.endsWith('index.html'))
   .map(path => '/guides/' + path.replaceAll('\\', '/').replace(/index\.html$/, ''));
 const pages = ['/', ...guides];
+const allPages = [...pages,...['decks','compare','videos','tools','learn','challenges','news','roadmap','press','privacy'].flatMap(dir =>
+  readdirSync(new URL(dir,root), {recursive:true}).filter(path=>path.endsWith('index.html'))
+  .map(path => '/'+dir+'/' + path.replaceAll('\\', '/').replace(/index\.html$/, '')))];
 const html = path => read(path.slice(1) + 'index.html');
 const { routes } = JSON.parse(read('vercel.json'));
 const files = routes.findIndex(rule => rule.handle === 'filesystem');
@@ -30,16 +33,16 @@ const meta = (source, key) => find(source, new RegExp(`<meta (?:property|name)="
 
 test('the public sitemap has exactly one clean URL per public entry and guide', () => {
   const locs = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(match => match[1]);
-  assert.deepEqual(locs.sort(), pages.map(path => origin + path).sort());
+  assert.deepEqual(locs.sort(), allPages.map(path => origin + path).sort());
   assert.match(read('robots.txt'), /User-agent: \*[\s\S]+Allow: \/[\s\S]+Sitemap: https:\/\/www\.mtgpod\.xyz\/sitemap\.xml/);
   assert.match(meta(read('404.html'), 'robots'), /noindex/);
-  for (const path of [...pages, '/?open=solo', '/?utm_source=guide', '/robots.txt', '/sitemap.xml']) {
+  for (const path of [...allPages, '/?open=solo', '/?utm_source=guide', '/robots.txt', '/sitemap.xml']) {
     assert.doesNotMatch(responseHeaders(path)['X-Robots-Tag'] || '', /noindex|none/i, path);
   }
   const room = responseHeaders('/?open=live&room=example');
   assert.equal(room['X-Robots-Tag'], 'noindex, nofollow');
   assert.equal(room['Referrer-Policy'], 'no-referrer');
-  for (const path of ['/api/ws', '/api/account?action=session']) {
+  for (const path of ['/api/ws', '/api/account?action=session', '/api/community']) {
     assert.equal(responseHeaders(path)['X-Robots-Tag'], 'noindex, nofollow');
     assert.equal(responseHeaders(path)['Cache-Control'], 'no-store');
   }
@@ -131,7 +134,7 @@ test('guides are reachable from the static home and use existing destinations an
       }
       const file = ref.pathname;
       if (file.endsWith('/')) {
-        assert.ok(pages.includes(file), `${path} → ${file}`);
+        assert.ok(allPages.includes(file), `${path} → ${file}`);
         if (ref.hash) assert.ok(html(file).includes(`id="${ref.hash.slice(1)}"`), `${path} → ${raw}`);
       } else {
         assert.ok(existsSync(new URL(file.slice(1), root)), `${path} → ${raw}`);
@@ -159,6 +162,7 @@ test('walkthroughs have a matching transcript and timed English captions, withou
     const source = html(path);
     const movie = source.match(/<video\b[\s\S]+?<\/video>/g)?.find(tag => tag.includes(`src="/guides/media/${stem}.mp4"`));
     assert.ok(movie, `${path} should contain ${stem}`);
+    assert.ok(source.includes(`href="/videos/${stem}/"`), 'link to the timestamped video page');
     assert.ok(source.includes(`<template>${movie}</template>`), 'load only after a player chooses the lesson');
     assert.ok(source.includes(`class="play-film" href="/guides/media/${stem}.mp4"`), 'provide a script-free link');
     assert.match(movie, /controls playsinline preload="none"/);

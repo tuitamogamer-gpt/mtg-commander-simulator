@@ -1,13 +1,334 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:video="http://www.google.com/schemas/sitemap-video/1.1">
   <url><loc>https://www.mtgpod.xyz/</loc></url>
   <url><loc>https://www.mtgpod.xyz/guides/</loc></url>
-  <url><loc>https://www.mtgpod.xyz/guides/how-to-play/</loc></url>
-  <url><loc>https://www.mtgpod.xyz/guides/commander-vs-ai/</loc></url>
-  <url><loc>https://www.mtgpod.xyz/guides/import-deck/</loc></url>
-  <url><loc>https://www.mtgpod.xyz/guides/priority-and-stack/</loc></url>
   <url><loc>https://www.mtgpod.xyz/guides/combat/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/guides/commander-vs-ai/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/guides/how-to-play/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/guides/import-deck/</loc></url>
   <url><loc>https://www.mtgpod.xyz/guides/play-with-friends/</loc></url>
   <url><loc>https://www.mtgpod.xyz/guides/practice/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/guides/priority-and-stack/</loc></url>
   <url><loc>https://www.mtgpod.xyz/guides/standard/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/abzan-armor/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/animated-army/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/avengers-assemble/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/blame-game/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/blight-curse/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/counter-intelligence/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/deep-clue-sea/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/doom-prevails/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/elven-council/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/endless-punishment/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/family-matters/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mardu-surge/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/most-wanted/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/prismari-artistry/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/quick-draw/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/squirreled-away/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/the-fantastic-four/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/turtle-power/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/wakanda-forever/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/scions-and-spellcraft/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/coven-counters/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/quandrix-unlimited/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/dance-of-the-elements/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/world-shaper/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/limit-break/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/temur-roar/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/sultai-arisen/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/jeskai-striker/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/first-flight/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/grave-danger/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/chaos-incarnate/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/draconic-destruction/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/token-triumph/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/lorehold-legacies/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/prismari-performance/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/quantum-quandrix/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/silverquill-statement/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/witherbloom-witchcraft/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/forged-in-stone/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/peer-through-time/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/sworn-to-darkness/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/built-from-scratch/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/guided-by-nature/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/call-the-spirits/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/seize-control/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/plunder-the-graves/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/wade-into-battle/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/swell-the-host/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/entropic-uprising/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/open-hostility/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/stalwart-unity/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/breed-lethality/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/invent-superiority/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/draconic-domination/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/vampiric-bloodlust/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/feline-ferocity/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/arcane-wizardry/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/exquisite-invention/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/subjective-reality/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/natures-vengeance/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/adaptive-enchantment/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/merciless-rage/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/primal-genesis/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mystic-intellect/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/faceless-menace/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/timeless-wisdom/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/enhanced-evolution/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/ruthless-regiment/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/arcane-maelstrom/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/symbiotic-swarm/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/sneak-attack/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/lands-wrath/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/arm-for-battle/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/reap-the-tides/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/phantom-premonition/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/elven-empire/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/planar-portal/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/draconic-rage/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/aura-of-courage/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/dungeons-of-death/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/undead-unleashed/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/vampiric-bloodline/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/spirit-squadron/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/buckle-up/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/upgrades-unleashed/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/heads-i-win-tails-you-lose/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/riveteers-rampage/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/obscura-operation/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/bedecked-brokers/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/maestros-massacre/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/cabaretti-cacophony/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mind-flayarrrs/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/party-time/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/draconic-dissent/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/exit-from-exile/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/painbow/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/legends-legacy/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/tyranid-swarm/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/the-ruinous-powers/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/necron-dynasties/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/forces-of-the-imperium/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mishras-burnished-banner/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/urzas-iron-alliance/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/rebellion-rising/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/corrupting-influence/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/tinker-time/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/growing-threat/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/divine-convocation/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/cavalry-charge/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/call-for-backup/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/from-cute-to-brute/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/riders-of-rohan/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/the-hosts-of-mordor/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/food-and-fellowship/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/sliver-swarm/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/planeswalker-party/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/enduring-enchantments/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/eldrazi-unbound/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/virtue-and-valor/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/fae-dominion/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/timey-wimey/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/paradox-power/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/masters-of-evil/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/blast-from-the-past/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/veloci-ramp-tor/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/explorers-of-the-deep/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/blood-rites/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/ahoy-mateys/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/raining-cats-and-dogs/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/revenant-recon/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/deadly-disguise/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/scrappy-survivors/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/science/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mutant-menace/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/hail-caesar/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/grand-larceny/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/desert-bloom/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/creative-energy/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/graveyard-overdrive/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/tricky-terrain/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/eldrazi-incursion/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/peace-offering/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/miracle-worker/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/jump-scare/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/death-toll/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/20-ways-to-win/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/living-energy/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/eternal-might/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/everyones-invited/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/counter-blitz/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/revival-trance/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/lorehold-spirit/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/silverquill-influence/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/witherbloom-pestilence/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/goblin-storm/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/hatsune-miku/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/counterpunch/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mirror-mastery/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/political-puppets/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/heavenly-inferno/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/devour-for-power/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/evasive-maneuvers/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/power-hungry/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/eternal-bargain/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/mind-seize/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/nature-of-the-beast/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/angels-theyre-just-like-us-but-cooler-and-with-wings/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/enchantress-rubinia/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/deathdancer-xira/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/multiverse-reforged/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/calling-all-angels/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/keen-engineering/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/wretched-ranks/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/reign-of-dragons/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/tramplesaurus-rex/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/odds-and-ends/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/we-are-the-borg/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/federation-fleet/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/landing-party/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/decks/klingon-fury/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/videos/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/videos/tour/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/tour-poster.jpg</video:thumbnail_loc>
+      <video:title>Play Commander Online With AI Opponents</video:title>
+      <video:description>Take a seat, meet three AI opponents and see how to test a Commander deck before game night.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/tour.mp4</video:content_loc>
+      <video:duration>42</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/commander-basics/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/commander-basics-poster.jpg</video:thumbnail_loc>
+      <video:title>Commander Rules for Your First Game</video:title>
+      <video:description>Follow two Dragon attacks to see how commander damage, life totals and casting from the command zone work.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/commander-basics.mp4</video:content_loc>
+      <video:duration>127</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/first-turn/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/first-turn-poster.jpg</video:thumbnail_loc>
+      <video:title>Your First Commander Turn in MTG Pod</video:title>
+      <video:description>Play a basic land, cast Sol Ring and use it to pay for Arcane Signet. Try the exact seven-card hand from this walkthrough.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/first-turn.mp4</video:content_loc>
+      <video:duration>79</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/import-deck/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/import-deck-poster.jpg</video:thumbnail_loc>
+      <video:title>Import a Commander Deck in Under a Minute</video:title>
+      <video:description>Check a 100-card list, fix a missing card and find your saved deck in My Library.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/import-deck.mp4</video:content_loc>
+      <video:duration>52</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/play-with-friends/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/play-with-friends-poster.jpg</video:thumbnail_loc>
+      <video:title>How to Set Up a Private Commander Table</video:title>
+      <video:description>See the host and guest steps for a private Live room, from selecting a deck to sharing the invite.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/play-with-friends.mp4</video:content_loc>
+      <video:duration>65</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/which-land/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/which-land-poster.jpg</video:thumbnail_loc>
+      <video:title>Which Land Costs You Two Spells?</video:title>
+      <video:description>Forest, Mountain or Cinder Glade? Pick your first land and check how it changes what you can cast.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/which-land.mp4</video:content_loc>
+      <video:duration>19</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/one-block/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/guides/images/one-block-poster.jpg</video:thumbnail_loc>
+      <video:title>Seven Life, One Blocker</video:title>
+      <video:description>A 6/6 with trample and a 5/3 are attacking. Make your block before the answer appears, then try Combat Lab.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/guides/media/one-block.mp4</video:content_loc>
+      <video:duration>23</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/commander-in-60/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/press/series/commander-in-60.jpg</video:thumbnail_loc>
+      <video:title>How Can You Lose at 19 Life in Commander?</video:title>
+      <video:description>Two hits from the same commander tell a different story from the life counter. Track both hits and learn what counts as commander damage.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/press/series/commander-in-60.mp4</video:content_loc>
+      <video:duration>60</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/keep-this-hand/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/press/series/keep-this-hand.jpg</video:thumbnail_loc>
+      <video:title>First Flight Mulligan — Would You Keep This Hand?</video:title>
+      <video:description>Weigh two expensive cards against a pair of blue and white plays. Pick your line, then try this exact First Flight hand against three opponents.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/press/series/keep-this-hand.mp4</video:content_loc>
+      <video:duration>25</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/beat-this-board/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/press/series/beat-this-board.jpg</video:thumbnail_loc>
+      <video:title>Beat This Board — Find Three Damage With Token Triumph</video:title>
+      <video:description>Spot a line through a four-player board on turn ten. Start the Token Triumph trial, choose your attack and check the result in the simulator.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/press/series/beat-this-board.mp4</video:content_loc>
+      <video:duration>27</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/precon-of-the-week/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/press/series/precon-of-the-week.jpg</video:thumbnail_loc>
+      <video:title>Draconic Destruction — How to Get Atarka Into Play</video:title>
+      <video:description>Map a route from a single basic land to a seven-mana commander. Try the same opening with the Draconic Destruction precon.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/press/series/precon-of-the-week.mp4</video:content_loc>
+      <video:duration>48</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/videos/ai-vs-ai/</loc>
+    <video:video>
+      <video:thumbnail_loc>https://www.mtgpod.xyz/press/series/ai-vs-ai.jpg</video:thumbnail_loc>
+      <video:title>AI vs AI — Can Dragons Beat a Board of Twelve?</video:title>
+      <video:description>Follow a four-deck Commander match from the first big hit to the last attack. Reproduce the game in Deck Benchmark with seed 1509.</video:description>
+      <video:content_loc>https://www.mtgpod.xyz/press/series/ai-vs-ai.mp4</video:content_loc>
+      <video:duration>64</video:duration>
+    </video:video>
+  </url>
+  <url><loc>https://www.mtgpod.xyz/tools/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/tools/mulligan-trainer/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/tools/commander-power-level/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/tools/benchmark/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/tools/mana-base-calculator/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/tools/draw-probability/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/glossary/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/best-commander-precons-for-beginners/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/playtest-commander-deck-online/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/when-to-cast-removal/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/commander-simulator-with-ai-opponents/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/learn/commander-game-length/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/challenges/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/challenges/what-would-you-play/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/challenges/can-you-beat-the-ai/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/news/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/roadmap/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/privacy/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/press/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/draconic-destruction-vs-first-flight/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/grave-danger-vs-token-triumph/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/draconic-destruction-vs-temur-roar/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/token-triumph-vs-squirreled-away/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/quick-draw-vs-jeskai-striker/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/veloci-ramp-tor-vs-explorers-of-the-deep/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/eldrazi-unbound-vs-eldrazi-incursion/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/mishras-burnished-banner-vs-urzas-iron-alliance/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/grave-danger-vs-undead-unleashed/</loc></url>
+  <url><loc>https://www.mtgpod.xyz/compare/desert-bloom-vs-tricky-terrain/</loc></url>
 </urlset>

@@ -12,7 +12,17 @@ Choose a ready-to-play precon, [build or draft a Solo deck](#build-or-draft-a-so
 
 **[Play now](https://mtgpod.xyz/)** · [Import a deck](docs/deck-import.md) · [Card catalog](docs/card-catalog.md) · [Report a bug](https://github.com/tuitamogamer-gpt/mtg-commander-simulator/issues)
 
-**Daily pod** gives everyone the same four decks, AI styles and opening deal for a UTC date. Select a recent day, copy a challenge link or try to win in fewer turns. Results stay on this browser. Starting a challenge uses the normal solo save slot.
+**Daily pod** gives everyone the same four decks, AI styles and opening deal for a UTC date. Select a recent day, copy a challenge link or try to win in fewer turns. Your best result stays on this browser. Where public scores are enabled, posting a win is a separate choice. A saved challenge uses your current Solo autosave.
+
+## Practice a deck
+
+Open [Deck guides](https://www.mtgpod.xyz/decks/) for a sample hand, a first-turn goal and a playable table for each of 180 decks. Compare two lists, try a Mulligan Trainer deal or run a local game with four bots in [Practice tools](https://www.mtgpod.xyz/tools/). Results against one lineup describe that particular matchup. [Watch the lessons](https://www.mtgpod.xyz/videos/) with English captions, transcripts and links back to the game.
+
+Use **Saved games & stats** on the home page to keep four named positions and review your recent record in this browser. **Copy autosave to a slot** protects a game before you start another. **Play without saving** leaves your existing checkpoint untouched and skips progress for that game. See [device storage and sharing](docs/data-and-accounts.md) for details.
+
+For a group on the same trusted home network, [Local Live](docs/local-live.md) can host a fresh room from your computer with a temporary table code. Closing the server ends that room.
+
+For operators, the [practice release runbook](docs/practice-release.md) covers room storage, opt-in counters, search verification and the reproducible four-bot experiment.
 
 ## Solo adventure
 
@@ -43,7 +53,7 @@ When you defend in Solo or Live, open **Forecast** to see which creatures could 
 
 In **Table preview**, open **Table studio** to pair a playmat with a sleeve, flip a commander card and try other decks. You can preview the two commanders of a partner deck separately. Apply the design to save it on this device.
 
-**[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck, draw a random unused deck or swap two seats. The lightning button on a featured deck puts it in your seat and keeps your last difficulty and table size. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview and waits for Start match. Starting a game uses your Solo save slot.
+**[Quick match](https://www.mtgpod.xyz/?match=1.1.11081.14.25.15.126)** opens a ready Solo table with one to three AI opponents. Pick a seat to change its deck, draw a random unused deck or swap two seats. The lightning button on a featured deck puts it in your seat and keeps your last difficulty and table size. Copy the matchup link to let a friend try the same precons, difficulty and opening deal. Each person plays independently. Following the link opens a preview. Choose **Start match** for a saved game or **Play without saving** for a test.
 
 On the home page, scroll to fan out the cards or select **How to play** for a sample first turn with Draconic Destruction. Scroll in either direction or select steps 01–03 to see the hand, play Forest and cast Sol Ring. Reduced motion keeps the instructions in a static list.
 

@@ -77,6 +77,7 @@
 <link rel="preload" href="/assets/fonts/spectral-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/assets/menu/harbor-1280.webp" type="image/webp" media="(max-width: 780px)" fetchpriority="high">
 <link rel="stylesheet" href="/guides/guides.css">
+<script type="module" src="/guides/usage.js"></script>
 <script defer src="/guides/guides.js"></script>
 </head>
 <body class="practice">
@@ -109,6 +110,7 @@
     <nav class="contents" aria-label="On this page">
       <b>On this page</b>
       <a href="#trial">Start on turn fifteen</a>
+      <a href="#saves">Keep a game while you test</a>
       <a href="#replay">Take over a recorded match</a>
       <a href="#daily">Compare the same deal</a>
       <a href="#campaign">Choose a longer challenge</a>
@@ -120,6 +122,16 @@
 <details class="check"><summary>Show one way to reach the goal</summary><p>Open the plays list, play Swamp, then cast Dusk Urchins. If it resolves and remains on the battlefield through the end of the turn, you’ve met the target. You can also open <strong>Goal</strong> at the table for a hint.</p></details>
 <p>At the end, choose <strong>Retry turn</strong> for the same hand or <strong>Keep playing</strong> to continue in practice. Each printed Commander deck has a trial. These are separate from normal Solo saves and rewards.</p>
       </section>
+      <section id="saves">
+        <h2>Keep a game while you try a new deck</h2>
+        <p>For a quick test, choose <strong>Play without saving</strong> on the Quick match preview, the Daily pod or the Solo review screen. That game skips the normal autosave and personal results. Leave the tab open until you finish.</p>
+        <p>To save both games, open <strong>Saved games</strong> on the home screen or choose <strong>Copy autosave to a slot</strong> before replacing a game. In a saved Solo game, you can also use <strong>Save position</strong> from the game menu.</p>
+        <ol><li>If you see a choice of sources, pick the game you want to copy.</li>
+        <li>Choose <strong>Save here</strong> in an empty slot. Enter a name such as “Dragons before combat” and select <strong>Save</strong>.</li>
+        <li>When you return, open <strong>Saved games</strong> in this browser. Select <strong>Resume</strong> beside the name. Play continues in that slot.</li></ol>
+        <p>There are four slots for each profile in this browser. Clearing site data removes those copies. Other devices cannot see them.</p>
+        <p>Choose <strong>Personal stats</strong> in the same panel to review up to 200 completed Solo games on this browser. <strong>Download results (CSV)</strong> saves the results with deck names, difficulty, UTC finish times, turns and visible seconds. The file contains statistics only. It cannot restore a game.</p>
+      </section>
       <section id="replay">
         <h2>Take over a recorded match</h2>
         <p>Open <a href="/?replay=1">the four-bot showcase</a>. Drag the turn slider and switch between life, power, creatures and lands. Find a sharp change and move back one turn. Who looks most exposed? The graph shows public totals at turn ends, so a drop in life alone won’t tell you what caused it.</p>
@@ -127,11 +139,12 @@
 <li>Use <strong>Play from turn</strong> to continue with the next turn. The simulator loads that recorded position. You may need to wait while it reconstructs the board.</li>
 <li>Take a different line. Retry the position and use <strong>Match timeline</strong> to compare what happened.</li></ol>
 <p><strong>Play this deck</strong> opens a fresh Quick match with the same lineup. Use Jump in for the actual recorded board.</p>
+<p>To show a friend what changed, open <strong>Match timeline</strong> in a game and select <strong>Replay Studio</strong>. Pick up to 12 observed turns and preview them. Choose <strong>Export highlight</strong> for a clip where supported, or save an offline copy. Exports show public counters with seat letters. Hands, player names and private invite links stay out of the file.</p>
       </section>
       <section id="daily">
         <h2>Compare the same deal</h2>
         <p>On the <a href="/">home page</a>, choose <strong>Daily pod</strong>. Select the same UTC date as a friend and use <strong>Copy link</strong>. Decide whether you would keep the hand before either of you plays. Compare the first decision where your turns diverged.</p>
-<p>The date sets the decks, AI styles and opening deal. Each person plays separately and results stay in their browser. <strong>Play this pod</strong> uses the regular Solo save slot.</p>
+<p>The date sets the decks, AI styles and opening deal. Each person plays separately. Choose <strong>Play this pod</strong> to use the regular Solo autosave, or <strong>Play without saving</strong> to keep your existing game. Use <strong>Challenge a friend</strong> to prepare an invitation. If public scores are available, posting one is optional.</p>
       </section>
       <section id="campaign">
         <h2>Choose a longer challenge</h2>
@@ -151,7 +164,7 @@
 </main>
 <footer class="foot">
   <div class="wrap">
-    <nav aria-label="Footer"><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
+    <nav aria-label="Footer"><a href="/videos/">Videos</a><a href="/decks/">Deck guides</a><a href="/tools/">Tools</a><a href="/learn/">Learn</a><a href="/challenges/">Challenges</a><a href="/privacy/">Privacy &amp; counts</a><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
     <p>MTG Pod is an unofficial, free fan project. Card data and images via <a href="https://scryfall.com/">Scryfall</a>. No approval or endorsement by Wizards of the Coast. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. <a href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</a></p>
   </div>
 </footer>

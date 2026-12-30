@@ -215,7 +215,7 @@ function manifestSource(cardPaths, artPaths, missing) {
     "    ? MTG.CARD_ART_PATHS[imageFace] || MTG.CARD_IMAGE_PATHS[imageFace]\n" +
     "    : MTG.CARD_IMAGE_PATHS[imageFace];\n" +
     "  if (local === MTG.CARD_IMAGE_PLACEHOLDER && MTG.CARD_IMAGE_MISSING.includes(face)) {\n" +
-    "    return MTG.cardImageAPIURL(face);\n" +
+    "    return MTG.offlineCardFace?.(face) || MTG.cardImageAPIURL(face);\n" +
     "  }\n" +
     "  if (local) return local;\n" +
     "  const canonical = MTG.cardImageCatalogName(requested);\n" +
@@ -224,6 +224,7 @@ function manifestSource(cardPaths, artPaths, missing) {
     "  // double-faced definition can request the reverse of the recorded print.\n" +
     "  const back = MTG.DEFS?.[canonical]?.oracleFaces?.faces.find(entry => entry.key === 'back');\n" +
     "  const imageSide = back?.def.name === requested ? 'back' : 'front';\n" +
+    "  if (catalog?.engineBatch && MTG.offlineCardFace) return MTG.offlineCardFace(canonical, requested);\n" +
     "  if (catalog && catalog.engineBatch && catalog.scryfallId) {\n" +
     "    return MTG.cardImageAPIURLById(catalog.scryfallId, variant, imageSide);\n" +
     "  }\n" +

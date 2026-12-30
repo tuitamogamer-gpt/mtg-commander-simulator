@@ -178,10 +178,22 @@ export function createMemoryRoomStore() {
   return new MemoryRoomStore();
 }
 
+// Changing room storage is an operator decision for a drained deployment.
+// Never route a failed room operation to a different store: it could fork
+// an existing table across workers. Account storage remains independent.
+export function roomStorageKind(env = process.env) {
+  const kind = (env.COMMANDER_LIVE_STORAGE || 'auto').trim().toLowerCase();
+  if (!['auto', 'postgres', 'redis'].includes(kind))
+    throw new Error('COMMANDER_LIVE_STORAGE must be auto, postgres or redis.');
+  if (kind !== 'redis' && databaseUrl(env)) return 'postgres';
+  if (kind !== 'postgres' && (env.REDIS_URL || env.KV_URL || env.UPSTASH_REDIS_URL)) return 'redis';
+  return 'missing';
+}
 export function createRoomStoreFromEnv(env = process.env) {
-  if (databaseUrl(env)) return new PostgresRoomStore(databaseUrl(env), { directUrl: directDatabaseUrl(env) });
-  const url = env.REDIS_URL || env.KV_URL || env.UPSTASH_REDIS_URL;
-  return url ? new RedisRoomStore(url) : new MissingRoomStore();
+  const selected = roomStorageKind(env);
+  if (selected === 'postgres') return new PostgresRoomStore(databaseUrl(env), { directUrl: directDatabaseUrl(env) });
+  if (selected === 'redis') return new RedisRoomStore(env.REDIS_URL || env.KV_URL || env.UPSTASH_REDIS_URL);
+  return new MissingRoomStore();
 }
 
 function safeSend(ws, payload) {
@@ -233,8 +245,18 @@ export function createCommanderLiveServer({
     }
   };
 
+  // Coalesce lobby probes. The operator's unqualified /api/ws request still
+  // exercises storage on every call and retains its 503 failure status.
+  let nextCheck = 0, availability;
   app.get('/api/ws', async (request, response) => {
     answerPage(request, response);
+    if (request.query.availability === '1') {
+      if (!availability || Date.now() >= nextCheck) {
+        nextCheck = Date.now() + 90000;
+        availability = Promise.resolve().then(() => store.ping()).then(() => true, () => false);
+      }
+      return response.json({ service: 'commander-live', available: await availability });
+    }
     // The public tables share this address, so nothing in front of the server
     // needs a second route.
     if (request.query.tables !== undefined) {

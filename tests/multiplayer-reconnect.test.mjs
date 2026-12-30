@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import { webcrypto } from 'node:crypto';
 
-function harness({ replay = true, joined = true } = {}) {
+function harness({ replay = true, joined = true, crypto = webcrypto } = {}) {
   const sockets = [], storage = new Map(), timers = new Map(), errors = [];
   let now = 0, serial = 0;
   class FakeSocket {
@@ -16,7 +16,7 @@ function harness({ replay = true, joined = true } = {}) {
     drop(code = 1006) { this.onclose?.({ code }); }
   }
   const context = vm.createContext({
-    URL, URLSearchParams, crypto: webcrypto, Uint8Array,
+    URL, URLSearchParams, crypto, Uint8Array,
     Date: class extends Date { static now() { return now; } },
     setTimeout(fn, delay = 0) { const id = ++serial; timers.set(id, { fn, at: now + delay }); return id; },
     clearTimeout(id) { timers.delete(id); }, console: { error: (...args) => errors.push(args) },
@@ -41,6 +41,19 @@ function harness({ replay = true, joined = true } = {}) {
   return { client, sockets, state, tick, MTG: context.MTG, errors };
 }
 const flush = () => new Promise(resolve => setImmediate(resolve));
+
+test('a local HTTP browser without randomUUID keeps v4 player and receipt identifiers', async () => {
+  const h = harness({crypto:{getRandomValues:b=>webcrypto.getRandomValues(b)}});
+  const socket = h.sockets[0];
+  const seat = socket.sent[0].playerId;
+  assert.match(seat,/^p-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  const promise = h.client.dispatch({type:'sync',views:{0:{turn:2}}});
+  const requestId = socket.sent.at(-1).requestId;
+  assert.match(requestId,/^action:v1:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}:1$/);
+  assert.ok(!requestId.includes(seat.slice(2)));
+  socket.receive({type:'actionAck',requestId});
+  await promise;
+});
 
 test('interrupted action retains its promise and exact identity across socket replacement', async () => {
   const h = harness(); const old = h.sockets[0];

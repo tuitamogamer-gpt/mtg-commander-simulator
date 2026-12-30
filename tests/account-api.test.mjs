@@ -7,7 +7,7 @@ import { createAccountHandler, createAccountStoreFromEnv, MemoryAccountStore, Up
 
 function testServer(options = {}) {
   const store = options.store || new MemoryAccountStore();
-  const handler = createAccountHandler({ store, limiter: options.limiter ?? null });
+  const handler = createAccountHandler({ store, limiter: options.limiter ?? null, clock:options.clock });
   const server = createServer(handler);
   return { store, server };
 }
@@ -152,6 +152,39 @@ test('only passive guest session reads can skip the Postgres health check', asyn
   await call('session', null, 'commander_session=%FF', { passive: 1 });
   assert.equal((await fetch(url, { method: 'POST', body: '{}' })).status, 401);
   assert.equal(ping.mock.callCount(), 4);
+});
+
+test('a PostgreSQL quota failure backs off, keeps guests working and recovers without moving the account', async t => {
+  let now=1000, blocked=false;
+  const {store,call}=await openServer(t,{clock:()=>now});
+  store.kind='postgres';
+  const account=await call('register',{displayName:'Pilot',email:'quota@example.com',password:'strong-pass-2026'});
+  await saveCheckpoint(call,account,checkpoint());
+  const ping=t.mock.method(store,'ping',async()=>{
+    if(blocked) throw Object.assign(new Error('Internal quota detail'),{code:'53000'});
+    return 'PONG';
+  });
+  const log=t.mock.method(console,'warn',()=>{});
+  blocked=true;
+  const outage=await call('session',null,account.cookie,{passive:1});
+  assert.equal(outage.response.status,503);
+  assert.equal(outage.response.headers.get('retry-after'),'60');
+  assert.equal(outage.payload.code,'ACCOUNT_STORAGE_PAUSED');
+  assert.equal(outage.response.headers.has('set-cookie'),false);
+  assert.doesNotMatch(JSON.stringify(outage.payload),/Internal quota detail/);
+  assert.equal((await call('session',null,'',{passive:1})).response.status,200);
+  now+=12000;
+  const pending=await call('favorites',{decks:[]},account.cookie);
+  assert.equal(pending.response.status,503);
+  assert.equal(pending.response.headers.get('retry-after'),'48');
+  assert.equal(ping.mock.callCount(),1);
+  assert.equal(log.mock.callCount(),1);
+  blocked=false;now+=48001;
+  const active=await call('session',null,account.cookie);
+  assert.equal(active.response.status,200);
+  assert.equal(active.payload.user.id,account.payload.user.id);
+  assert.equal(active.payload.save.matchId,checkpoint().matchId);
+  assert.equal(ping.mock.callCount(),2);
 });
 
 test('passive startup validates and renews signed-in sessions and clears stale cookies', async t => {

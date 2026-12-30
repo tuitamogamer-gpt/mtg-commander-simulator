@@ -15,6 +15,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   const artURL = name => MTG.cardImageURL(name, 'art');
   const icon = name => typeof MTG.icon === 'function' ? MTG.icon(name) : '';
   const AUTO_RESUME_WINDOW_MS = 15_000;
+  const RECONNECT_SETTLE_MS = 500;
   const actionLabel = type => ({ join: 'Joining the table…', configure: 'Saving deck selection…', configureSeat: 'Updating seat…', resizeRoom: 'Updating seats…', configureSettings: 'Saving table settings…', start: 'Starting the game…', resume: 'Resuming the game…' }[type] || 'Updating the table…');
 
   function deckCatalog() {
@@ -334,6 +335,64 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     }
 
+    // Generate only the visible room link, entirely in this browser.
+    // Protected previews can carry a separate access token. Never turn it
+    // (or an arbitrary handoff URL) into a scannable invite.
+    addInviteCode(parent, share) {
+      let url;
+      try { url = new URL(share); } catch { return; }
+      if (!/^https?:$/.test(url.protocol) || url.origin !== location.origin ||
+          !['/', '/index.html'].includes(url.pathname) || url.username || url.password || url.hash ||
+          url.searchParams.getAll('room').length !== 1 || !/^[\w-]{1,64}$/.test(url.searchParams.get('room')) ||
+          [...url.searchParams.keys()].some(k => !['room', 'players'].includes(k)) ||
+          url.searchParams.getAll('players').length > 1 ||
+          (url.searchParams.has('players') && !/^[234]$/.test(url.searchParams.get('players')))) return;
+      const local = document.querySelector('meta[name="mtg-build"][content="local-live"]');
+      if (local && url.hostname === '127.0.0.1') return;
+      if (this.qrInvite?.url === url.href) {
+        parent.appendChild(this.qrInvite.panel);
+        return;
+      }
+      const panel = el('details', 'online-qr');
+      const title = el('summary', '', 'Scan to join');
+      title.dataset.liveFocus = 'invite-qr';
+      const help = el('span', '', local ? 'Connect to the same private network, scan the code and ask the host for the eight digits.' :
+        'Scan with a phone camera to open the invite. Only show this code to people you want at the table.');
+      const row = el('div', 'online-qr-row');
+      row.appendChild(help);
+      panel.append(title, row);
+      this.qrInvite = { url: url.href, panel };
+      parent.appendChild(panel);
+      panel.ontoggle = async () => {
+        if (!panel.open) return;
+        panel.ontoggle = null;
+        panel.setAttribute('aria-busy','true');
+        try {
+          const { qrcode } = await import('../vendor/qrcode-generator.js');
+          const code = qrcode(0, 'M');
+          code.addData(url.href);
+          code.make();
+          const grid = code.getModuleCount(), step = 8, padding = 4;
+          const canvas = document.createElement('canvas');
+          canvas.width = canvas.height = (grid + 2 * padding) * step;
+          canvas.setAttribute('role', 'img');
+          canvas.setAttribute('aria-label', 'QR code for the invite link above');
+          const brush = canvas.getContext('2d');
+          brush.fillStyle = 'white';
+          brush.fillRect(0, 0, canvas.width, canvas.height);
+          brush.fillStyle = '#0c1721';
+          for (let r = 0; r < grid; r++) for (let c = 0; c < grid; c++) {
+            if (code.isDark(r, c)) brush.fillRect((c + padding) * step, (r + padding) * step, step, step);
+          }
+          row.insertBefore(canvas, help);
+        } catch {
+          help.textContent = 'The QR code is unavailable. Use the invite link above.';
+        } finally {
+          panel.removeAttribute('aria-busy');
+        }
+      };
+    }
+
     async copyInvite(share) {
       if (this.copyingInvite) return;
       this.copyingInvite = true;
@@ -450,7 +509,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         combatAnimation.closest('.combatanimationsetup').classList.toggle('enabled', combatAnimation.checked);
       };
       const copy = shell.querySelector('.online-copy');
-      if (copy) copy.onclick = () => this.copyInvite(share);
+      if (copy) {
+        copy.onclick = () => this.copyInvite(share);
+        if (this.client.shareUrl) this.addInviteCode(shell.querySelector('.online-invite'), share);
+      }
       const seatsRoot = shell.querySelector('.online-seats');
       view.seats.forEach(seat => seatsRoot.appendChild(this.seatCard(seat, view, conflictingSeats.includes(seat))));
       const actions = shell.querySelector('.online-lobby-actions');
@@ -498,10 +560,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
 
     canAutoResume(view) {
+      // The 15 seconds apply to the last seat arriving. A timer that was
+      // armed in time may finish its half-second stability check. A fresh
+      // disconnect cancels it, and a late first arrival stays manual.
+      const deadline = this.autoResumeUntil && this.autoResumeUntil +
+        (this.autoResumeTimer ? RECONNECT_SETTLE_MS : 0);
       return this.root && this.started && this.hostGame && this.hostGame === window._game &&
         view?.you === 0 && view.phase === 'paused' && view.pause?.reason === 'player-disconnected' &&
         !view.joinError && !view.protocolMismatch && !this.busy && !this.error &&
-        view.seats.every(seat => seat.connected) && Date.now() < this.autoResumeUntil;
+        view.seats.every(seat => seat.connected) && Date.now() < deadline;
     }
 
     renderHostReconnect(view) {
@@ -525,10 +592,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       this.autoResumeUntil ??= Date.now() + AUTO_RESUME_WINDOW_MS;
       if (!this.autoResumeTimer && this.canAutoResume(view)) {
         this.autoResumeTimer = setTimeout(() => {
+          const ready = this.canAutoResume(this.view);
           this.autoResumeTimer = null;
-          if (this.canAutoResume(this.view)) void this.perform({ type: 'resume' });
+          if (ready) void this.perform({ type: 'resume' });
           else this.render();
-        }, 500);
+        }, RECONNECT_SETTLE_MS);
       }
       if (!this.reconnectDialog) {
         const dialog = el('dialog', 'modal online-reconnect-dialog', `<div class="online-reconnect-mark" aria-hidden="true">${icon('info')}</div><small>CONNECTION CHECK</small><h2 id="online-reconnect-title">Your table is paused</h2><p class="online-reconnect-status" role="status" aria-live="polite"></p><p>The current game and player decisions are preserved. Keep this host tab open.</p><div class="btnrow"><button type="button" class="pbtn primary online-resume">Resume live game</button></div><p class="online-reconnect-error" role="alert"></p>`);

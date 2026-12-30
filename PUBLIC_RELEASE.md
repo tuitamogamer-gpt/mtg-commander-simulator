@@ -4,6 +4,12 @@ The public entry point is <https://www.mtgpod.xyz/>. The [README](README.md) int
 
 A release is ready to share after its source revision passes the applicable gates and the canonical deployed URL is verified. A successful CLI upload or a card count alone is insufficient.
 
+## Practice release checks
+
+Follow the [practice release runbook](docs/practice-release.md) for the separate account, room, score and search checks. Keep the account database on Neon. A temporary service outage must leave Solo, local saves, deck guides, videos and challenge cards usable. Leave optional public scores and counts paused until the existing plan can support them at no additional cost.
+
+Regenerate the public site with `node scripts/build-field-guide.mjs` when content changes. Before publishing, run `node scripts/build-field-guide.mjs --check` and `node --test tests/field-pages.test.mjs`. Check all video pages against the final build. After publishing the approved revision, verify the canonical host before submitting the sitemap or sending invitations.
+
 ## Player handoff
 
 Players need a current desktop, tablet, or mobile browser. An account is optional. Start with **Guides** for the playable opening hand. To build a table, choose **Play solo** or **Play multiplayer**, select a deck, build the pod and review the settings.

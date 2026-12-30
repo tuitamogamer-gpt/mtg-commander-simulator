@@ -279,14 +279,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
         <p>Play Commander for free against up to three AI opponents or invite friends. Pick a deck or import yours.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
-          <button type="button" class="mainmenu-primary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
-          <button type="button" class="mainmenu-secondary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
+          <button type="button" class="mainmenu-primary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
+          <button type="button" class="mainmenu-secondary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
         </div>
         <div class="solo-formats">
           <button class="adventure-entry" type="button" data-menu-action="adventure" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-crown"></use></svg><b>Solo adventure</b><span>Campaigns &amp; quests</span></button>
           <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>AI duel or Gauntlet</span><strong aria-hidden="true">→</strong></button>
         </div>
         <div class="mainmenu-trust"><span>No account required</span></div>
+        <nav class="player-shortcuts" aria-label="Practice and saved games"><button type="button" class="player-positions" aria-haspopup="dialog">Saved games &amp; stats</button><a href="./decks/">Deck guides</a><a href="./tools/">Deck Doctor</a><a href="./challenges/">Challenges</a></nav>
       </div>
     </section>`;
     if (bootPage) {
@@ -298,8 +299,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     U.syncLandingCounts(page);
     U.bindLandingPreview(page);
     U.bindSpellShowcase(page, () => U.showSpellShowcase());
-    U.bindDailyPod?.(page, date => MTG.startDailyPod(date));
-    const previewMatch = U.bindQuickMatch(page, code => MTG.startQuickMatch(code));
+    U.bindPlayerHome?.(page);
+    U.bindDailyPod?.(page, (date, options) => MTG.startDailyPod(date, options));
+    const previewMatch = U.bindQuickMatch(page, (code, options) => MTG.startQuickMatch(code, options));
     if (!bootPage) root.appendChild(page);
 
     const openGuide = (continueMode = null, deck = null) => {
@@ -807,7 +809,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     });
     page.querySelector('[data-menu-action="adventure"]').onclick = () => U.openSoloAdventure();
     page.querySelectorAll('[data-menu-action="live"]').forEach(button => {
-      button.onclick = () => renderSetup({ mode: 'online' });
+      button.onclick = () => U.offerLive ? U.offerLive(page, () => renderSetup({ mode: 'online' })) : renderSetup({ mode: 'online' });
     });
     page.querySelectorAll('[data-menu-action="import"]').forEach(button => {
       button.onclick = openDeckImport;
@@ -875,19 +877,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return bar;
   }
 
-  MTG.startQuickMatch = code => {
+  MTG.startQuickMatch = (code, { temporary = false } = {}) => {
     const pod = U.decodeQuickMatch(code);
     if (!pod || [pod.deck, ...pod.aiDecks].some(name => !U.DECKS[name] || U.DECKS[name].custom)) {
       renderSetup({ mode: 'solo' });
       return;
     }
-    return startGame({ ...pod, mode: 'solo', commanders: U.defaultCommanders(U.DECKS[pod.deck], U.DEFS) });
+    return startGame({ ...pod, quickCode:code, temporary, mode: 'solo', commanders: U.defaultCommanders(U.DECKS[pod.deck], U.DEFS) });
   };
 
-  MTG.startDailyPod = date => {
+  MTG.startDailyPod = (date, { temporary = false } = {}) => {
     const pod = U.dailyPod(date);
     const deck = U.DECKS[pod.deck];
-    return startGame({ ...pod, mode: 'solo', commanders: U.defaultCommanders(deck, U.DEFS) });
+    return startGame({ ...pod, temporary, mode: 'solo', commanders: U.defaultCommanders(deck, U.DEFS) });
   };
 
   MTG.startSoloEncounter = (id, level = 'classic') => {
@@ -2280,7 +2282,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const startBtn = el('button', 'pbtn primary start', 'Choose a deck first');
     startBtn.disabled = true;
     let launchingTable = false;
-    const launchSelectedTable = async () => {
+    const launchSelectedTable = async (temporary = false) => {
       if (launchingTable) return;
       launchingTable = true;
       const launchButton = reviewStage.querySelector('.reviewstart');
@@ -2292,7 +2294,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
       try {
         if (!launchButton?.isConnected || state.setupStage !== 'review') return;
-        return state.mode === 'online' ? openOnlineLobby(state) : startGame(state);
+        return state.mode === 'online' ? openOnlineLobby(state) : startGame({ ...state, temporary });
       } catch (error) {
         setSetupStage('pod');
         diagnostics.open = true;
@@ -2434,6 +2436,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }).join('');
       reviewStage.innerHTML = `
         <div class="reviewhead"><span>Step 3 of 3</span><h2 id="setup-review-title">Review your table</h2><p>Everything below is public at the start of the game. You can go back without losing your choices.</p></div>
+        ${state.mode === 'solo' ? '<p class="review-backup" role="status" hidden></p>' : ''}
         <div class="reviewdeck">
           <img src="${state.deck ? commanderImg(state.deck) : MTG.BLANK_PX}" alt="" onerror="MTG.imgFail(this)">
           <div><small>YOUR DECK</small><b>${esc(state.deck || 'Not selected')}</b><span>${esc((state.commanders || []).join(' + ') || 'Choose a commander')}</span></div>
@@ -2448,6 +2451,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         </dl>
         <div class="reviewactions">
           <button type="button" class="pbtn reviewback">← Back to pod</button>
+          ${state.mode === 'solo' ? '<button type="button" class="pbtn reviewtemporary">Play without saving</button>' : ''}
           <button type="button" class="pbtn primary reviewstart">${state.mode === 'online' ? `Create ${state.livePlayers}-player room` : 'Start game'}</button>
         </div>
         <p class="reviewlaunchstatus" role="status" aria-live="polite">${state.mode === 'online' ? 'Next: invite your friends and assign the seats.' : 'Next: review your opening hand before the first turn.'}</p>`;
@@ -2465,7 +2469,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
       reviewStage.querySelector('.reviewback').onclick = () => setSetupStage('pod');
       reviewStage.querySelector('.reviewactions').before(combatAnimationChoice());
-      reviewStage.querySelector('.reviewstart').onclick = launchSelectedTable;
+      reviewStage.querySelector('.reviewstart').onclick = () => launchSelectedTable();
+      const test = reviewStage.querySelector('.reviewtemporary');
+      if (test) {
+        U.prepareSoloReview?.(reviewStage);
+        test.onclick = () => launchSelectedTable(true);
+      }
       reviewStage.querySelectorAll('[data-change-seat]').forEach(button => {
         button.onclick = () => {
           const seat = Number(button.dataset.changeSeat) - 1;
@@ -2928,7 +2937,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!selectedCommanders.ok) throw new Error(selectedCommanders.errors[0]?.message || 'Select legal commanders for this deck.');
       MTG.registerImportedDeck(validation, { replace: true });
     }
-    if (!standard && !practice) U.rememberDeck(state.deck);
+    const temporary = state.temporary === true && state.mode === 'solo';
+    const deviceSlot = state.deviceSlot;
+    if (!standard && !practice && !temporary) U.rememberDeck(state.deck);
     refreshSetupFavorites = null;
     const resumeSave = state.resumeSave ? MTG.validateAccountSave(state.resumeSave) : null;
     // New checkpoints retain their exact random stream and the absolute
@@ -2961,8 +2972,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ui.turnTrial=practice.trial || null;
       ui.accountSaveStatus={state:'paused',text:'Practice · saving disabled'};
     }
+    ui.quickCode = state.quickCode;
+    ui.temporary = temporary;
+    ui.deviceSlot = deviceSlot;
+    if (temporary) ui.accountSaveStatus = { state: 'paused', text: 'Playtest · no saves or results' };
     ui.diagnosticReplay = state.diagnosticReplay === true;
-    if (!standard && !state.onlineBridge && !ui.diagnosticReplay && !remoteHumans.length && (!state.mode || state.mode === 'solo')) {
+    if (!standard && !temporary && !deviceSlot && !state.onlineBridge && !ui.diagnosticReplay && !remoteHumans.length && (!state.mode || state.mode === 'solo')) {
       ui.soloAdventure = true;
       ui.soloEncounter = U.soloEncounterFor(state);
     }
@@ -2974,6 +2989,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let gameRef = null;
     let liveArena = null;
     let saveSetup = null;
+    let countedAction = false, countedFinish = false;
     let saveTimer = null;
     let queueAccountSave = () => {};
     let completeAccountMatch = () => {};
@@ -3093,6 +3109,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
               queueAccountSave({ immediate: true });
             }
             const result = await human.decide(game, request);
+            if (ui.countSolo && !countedAction && !request.planned) {
+              countedAction = true;
+              MTG.recordEvent?.('solo_action');
+            }
+            try { MTG.SoloCoach?.reviewDecision?.(ui, request, result); }
+            catch (error) { console.warn('Could not review this decision.',error.message); }
             // A guest may disconnect while the host is choosing. Preserve the
             // choice, but do not advance the engine until the host resumes.
             if (state.onlineBridge?.waitUntilRunning) await state.onlineBridge.waitUntilRunning();
@@ -3173,12 +3195,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       importedDecks: resumeSave?.setup.importedDecks ||
         (state.workshopRecords || []).filter(r => [state.deck, ...aiDecks].includes(r.name)),
     };
+    ui.dailyDate = !state.diagnosticReplay && !deviceSlot && saveSetup ? MTG.dailyChallengeDate?.(saveSetup) : null;
+    ui.countSolo = !!saveSetup && !state.diagnosticReplay && !temporary && !remoteHumans.length && !state.rewoundFrom;
     // A checkpoint now carries the list of every imported deck at the table, so
     // Continue can rebuild the match. A resumed table also retains its carried
     // lists when this browser has not loaded or does not own those library rows.
     const customDecksInPlay = [state.deck, ...(aiDecks || [])]
       .filter(name => name && MTG.DECKS[name]?.custom);
-    const accountCheckpointEnabled = !state.diagnosticReplay && !!saveSetup &&
+    const accountCheckpointEnabled = !temporary && !state.diagnosticReplay && !!saveSetup &&
       customDecksInPlay.every(name => !!MTG.importedDeckRecordFor?.(name) ||
         saveSetup.importedDecks.some(record => record.name === name && MTG.validateImportedDeckRecord(record).ok));
     // The board as of the last turn boundary. A resume restores this directly;
@@ -3196,6 +3220,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       }
     };
     let gameAccountOwnerId = globalThis.MTGAccount?.user?.id || null;
+    const clock = accountCheckpointEnabled ? MTG.trackSoloTime?.(matchId) : null;
     let accountBindingDisabled = false;
     let accountBindingMessage = 'Profile changed · saves paused';
     let recoveryDiscarded = false;
@@ -3206,12 +3231,19 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (!saveSetup || game && game !== g) return null;
       return MTG.buildAccountSave(g, saveSetup, recordedTimeline, matchId, latestBoardState, latestBoardTimelineIndex);
     };
-    const accountCanWrite = () => !accountBindingDisabled
+    const accountCanWrite = () => !deviceSlot && !accountBindingDisabled
       && accountCheckpointEnabled
       && !!gameAccountOwnerId
       && globalThis.MTGAccount?.user?.id === gameAccountOwnerId;
     const captureLocalRecovery = () => {
       const account = globalThis.MTGAccount;
+      if (deviceSlot && accountCheckpointEnabled && !accountBindingDisabled && !g.gameOver) {
+        try {
+          const saved = account.storePosition(deviceSlot, captureActiveSoloSave());
+          deviceSlot.revision = saved.revision;
+          return { saved: true };
+        } catch (error) { return { saved: false, error: error.message }; }
+      }
       if (!accountCheckpointEnabled || recoveryDiscarded || accountBindingDisabled || g.gameOver
         || (gameAccountOwnerId ? !accountCanWrite() : account?.user || account?.loading)) return { saved: false };
       const save = captureActiveSoloSave();
@@ -3272,7 +3304,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         if (local.saved || local.error) {
           ui.accountSaveStatus = local.saved
             ? { state: 'saved', text: `Saved on this device · turn ${g.turnNo}` }
-            : { state: 'error', text: 'Device backup unavailable' };
+            : { state: 'error', text: deviceSlot ? local.error : 'Device backup unavailable' };
           ui.queueRender();
         }
         return;
@@ -3288,12 +3320,20 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     let matchRecorded = false;
     let matchCompletionInFlight = null;
     completeAccountMatch = () => {
-      if (!state.diagnosticReplay && saveSetup && (g.gameOver || ui.me?.lost)) {
+      if (ui.countSolo && !countedFinish && (g.gameOver || ui.me?.lost)) {
+        countedFinish = true;
+        MTG.recordEvent?.('solo_finish');
+        if (ui.dailyDate) MTG.recordEvent?.('daily_finish');
+      }
+      if (accountCheckpointEnabled && (g.gameOver || ui.me?.lost)) {
+        clock?.finish({ deck: saveSetup.deck, won: g.winner === ui.me, turns: g.turnNo, difficulty: saveSetup.difficulty });
+      }
+      if (!temporary && !deviceSlot && !state.diagnosticReplay && saveSetup && (g.gameOver || ui.me?.lost)) {
         MTG.recordDailyResult?.(saveSetup, g.winner === ui.me, g.turnNo);
         ui.soloRewards ||= MTG.recordSoloRewards?.(saveSetup, g.winner === ui.me, matchId);
         if (ui.soloAdventure) MTG.finishSoloAdventure(ui, g, saveSetup, matchId);
       }
-      if (accountCheckpointEnabled && !gameAccountOwnerId) {
+      if (!deviceSlot && accountCheckpointEnabled && !gameAccountOwnerId) {
         globalThis.MTGAccount?.clearLocalRecovery?.('guest', { matchId });
         recoveryDiscarded = true;
       }
@@ -3354,13 +3394,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     if (window._accountGameCleanup) window._accountGameCleanup();
     let lastObservedAccountOwner = gameAccountOwnerId;
     const accountChange = event => {
-      if (ui.diagnosticReplay || ui.turnPractice) return;
+      if (temporary || ui.diagnosticReplay || ui.turnPractice) return;
+      if (deviceSlot && deviceSlot.ownerId !== (event.detail?.user?.id || 'guest')) return disableAccountBinding();
       const ownerId = event.detail?.user?.id || null;
       if (!accountBindingDisabled && ownerId && gameAccountOwnerId && ownerId !== gameAccountOwnerId) {
         disableAccountBinding();
       } else if (!accountBindingDisabled && ownerId && !gameAccountOwnerId && !g.gameOver) {
         // A guest game may opt into persistence on its first successful login.
         gameAccountOwnerId = ownerId;
+        clock?.bind(ownerId);
         queueAccountSave({ immediate: true });
       } else if (!accountBindingDisabled && ownerId === gameAccountOwnerId && !lastObservedAccountOwner && !g.gameOver) {
         // Logging back into the same account may resume that account's saves.
@@ -3388,7 +3430,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const discardActiveLocalRecovery = () => {
       // The guest Main menu action explicitly warns that this table is lost.
       // Signed-in Save & exit keeps any revision newer than its cloud receipt.
-      if (!gameAccountOwnerId && accountCheckpointEnabled) {
+      if (!deviceSlot && !gameAccountOwnerId && accountCheckpointEnabled) {
         globalThis.MTGAccount?.clearLocalRecovery?.('guest', { matchId });
         recoveryDiscarded = true;
       }
@@ -3399,6 +3441,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     window.addEventListener('online', retryPendingCloudSave);
     window.addEventListener('pagehide', captureLocalRecovery);
     window._accountGameCleanup = () => {
+      clock?.close();
       clearTimeout(saveTimer);
       window.removeEventListener('mtg:account-change', accountChange);
       window.removeEventListener('online', retryPendingCloudSave);
@@ -3407,7 +3450,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (MTG.captureActiveSoloSave === captureActiveSoloSave) delete MTG.captureActiveSoloSave;
       if (MTG.discardActiveLocalRecovery === discardActiveLocalRecovery) delete MTG.discardActiveLocalRecovery;
     };
-    MTG.activeAccountMatch = { matchId, setup: ui.diagnosticReplay ? null : saveSetup, decisions: recordedTimeline };
+    MTG.activeAccountMatch = { matchId, setup: ui.diagnosticReplay || temporary || deviceSlot ? null : saveSetup, decisions: recordedTimeline };
     MTG.captureActiveSoloSave = captureActiveSoloSave;
     if (state.onlineBridge && state.onlineBridge.setManualActionHandler) {
       state.onlineBridge.setManualActionHandler(async request => {
@@ -3452,6 +3495,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         importedDeckId: state.importedDeckId,
         importedLibraryOwner: state.importedLibraryOwner,
         workshopRecords: saveSetup.importedDecks,
+        temporary: temporary || !!deviceSlot,
         ai: state.ai,
         mode: 'solo',
         difficulty: state.difficulty,
@@ -3483,12 +3527,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         clearTimeout(saveTimer);
         ui.soloUndo = null;
         startGame({ ...save.setup, mode: 'solo', ai: save.setup.aiDecks.length, resumeSave: save,
-          undoHistory: plan.history, rewoundFrom: label });
+          deviceSlot, undoHistory: plan.history, rewoundFrom: label });
         return true;
       },
     } : null;
     window._game = g;
     window._ui = ui;
+    if (ui.countSolo) {
+      MTG.recordEvent?.(resumeSave ? 'solo_resume' : 'solo_start');
+      if (deviceSlot) MTG.recordEvent?.('slot_resume');
+      if (ui.dailyDate && !resumeSave) MTG.recordEvent?.('daily_start');
+    }
     if (state.onlineBridge) {
       liveArena = MTG.createOnlineArena({ client: state.onlineBridge.client, ui, authority: g, bridge: state.onlineBridge });
     }
@@ -3502,7 +3551,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     const cmdTxt = (state.commanders || []).map(n => n.split(',')[0]).join(' + ');
     const smokeScenario = !standard && !practice && new URLSearchParams(window.location.search).get('smokeScenario');
-    if (ui.turnTrial) ui.toast('Turn trial · Select Goal to review your objective.');
+    if (temporary) ui.toast('Playtest · autosave and results are off for this game.');
+    else if (deviceSlot) ui.toast('Device game · this position saves here only.');
+    else if (ui.turnTrial) ui.toast('Turn trial · Select Goal to review your objective.');
     else if (practice) ui.toast(`Practice · Turn ${ui.turnPractice.turn} · You play ${state.deck} · No saves or rewards`);
     else if (!standard && !smokeScenario && !ui.soloEncounter) ui.toast(remoteHumans.length
       ? `Seed: ${seed} · 👑 ${cmdTxt} · ${remoteHumans.length + 1} live players`
@@ -5688,6 +5739,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         || current.revision !== options.revision || save.matchId !== options.matchId)
         throw new Error('The device checkpoint changed while the game was loading. Choose Continue on this device again.');
     }
+    if (options.deviceSlot) {
+      const current = globalThis.MTGAccount.verifyPosition(options.deviceSlot);
+      if (current.save?.matchId !== save.matchId) throw new Error('Choose this position again.');
+    }
     const checkpoint = MTG.validateAccountSave(save);
     document.querySelector('.account-overlay')?.remove();
     document.body.classList.remove('account-dialog-open');
@@ -5697,6 +5752,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ai: checkpoint.setup.aiDecks.length,
       resumeSave: checkpoint,
       diagnosticReplay: options.diagnosticReplay === true,
+      deviceSlot: options.deviceSlot,
     });
   };
 
@@ -5975,6 +6031,8 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       audio: MTG.audio?.status() || null,
       account: {
         signedIn: !!globalThis.MTGAccount?.user,
+        coachReviews: ui?.coachNotes?.length || 0,
+        saveMode: ui?.temporary ? 'temporary' : ui?.deviceSlot ? 'position' : null,
         saveStatus: ui?.accountSaveStatus?.state || null,
         saveLabel: ui?.accountSaveStatus?.text || null,
         replay: ui?.accountReplay || null,

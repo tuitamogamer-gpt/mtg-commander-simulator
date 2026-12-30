@@ -17,7 +17,7 @@ function save(id = matchId) {
     decisions: [], summary: { turn: 7 } };
 }
 
-async function harness({ guest = false, handle } = {}) {
+async function harness({ guest = false, handle, temporary = false, deviceSlot = null } = {}) {
   const requests = [], local = new Map(), handlers = new Map(), navigations = [], errors = [];
   const session = { ownerId: guest ? null : 'owner-a' };
   const ui = { me: { lost: true }, renders: 0, queueRender() { this.renders++; }, toast() {} };
@@ -51,7 +51,7 @@ async function harness({ guest = false, handle } = {}) {
   vm.createContext(c);
   vm.runInContext(accountSource, c, { filename: 'src/account.js' });
   await c.MTGAccount.whenReady();
-  Object.assign(c, { ui, g, _ui: ui, _game: g, accountCheckpointEnabled: true, saveTimer: null, state: {},
+  Object.assign(c, { ui, g, _ui: ui, _game: g, accountCheckpointEnabled: !temporary, temporary, deviceSlot, saveTimer: null, state: {},
     saveSetup: save().setup, recordedTimeline: [], matchId, latestBoardState: null, latestBoardTimelineIndex: null,
     queueAccountSave() {}, completeAccountMatch() {}, MTG: { buildAccountSave: () => save() } });
   const start = mainSource.indexOf('    let gameAccountOwnerId =');
@@ -261,5 +261,18 @@ test('the native I lost callback cannot navigate or fall back to exit after a re
     assert.equal(f.local.get(recoveryKey('owner-a')), replacement);
     assert.equal(f.c._ui.accountSaveStatus.text, 'New table');
     assert.equal(f.ui.leavingAsLoss, true, 'the obsolete UI callback settles as handled without showing a retry error');
+  }
+});
+
+test('playtests and device-only positions never complete a cloud game or clear the regular checkpoint', async () => {
+  for (const config of [{ temporary: true }, { deviceSlot: { ownerId: 'owner-a', index: 0 } }]) {
+    const f = await harness(config);
+    f.api.saveLocalRecovery(save(), 'owner-a');
+    const revision = f.api.getLocalRecovery().revision;
+    assert.equal(await f.complete(), false);
+    f.c.MTG.discardActiveLocalRecovery();
+    assert.equal(f.api.getLocalRecovery().revision, revision);
+    assert.equal(f.c.MTG.activeAccountMatch.setup, null);
+    assert.deepEqual(f.requests.map(x => x.action), ['session']);
   }
 });

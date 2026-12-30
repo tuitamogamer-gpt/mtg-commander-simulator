@@ -25,6 +25,20 @@ if (server) {
   await once(server, 'listening');
 }
 const base = externalURL || `http://127.0.0.1:${server.address().port}`;
+// The temporary network test is run on loopback only. Never send a code
+// to a public URL or include it in an invitation, screenshot or test log.
+const tableCode = process.env.TEST_LOCAL_TABLE_CODE;
+if (tableCode) {
+  assert.match(base,/^http:\/\/127\.0\.0\.1:\d+$/);
+  assert.ok(/^\d{8}$/.test(tableCode));
+}
+async function enterTable(page) {
+  if (!tableCode) return;
+  assert.equal(new URL(page.url()).origin,base);
+  await page.locator('input#code').fill(tableCode);
+  await page.locator('form button').click();
+  await page.waitForSelector('meta[name="mtg-build"][content="local-live"]',{state:'attached'});
+}
 const pw = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
 const browserName = process.env.BROWSER || 'chromium';
 const browser = await pw[browserName].launch({ headless: true });
@@ -120,14 +134,34 @@ async function pageFor(seat) {
       }
     };
   });
+  if (tableCode) {
+    // Loopback normally has APIs that private HTTP addresses can lack.
+    await context.addInitScript(() => {
+      Object.defineProperty(crypto,'randomUUID',{value:undefined});
+      Object.defineProperty(navigator,'clipboard',{value:undefined});
+    });
+    await context.route(u => /^https?:$/.test(u.protocol) && u.origin !== base, route => {
+      const req = route.request(), u = new URL(req.url());
+      errors.push('Blocked external ' + req.resourceType() + ' from ' + u.hostname);
+      return route.abort();
+    });
+    context.on('request', req => {
+      const u = new URL(req.url());
+      if (u.pathname === '/api/community') errors.push('Unexpected board or metric request');
+    });
+  }
   const page = await context.newPage(); pages.push(page);
   await page.exposeFunction('__recordLiveClose', event => {
     socketEvents[seat].push(event);
     console.log(`TRANSPORT seat ${seat + 1} closed code ${event.code}, lifetime ${event.durationMs}ms, expected reload ${event.expected}`);
   });
+  if (tableCode) page.on('response', res=>{
+    if (res.status()>=400) errors.push('Local table HTTP '+res.status()+' '+new URL(res.url()).pathname);
+  });
   page.on('pageerror', error => errors.push(`Seat ${seat + 1}: ${redact(error.message)}`));
   page.on('console', message => { if (message.type() === 'error') errors.push(`Seat ${seat + 1}: ${redact(message.text())}`); });
   page.on('websocket', ws => {
+    if (tableCode && new URL(ws.url()).origin !== base.replace('http:', 'ws:')) errors.push('Non-local socket');
     const meta = transportMetadata[seat], socketOrdinal = ++meta.sockets;
     if (seat === 0) ws.on('framesent', event => {
       let message; try { message = JSON.parse(String(event.payload)); } catch { return; }
@@ -160,7 +194,11 @@ async function pageFor(seat) {
     } catch (error) { errors.push(`Seat ${seat + 1} private view: ${error.message}`); }
     });
   });
-  await page.goto(base, { waitUntil: 'domcontentloaded' }); return page;
+  if (!tableCode || !seat) {
+    await page.goto(base, { waitUntil: 'domcontentloaded' });
+    await enterTable(page);
+  }
+  return page;
 }
 
 try {
@@ -172,9 +210,19 @@ try {
   await host.locator('[data-live-players="4"]').click();
   await host.locator('.setupnext:visible').click(); await host.locator('.reviewstart').click();
   const invite = await host.locator('.online-invite b').innerText();
+  if (tableCode) {
+    await host.locator('.online-copy').click();
+    const manual = host.locator('.online-invite-manual input');
+    await manual.waitFor({ state:'visible' });
+    assert.ok(await manual.inputValue() === invite, 'manual field provides the same invite');
+    assert.ok(!invite.includes(tableCode), 'the entry code stays separate');
+    mark('the host can share a link without the Clipboard API or an embedded table code');
+  }
   for (let seat = 1; seat < 4; seat++) {
     const page = await pageFor(seat);
+    if (tableCode) assert.equal(new URL(invite).origin,base);
     await page.goto(invite, { waitUntil: 'domcontentloaded' });
+    await enterTable(page);
     await chooseLiveDeck(page, ['', 'Elven Council', 'Doom Prevails', 'Turtle Power'][seat]);
   }
   await until(() => host.locator('.online-start').isEnabled(), 'four ready humans');
@@ -330,6 +378,7 @@ try {
   assert.ok(transportMetadata.every(meta => meta.regressions.length === 0), 'no client receives a lower room revision');
   assert.ok(socketEvents.every(events => events.every(event => event.expected || event.code !== 4001)), 'no unexpected seat takeover closes a live client');
   assert.deepEqual(errors, []);
+  if (tableCode) mark('no external HTTP, socket or community requests during the local match');
   mark('every human attacks and blocks; all four views hide other hands and decisions; guests never receive the shuffle seed; zero browser errors');
   writeFileSync(`${out}/result.json`, JSON.stringify({ ok: true, browserName, target: new URL(base).origin, humans: 4, checks, wireChecks,
     liveSeconds: Math.round((Date.now() - liveStartedAt) / 1000), resumes, socketEvents, transportMetadata, errors }, null, 2));

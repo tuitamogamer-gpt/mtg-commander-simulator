@@ -8,6 +8,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // Asked only where the answer can be yes: a separate room server, or this
   // machine during development.
   function tablesAddress() {
+    if (globalThis.document?.querySelector?.('meta[name="mtg-build"]')?.content === 'local-live') return null;
     const origin = U.liveOrigin?.() || '';
     if (origin) return `${origin}/api/ws?tables=1`;
     return location.port && ['localhost', '127.0.0.1'].includes(location.hostname) ? '/api/ws?tables=1' : null;

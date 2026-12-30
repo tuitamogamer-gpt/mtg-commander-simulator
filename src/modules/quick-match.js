@@ -84,7 +84,7 @@
         <div class="qm-picks"></div>
       </section>
       <footer><p class="qm-notice" role="status"></p>
-        <div><button class="qm-share">Copy matchup link</button><button class="qm-go" disabled>Start match →</button></div>
+        <div><button class="qm-share">Copy matchup link</button><button class="qm-temporary">Play without saving</button><button class="qm-go" disabled>Start match →</button></div>
       </footer>`;
     const play = get('.qm-go'), share = get('.qm-share'), select = get('.qm-level');
     const table = get('.qm-table'), editor = get('.qm-editor'), input = get('input');
@@ -111,11 +111,14 @@
     };
     const notices = () => {
       const account = globalThis.MTGAccount;
-      const replace = !!(account?.getLocalRecovery?.() || account?.save);
+      let replace = true;
+      try { replace = !!(account?.getLocalRecovery?.() || account?.save); }
+      catch { play.disabled = true; get('.qm-notice').textContent = 'The current save is unreadable. You can still play without saving.'; return; }
       play.disabled = !!account?.loading;
       play.textContent = replace ? 'Replace save & play' : 'Start match →';
-      get('.qm-notice').textContent = replace ? 'Starting will replace your current solo save.' :
+      get('.qm-notice').textContent = replace ? 'Start replaces the current autosave. Play without saving keeps it.' :
         'Anyone with your link can try this lineup and opening deal.';
+      if (replace) U.addBackupLink?.(get('.qm-notice'));
     };
     const unsubscribe = globalThis.MTGAccount?.onChange?.(notices);
     let displayed = [];
@@ -198,9 +201,11 @@
       url.searchParams.set('match', encoded);
       try {
         await navigator.clipboard.writeText(url.href);
+        U.recordEvent?.('challenge_copy');
         if (encoded === code()) share.textContent = 'Link copied ✓';
       } catch { window.prompt('Copy matchup link',url.href); }
     };
+    get('.qm-temporary').onclick = () => { shell.close(); start(code(), { temporary: true }); };
     play.onclick = () => {
       if (play.disabled) return;
       play.disabled = true;
@@ -223,8 +228,8 @@
 
   // A deck can also be watched from the full setup gallery when a
   // visitor skipped the landing page. Keep the same lineup confirmation.
-  U.previewReplayPod = code => open(code=>U.startQuickMatch(code), code, null, 'replay');
-  U.previewAtlasPod = code => open(code=>U.startQuickMatch(code), code, null, 'atlas');
+  U.previewReplayPod = code => open((code, options)=>U.startQuickMatch(code, options), code, null, 'replay');
+  U.previewAtlasPod = code => open((code, options)=>U.startQuickMatch(code, options), code, null, 'atlas');
   U.bindQuickMatch = (page, start, prepare) => {
     const button = page.querySelector('.qm-open');
     if (!button) return;

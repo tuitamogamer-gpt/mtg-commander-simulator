@@ -8,7 +8,7 @@
     const g = ui.game;
     return !!(g && ui.me && !ui.liveSession && !ui.diagnosticReplay && !ui.accountReplay &&
       !g.onlinePresentation && !g.gameOver && !ui.me.lost && !ui.lastResortActive &&
-      (U.activeAccountMatch?.setup || ui.standardMatch) && g.players.includes(ui.me) &&
+      (U.activeAccountMatch?.setup || ui.standardMatch || ui.temporary || ui.deviceSlot) && g.players.includes(ui.me) &&
       g.players.every(p => p === ui.me || p.isAI));
   }
   const isLand = card => card.def.types.includes('Land');
@@ -152,6 +152,64 @@
     return [...unique.values()];
   }
 
+  // Consider only options already offered to this seat. Never replay a
+  // speculative move or ask the AI to inspect another player's hidden zones.
+  const plainLand = c => c?.def?.super?.includes('Basic') && c.def.types.includes('Land');
+  const mayEnterTapped = c => /enters (?:the battlefield )?tapped/i.test(c?.def?.oracle || '');
+  const mine = (ui, c) => c && !c.faceDown && c.zone === 'hand' && c.owner === ui.me;
+  function alternatives(ui, q, guide) {
+    if (!q || !['main','priority'].includes(q.type)) return [];
+    const items = plays(ui,q,guide);
+    const land = items.find(row=>row.kind==='Land' && mine(ui,row.card) && plainLand(row.card));
+    const slower = items.find(row=>row.kind==='Land' && mine(ui,row.card) && mayEnterTapped(row.card));
+    const now = items.find(row=>row.kind==='Mana source' || row.kind==='Key spell' || row.kind==='Spell');
+    const hold = items.find(row=>row.kind==='Instant');
+    const answer = [];
+    if (land && slower) answer.push({
+      title:'Compare the land drops',
+      text:'Choose '+land.card.name+' if you need mana immediately. Check the tapped-entry condition on '+slower.card.name+
+        '. If you do not need the mana now, playing the slower land may protect your next turn.',
+    });
+    if (now && hold) answer.push({title:'Develop or hold mana',
+      text:'Check the cost of '+hold.card.name+' before casting '+now.card.name+
+        '. Spending now develops your position. Keeping that mana open gives you another response window if the spell still has a legal target.'});
+    if (q.type==='priority' && ui.game.stack.length && items.length) answer.push({title:'Respond or pass',
+      text:'Compare '+items[0].card.name+' with letting the top object resolve. If everyone passes, you cannot respond to that object afterward. Check what will still be legal once it leaves the stack.'});
+    if (!answer.length && now && ui.game.phase==='main1') answer.push({title:'First main or second main',
+      text:'Play '+now.card.name+' before combat if it changes this attack. If it does not, attacking first keeps your mana and intentions open. The same play may no longer be available after combat.'});
+    if (!answer.length && q.type==='main' && items.length>1) answer.push({
+      title:'Compare two options',
+      text:items[0].card.name+' — '+items[0].why+' '+items[1].card.name+' — '+items[1].why+' Check which costs you can still pay after choosing one.',
+    });
+    return answer.slice(0,2);
+  }
+  function reviewDecision(ui,q,result) {
+    if (!q || q.planned || !available(ui) || ui.standardMatch) return;
+    let note;
+    if (q.type==='mulligan' && result===false && q.free) {
+      const hand=opening(ui.me,q);
+      if (hand.lands<2 || hand.lands>5 || hand.lands===2 && !hand.early.some(c=>c.mv<=2))
+        note='You kept '+count(hand.lands,'land')+' while a free redraw was available. '+hand.advice+' Compare this start with a new seven in Mulligan Trainer.';
+    } else if (q.type==='main') {
+      const lands = (q.lands||[]).filter(c => mine(ui,c));
+      if (result?.kind==='done' && ui.game.phase==='main2' && lands.length)
+        note='You ended your second main phase with a legal land drop. Playing '+lands[0].name+' could have developed mana for your next turn. Holding it can be correct for a discard or landfall plan.';
+      if (result?.kind==='land' && lands.includes(result.card) && mayEnterTapped(result.card)) {
+        const basic=lands.find(c=>c!==result.card && plainLand(c));
+        const early=ui.me.hand.find(c=>mine(ui,c) && !isLand(c) && c.mv===1 && c.def.cost==='{1}');
+        if (basic && early) note='You chose '+result.card.name+'. If it entered tapped, '+basic.name+' could have paid the printed cost of '+early.name+' immediately. Consider whether you needed that mana this turn.';
+      }
+      if (result?.kind==='cast' && mine(ui,result.card) && result.card.is('Creature') && ui.game.phase==='main1' &&
+        !result.card.kw('haste') && ui.game.creatures(ui.me).some(c => !c.tapped && !c.sick))
+        note='You cast '+result.card.name+' before combat. A new creature normally has to wait to attack. If its abilities did not change this attack, a second-main cast could have kept mana available for a response.';
+    }
+    if (!note) return;
+    const turn=Number(ui.game.turnNo) || 1;
+    const notes=ui.coachNotes ||= [];
+    if (notes.at(-1)?.text!==note || notes.at(-1)?.turn!==turn) notes.push({turn,text:note});
+    if (notes.length>6) notes.shift();
+  }
+
   function turnAnalysis(body, ui, q, guide, inspect) {
     const items = plays(ui, q, guide);
     const first = items[0];
@@ -175,6 +233,7 @@
         : 'Check your hand size and leave mana available for instants and abilities.';
     }
     const section = explain(body, title, detail);
+    for (const row of alternatives(ui,q,guide)) explain(body,row.title,row.text);
     for (const item of items.slice(0, 3)) {
       const row = button('coach-play', undefined, () => inspect(item.card));
       row.setAttribute('aria-label', 'Inspect ' + item.card.name);
@@ -253,6 +312,8 @@
       else if (ui.actionQuestion() === q) turnAnalysis(body, ui, q, guide, inspect);
       else if (q.type === 'attackers' || q.type === 'blockers' && !q.chosenByAttacker) combatAnalysis(body, ui, q);
       else if (q.type === 'chooseTargets') explain(body, 'Check your targets', 'Use the highlighted choices. Review ward costs and who controls each target before confirming.');
+      for (const note of (ui.coachNotes || []).slice(-2).reverse())
+        explain(body, 'Review turn '+note.turn, note.text);
       if (guide) explain(body, ui.me.deckName, q.type === 'mulligan' ? guide.mulligan : guide.tip || guide.plan);
       if (q.type !== 'mulligan') {
         const threat = ui.game.players.filter(player => player !== ui.me && !player.lost).map(player => {
@@ -275,5 +336,5 @@
     };
     return ov;
   }
-  U.SoloCoach = { available, opening, plays, addOpening, addControl, panel };
+  U.SoloCoach = { available, opening, plays, alternatives, reviewDecision, addOpening, addControl, panel };
 })();

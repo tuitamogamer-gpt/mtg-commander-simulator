@@ -8,7 +8,7 @@ const wholeSheets = new Set([
   'design-system.css', 'eclipse.css', 'experience-theme.css', 'deck-compass.css',
   // Shared hands, practice positions and the other menu dialogs can open
   // before the table bundles finish, especially on the first visit.
-  'quick-match.css', 'combat-lab.css', 'combat-formations.css', 'defense-plans.css',
+  'quick-match.css', 'player-home.css', 'combat-lab.css', 'combat-formations.css', 'defense-plans.css',
   'turn-trials.css', 'table-compass.css', 'replay-practice.css', 'table-studio.css',
   'deck-atlas.css', 'daily-pod.css', 'account-experience.css',
 ]);

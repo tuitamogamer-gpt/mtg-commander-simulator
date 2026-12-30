@@ -207,7 +207,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       action(tools, 'Diplomacy & Politics', 'deals');
       const session = section('Your session');
       action(session, 'Concede game', 'attack');
-      for (const label of ['Save & exit', 'Sign in to save', 'Profile & stats', 'I lost', 'Main menu']) action(session, label, label === 'Main menu' ? 'player' : 'crown');
+      for (const label of ['Save position', 'Save & exit', 'Sign in to save', 'Profile & stats', 'I lost', 'Main menu']) action(session, label, label === 'Main menu' ? 'player' : 'crown');
     } else if (current === 'appearance') {
       intro('Artwork & sound');
       const art = section();

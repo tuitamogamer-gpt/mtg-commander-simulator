@@ -422,3 +422,46 @@ test('cloud Continue captures its owner and does not mark another owner checkpoi
   assert.equal(c.api.save.matchId, matchN);
   assert.equal(reopened, 1);
 });
+
+test('four named device positions survive reload without overwriting recovery and reject stale tabs', async () => {
+  const a = client();
+  await a.api.whenReady();
+  a.api.saveLocalRecovery(checkpoint(), 'guest');
+  const revision = a.api.getLocalRecovery().revision;
+  const slots = a.api.devicePositions();
+  assert.equal(slots.length, 4);
+  const copies = slots.map((slot, i) => a.api.storePosition(slot, checkpoint(matchN + i), 'Table ' + i));
+  assert.equal(a.api.getLocalRecovery().revision, revision);
+  assert.throws(() => a.api.removePosition(slots[0]), /changed/);
+  assert.throws(() => a.api.storePosition({ ...slots[1], index: 9 }, checkpoint(), 'invalid'), /current profile/);
+  const b = client({ local: a.local });
+  await b.api.whenReady();
+  assert.deepEqual(copy(b.api.devicePositions()), copy(copies));
+  const calls = [];
+  b.api.setGameLoader((save, options) => { calls.push({ save, options }); });
+  await b.api.resumePosition(copies[1]);
+  assert.equal(calls[0].save.matchId, matchN + '1');
+  assert.equal(calls[0].options.deviceSlot.index, 1);
+  const saved = b.api.storePosition(copies[1], checkpoint(), 'New name');
+  assert.throws(() => a.api.storePosition(copies[1], checkpoint(), 'Stale'), /changed/);
+  assert.throws(() => a.api.removePosition(copies[1]), /changed/);
+  await assert.rejects(a.api.resumePosition(copies[1]), /changed/);
+  const signed = client({ ownerId: 'owner-a', local: a.local });
+  await signed.api.whenReady();
+  assert.equal(signed.api.devicePositions().some(x => x.save), false);
+  await assert.rejects(signed.api.resumePosition(saved), /current profile/);
+  assert.throws(() => signed.api.removePosition(saved), /current profile/);
+  b.api.removePosition(saved);
+  assert.equal(a.api.devicePositions()[1].revision, null);
+  assert.equal(a.api.getLocalRecovery().revision, revision);
+  assert.deepEqual(a.requests.map(x => x.action), ['session']);
+});
+
+test('a full device keeps the last valid position intact', async () => {
+  const c = client();
+  await c.api.whenReady();
+  const valid = c.api.storePosition(c.api.devicePositions()[2], checkpoint(), 'A');
+  c.context.localStorage.setItem = () => { throw Error('full'); };
+  assert.throws(() => c.api.storePosition(valid, checkpoint(matchN)), /No space/);
+  assert.equal(c.api.devicePositions()[2].revision, valid.revision);
+});

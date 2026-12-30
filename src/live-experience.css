@@ -113,6 +113,11 @@
 .online-invite-copy > strong { color: var(--ds-text); font: 700 20px/1.35 var(--ds-font-display); }
 .online-invite-copy > span { color: var(--ds-copy); font-size: 12px; line-height: 1.6; }
 .online-lobby .online-invite b { display: block; margin-top: 5px; color: var(--ds-muted); font: 500 11px/1.7 var(--ds-font-mono); user-select: all; }
+.online-lobby .online-qr { grid-column: 1 / -1; color: var(--ds-copy); font-size: 13px; line-height: 1.55; }
+.online-lobby .online-qr summary { width: fit-content; cursor: pointer; padding-block: 12px; font-weight: 700; color: var(--ds-accent); }
+.online-lobby .online-qr .online-qr-row { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 24px; margin: 8px 0; }
+.online-lobby .online-qr canvas { display: block; width: min(240px, 100%); height: auto; border-radius: 8px; image-rendering: pixelated; }
+.online-lobby .online-qr span { display: block; max-width: 38ch; flex: 1 1 210px; }
 .online-invite-feedback { grid-column: 1 / -1; margin: 14px 0 0; color: var(--ds-good); font-size: 12px; line-height: 1.6; }
 .online-invite-feedback:empty { display: none; }
 .online-invite-manual { grid-column: 1 / -1; display: grid; gap: 8px; margin-top: 14px; color: var(--ds-copy); font-size: 12px; }

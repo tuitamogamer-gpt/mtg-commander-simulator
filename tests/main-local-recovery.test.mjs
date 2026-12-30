@@ -7,7 +7,7 @@ const source = readFileSync(new URL('../src/modules/main.js', import.meta.url), 
 const copy = value => JSON.parse(JSON.stringify(value));
 function deferred() { let resolve; const promise = new Promise(yes => { resolve = yes; }); return { promise, resolve }; }
 
-function harness({ guest = false, diagnosticReplay = false, saveGame = async () => true } = {}) {
+function harness({ guest = false, diagnosticReplay = false, temporary = false, deviceSlot, saveGame = async () => true } = {}) {
   const handlers = new Map(), timers = new Map();
   let local = null, revision = 0, cloudWrites = 0, completions = 0;
   const ui = { diagnosticReplay, messages: [], queueRender() {}, toast(message) { this.messages.push(message); } };
@@ -24,7 +24,7 @@ function harness({ guest = false, diagnosticReplay = false, saveGame = async () 
       return { cleared: false };
     },
   };
-  const context = vm.createContext({ ui, g, MTGAccount: account, state: { diagnosticReplay }, console,
+  const context = vm.createContext({ ui, g, MTGAccount: account, state: { mode: 'solo', diagnosticReplay, temporary, deviceSlot }, console,
     accountCheckpointEnabled: false, customDecksInPlay: [], saveTimer: null,
     saveSetup: { deck: 'Quick Draw' }, recordedTimeline: [], matchId: 'match-device-recovery-0001',
     latestBoardState: { turnNo: 6 }, latestBoardTimelineIndex: 0,
@@ -37,6 +37,10 @@ function harness({ guest = false, diagnosticReplay = false, saveGame = async () 
   });
   // Execute the native eligibility gate and closure: mocks stand only at
   // browser timers/storage and the cloud API, not at recovery decisions.
+  const modeStart = source.indexOf('    const temporary = state.temporary');
+  const modeEnd = source.indexOf('    if (!standard && !practice && !temporary)', modeStart);
+  assert.ok(modeStart >= 0 && modeEnd > modeStart);
+  vm.runInContext(source.slice(modeStart, modeEnd), context);
   const gateStart = source.indexOf('    const accountCheckpointEnabled =');
   const gateEnd = source.indexOf('    // The board as of', gateStart);
   vm.runInContext(source.slice(gateStart, gateEnd).replace('const accountCheckpointEnabled', 'accountCheckpointEnabled'), context);
@@ -169,4 +173,40 @@ test('device Continue rechecks its exact owner, match and revision after the mod
   context.MTGAccount.user = { id: 'owner-b' };
   assert.throws(() => context.MTG.resumeAccountSave(old, options), /profile changed/);
   assert.equal(started.length, 1);
+});
+
+test('an unsaved playtest never acquires a cloud binding on login or a device copy on pagehide',async()=>{
+  const f=harness({guest:true,temporary:true});
+  f.account.user={id:'owner-a'};
+  f.handlers.get('mtg:account-change')({detail:{user:f.account.user}});
+  f.queue({immediate:true});
+  f.handlers.get('pagehide')();
+  assert.equal(await f.flush(),false);
+  assert.equal(f.local(),null);
+  assert.equal(f.cloudWrites(),0);
+  assert.equal(f.timers.size,0);
+});
+
+test('a named position advances its own revision and stops writing on an owner change',async()=>{
+  const deviceSlot={ownerId:'owner-a',index:2,revision:'original'};
+  const f=harness({deviceSlot});
+  const positions=[];
+  f.account.storePosition=(ref,save)=>{
+    positions.push({revision:ref.revision,index:ref.index,matchId:save.matchId});
+    return {revision:'rev-'+positions.length};
+  };
+  f.queue();
+  f.handlers.get('pagehide')();
+  assert.deepEqual(positions.map(p=>p.revision),['original','rev-1']);
+  assert.ok(positions.every(p=>p.index===2 && p.matchId===f.context.matchId));
+  assert.equal(deviceSlot.revision,'rev-2');
+  assert.equal(f.local(),null);
+  assert.equal(await f.flush(),false);
+  f.account.user={id:'owner-b'};
+  f.handlers.get('mtg:account-change')({detail:{user:f.account.user}});
+  f.queue();
+  f.handlers.get('pagehide')();
+  assert.equal(positions.length,2);
+  assert.equal(f.cloudWrites(),0);
+  assert.equal(f.ui.accountSaveStatus.text,'Profile changed · saves paused');
 });

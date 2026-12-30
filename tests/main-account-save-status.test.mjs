@@ -11,7 +11,7 @@ function harness(saveGame) {
   const g = { turnNo: 4, gameOver: false };
   const account = { user: { id: 'owner-a' }, saveGame };
   const context = { ui, g, console, clearTimeout, setTimeout,
-    MTGAccount: account, accountCheckpointEnabled: true, saveTimer: null,
+    MTGAccount: account, accountCheckpointEnabled: true, saveTimer: null, temporary: false, deviceSlot: null,
     saveSetup: { deck: 'Quick Draw' }, recordedTimeline: [], matchId: 'match-old-0001',
     latestBoardState: null, latestBoardTimelineIndex: null,
     MTG: { buildAccountSave: () => ({ matchId: 'match-old-0001' }) },

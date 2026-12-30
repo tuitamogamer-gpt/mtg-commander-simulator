@@ -7355,7 +7355,7 @@ MTG.cardImageURL = function (name, variant) {
     ? MTG.CARD_ART_PATHS[imageFace] || MTG.CARD_IMAGE_PATHS[imageFace]
     : MTG.CARD_IMAGE_PATHS[imageFace];
   if (local === MTG.CARD_IMAGE_PLACEHOLDER && MTG.CARD_IMAGE_MISSING.includes(face)) {
-    return MTG.cardImageAPIURL(face);
+    return MTG.offlineCardFace?.(face) || MTG.cardImageAPIURL(face);
   }
   if (local) return local;
   const canonical = MTG.cardImageCatalogName(requested);
@@ -7364,6 +7364,7 @@ MTG.cardImageURL = function (name, variant) {
   // double-faced definition can request the reverse of the recorded print.
   const back = MTG.DEFS?.[canonical]?.oracleFaces?.faces.find(entry => entry.key === 'back');
   const imageSide = back?.def.name === requested ? 'back' : 'front';
+  if (catalog?.engineBatch && MTG.offlineCardFace) return MTG.offlineCardFace(canonical, requested);
   if (catalog && catalog.engineBatch && catalog.scryfallId) {
     return MTG.cardImageAPIURLById(catalog.scryfallId, variant, imageSide);
   }

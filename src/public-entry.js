@@ -2,6 +2,7 @@
 // only after a player asks to enter setup or opens a shared game URL.
 'use strict';
 import './live-config.js';
+import '../guides/usage.js';
 import './account.js';
 import './catalog-summary.js';
 import './modules/player-tools.js';
@@ -12,6 +13,7 @@ import './modules/daily-decks.js';
 import './deck-compass-index.js';
 import './modules/deck-compass.js';
 import './modules/daily-pod.js';
+import './modules/player-home.js';
 import './modules/quick-match.js';
 
 // Keep the interactive replay independent of the card catalog and rules.
@@ -49,11 +51,12 @@ MTG.syncLandingCounts(page);
 MTG.loadPublicTables = async () => { if (await loadGame('tables')) MTG.openPublicTables(); };
 MTG.bindLandingPreview(page);
 MTG.bindSpellShowcase(page, () => void showEffects());
-MTG.bindDailyPod(page, async date => {
-  if (await loadGame('daily')) MTG.startDailyPod(date);
+MTG.bindPlayerHome(page);
+MTG.bindDailyPod(page, async (date, options) => {
+  if (await loadGame('daily')) MTG.startDailyPod(date, options);
 });
-const previewMatch = MTG.bindQuickMatch(page, async code => {
-  if (await loadGame('quick')) MTG.startQuickMatch(code);
+const previewMatch = MTG.bindQuickMatch(page, async (code, options) => {
+  if (await loadGame('quick')) MTG.startQuickMatch(code, options);
 }, () => {
   if (!navigator.connection?.saveData) preloadTable();
 });
@@ -350,7 +353,7 @@ MTG.bindLandingCompass(page, openSolo, previewMatch);
 page.querySelectorAll('[data-menu-action="solo"]').forEach(button => {
   button.onclick = () => openSolo(button.dataset.menuDeck || null);
 });
-page.querySelectorAll('[data-menu-action="live"]').forEach(button => { button.onclick = () => void loadGame('online'); });
+page.querySelectorAll('[data-menu-action="live"]').forEach(button => { button.onclick = () => MTG.offerLive(page, () => loadGame('online')); });
 async function showStandard() {
   if (await loadGame('standard')) await MTG.showStandard();
 }
@@ -366,6 +369,7 @@ page.querySelectorAll('[data-menu-action="import"]').forEach(button => {
 
 window.render_game_to_text = () => JSON.stringify({
   mode: 'menu',
+  games: MTG.positionDialogState?.(), live: page.dataset.liveStatus || 'unknown',
   compass: MTG.deckCompassState(page),
   atlas: MTG.deckAtlasState?.() || null,
   replay: MTG.tableCompassState?.() || null,

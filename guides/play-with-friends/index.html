@@ -77,6 +77,7 @@
 <link rel="preload" href="/assets/fonts/spectral-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" as="image" href="/assets/menu/harbor-1280.webp" type="image/webp" media="(max-width: 780px)" fetchpriority="high">
 <link rel="stylesheet" href="/guides/guides.css">
+<script type="module" src="/guides/usage.js"></script>
 <script defer src="/guides/guides.js"></script>
 </head>
 <body class="play-with-friends">
@@ -108,7 +109,7 @@
           <span>Play video <b>1:05</b></span>
         </a>
         <template><video aria-label="Playing with friends" controls playsinline preload="none" poster="/guides/images/play-with-friends-poster.jpg" width="1280" height="720" src="/guides/media/play-with-friends.mp4"><track kind="captions" label="English" srclang="en" src="/guides/media/play-with-friends.vtt" default></video></template>
-        <figcaption>Host and join <span><span class="caption-language">English</span> · <a href="#transcript" aria-label="Transcript for Playing with friends">Transcript</a></span></figcaption>
+        <figcaption><a href="/videos/play-with-friends/" aria-label="Host and join · Watch with timestamps">Host and join ↗</a> <span><span class="caption-language">English</span> · <a href="#transcript" aria-label="Transcript for Playing with friends">Transcript</a></span></figcaption>
       </figure>
     </div>
   </div>
@@ -124,12 +125,12 @@
       <section id="room">
         <h2>Set up a private room</h2>
         <p>Use <strong>Play multiplayer</strong> for a Commander game with friends. This guide covers the private, host-run mode of Commander Live, which is in testing. You can check your deck before making an invitation.</p>
-<aside class="note" id="room-help"><strong>Can’t create a room?</strong> If Live reports a storage or service error, keep your deck and try again later. In the meantime, send your group <a href="/guides/how-to-play/">the same opening hand</a>. Keep the lineup unchanged and compare your second turns. Each player gets a separate Solo game. Stop at the preview if you want to keep an existing Solo save.</aside>
+<aside class="note" id="room-help"><strong>Can’t create a room?</strong> If Live reports a storage or service error, keep your deck and try again later. In the meantime, send your group <a href="/guides/how-to-play/">the same opening hand</a>. Keep the lineup unchanged and compare your second turns. Each player gets a separate Solo game. To keep your current Solo game, choose <strong>Play without saving</strong>.</aside>
 <ol>
 <li>Choose your deck and select <strong>Build this pod</strong>. For a custom list, <a href="/guides/import-deck/">save it to My Library</a> first.</li>
 <li>Choose <strong>2 players</strong>, <strong>3 players</strong> or <strong>4 players</strong>. Count yourself in the total. Select <strong>Review pod</strong>.</li>
 <li>Check the seat count, then select the matching button, for example <strong>Create 2-player room</strong>. Wait until the room is connected.</li>
-<li>Check that the lobby says <strong>Your private table</strong>. Select <strong>Copy invite link</strong> and send that link directly to your guests. Anyone with the link could claim an open seat.</li>
+<li>Check that the lobby says <strong>Your private table</strong>. Select <strong>Copy invite link</strong> and send that link directly to your guests. If everyone is together, open <strong>Scan to join</strong> when offered and let your friends scan the QR code. Anyone with the link could claim an open seat.</li>
 </ol>
 <figure class="preview"><a href="/guides/images/live-review.jpg" aria-label="Enlarge the screenshot"><img loading="lazy" width="1280" height="800" src="/guides/images/live-review.jpg" alt="Four-seat Commander Live review with the host’s selected deck and the Create room control"></a><figcaption>Reviewing a four-player pod · Select to enlarge</figcaption></figure>
 <aside class="note"><strong>Keep the host tab open.</strong> The host’s browser runs this kind of room and holds the complete game state, including private cards. Play with people you trust. A refresh or closed host tab can end the match.</aside>
@@ -141,7 +142,7 @@
       </section>
       <section id="reconnect">
         <h2>If someone disconnects</h2>
-        <p>The host should leave the original tab open. A guest should first restore their connection in the same tab and browser. If the connection returns promptly the game can resume automatically. If the table stays paused, wait for everyone to reconnect, then have the host select <strong>Resume live game</strong>.</p>
+        <p>The host should leave the original tab open. A guest should first restore their connection in the same tab and browser. If everyone reconnects within 15 seconds, the host checks the connection for half a second before resuming automatically. If the table stays paused, wait for everyone to reconnect, then have the host select <strong>Resume live game</strong>.</p>
 <p>A private room link can’t restore a lost game. If the host’s running game has been lost, the group may need to set up a new one. A table explicitly labeled as server-run has different reconnect rules. Follow its lobby instructions.</p>
       </section>
       <section id="links">
@@ -165,7 +166,7 @@
 </main>
 <footer class="foot">
   <div class="wrap">
-    <nav aria-label="Footer"><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
+    <nav aria-label="Footer"><a href="/videos/">Videos</a><a href="/decks/">Deck guides</a><a href="/tools/">Tools</a><a href="/learn/">Learn</a><a href="/challenges/">Challenges</a><a href="/privacy/">Privacy &amp; counts</a><a href="/">MTG Pod</a><a href="/guides/">All guides</a><a href="https://magic.wizards.com/en/rules">Official Magic rules</a><a href="#top">Back to top ↑</a></nav>
     <p>MTG Pod is an unofficial, free fan project. Card data and images via <a href="https://scryfall.com/">Scryfall</a>. No approval or endorsement by Wizards of the Coast. Portions of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. <a href="https://company.wizards.com/en/legal/fancontentpolicy">Fan Content Policy</a></p>
   </div>
 </footer>
