@@ -7,6 +7,10 @@
 # Oracle repair manifests pin both generated files to the original LF bytes.
 /reports/oracle-import/batch-*.json text eol=lf
 /src/oracle-batches/batch-*.js text eol=lf
+# The startup catalog check compares these files byte for byte with the generator.
+/src/app-startup.js text eol=lf
+/src/oracle-catalog-full.js text eol=lf
+/src/oracle-startup/part-*.js text eol=lf
 # Hostinger runs these files on Linux. Keep shell and multiline configuration intact.
 /deploy/hostinger/* text eol=lf
 # Publish the actual media bytes, including PDFs with a long text preamble.
