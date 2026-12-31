@@ -118,6 +118,40 @@ test('PostgreSQL migration, auth, concurrent account writes and cross-worker Liv
     } finally { await new Promise(resolve => server.close(resolve)); }
   });
 
+  await t.test('autosaves and deck edits lock the account without reading the old save or full deck library', async () => {
+    const reads = [];
+    const observed = new PostgresAccountStore(null, { pool: {
+      async connect() {
+        const client = await pool.connect();
+        return {
+          on: client.on.bind(client), removeListener: client.removeListener.bind(client),
+          release: () => client.release(),
+          async query(sql, params) {
+            const result = await client.query(sql, params);
+            if (/^SELECT/i.test(sql)) reads.push({ sql, rows: result.rows });
+            return result;
+          },
+        };
+      },
+    } });
+    const large = 'x'.repeat(100_000);
+    await store.saveGame(id, { ...saved, payload: large });
+    await observed.saveGame(id, saved);
+    const draft = { id: 'temporary-deck', name: 'Temporary deck', payload: large };
+    const first = await observed.upsertDeck(id, draft);
+    const edit = await observed.upsertDeck(id, { ...draft, name: 'Renamed' });
+    assert.equal(edit.deck.createdAt, first.deck.createdAt);
+    assert.equal(edit.deck.revision, 2);
+    assert.equal(await observed.deleteDeck(id, draft.id), true);
+    assert.equal(reads.filter(r => /FROM commander\.accounts .*FOR UPDATE/i.test(r.sql)).length, 4);
+    for (const { rows } of reads) {
+      assert.ok(Buffer.byteLength(JSON.stringify(rows)) < 1024, 'only lock and metadata results should cross the wire');
+      for (const row of rows) assert.ok(!('identity' in row || 'save' in row || 'record' in row));
+    }
+    assert.deepEqual(await other.getSave(id), saved);
+    assert.deepEqual(await other.getDecks(id), [deck]);
+  });
+
   await t.test('concurrent completions count once; completed saves cannot return; different saves survive cleanup', async () => {
     const match = { matchId: 'completed-match-000001', won: true, score: 5, commanders: ['Sauron'] };
     const results = await Promise.all(Array.from({ length: 10 }, (_, i) => (i % 2 ? store : other).completeMatch(id, match)));

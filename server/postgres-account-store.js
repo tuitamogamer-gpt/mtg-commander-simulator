@@ -21,9 +21,13 @@ export class PostgresAccountStore {
 
   async close() { await this.pool.end(); }
 
-  async locked(id, work) {
+  async locked(id, work, { forCompletion = false } = {}) {
     return transaction(this.pool, async client => {
-      const { rows } = await client.query('SELECT * FROM commander.accounts WHERE id=$1 FOR UPDATE', [id]);
+      // Serialize writes without downloading the previous Solo save or credentials.
+      const lock = forCompletion
+        ? 'SELECT profile, commanders, recent FROM commander.accounts WHERE id=$1 FOR UPDATE'
+        : 'SELECT 1 FROM commander.accounts WHERE id=$1 FOR UPDATE';
+      const { rows } = await client.query(lock, [id]);
       if (!rows[0]) throw new Error('Account does not exist.');
       return work(client, rows[0]);
     });
@@ -91,8 +95,10 @@ export class PostgresAccountStore {
 
   async upsertDeck(id, deck) {
     return this.locked(id, async client => {
-      const { rows } = await client.query('SELECT record FROM commander.decks WHERE user_id=$1', [id]);
-      const decks = rows.map(row => publicStoredDeck(row.record));
+      // Library checks need only names and version metadata, even for large lists.
+      const { rows: decks } = await client.query(`SELECT id, record->>'name' AS name,
+        record->'revision' AS revision, record->'createdAt' AS "createdAt"
+        FROM commander.decks WHERE user_id=$1`, [id]);
       const existing = decks.find(row => row.id === deck.id);
       assertImportedDeckLibraryInvariants(decks, deck, existing);
       const stored = storedImportedDeck(deck, existing);
@@ -133,7 +139,7 @@ export class PostgresAccountStore {
       await client.query('UPDATE commander.accounts SET profile=$2::jsonb,commanders=$3::jsonb,recent=$4::jsonb WHERE id=$1',
         [id, json(profile), json(Object.fromEntries(commanders)), json([match, ...account.recent].slice(0, 10))]);
       return true;
-    });
+    }, { forCompletion: true });
   }
 
   async getProfile(id) {
