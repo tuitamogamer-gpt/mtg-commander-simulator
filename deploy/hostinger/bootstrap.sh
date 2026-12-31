@@ -53,11 +53,38 @@ if [ "${LIVE_MAX_TABLES:-0}" != 0 ] && [ "$entry" = server/live-server.js ] && [
     wget -q -O "$file" "$source/$file"
   done
   mkdir -p src/modules
+  # Hundreds of modules share one immutable revision. On a network failure
+  # resume with missing files only, never a partial response.
   sed -n "s#^import '\./\([^']*\)';.*#src/\1#p" src/app-startup.js src/oracle-catalog-full.js | sort -u |
-    SOURCE="$source" xargs -P 8 -n 1 sh -c 'mkdir -p "$(dirname "$1")" && wget -q -O "$1" "$SOURCE/$1" || exit 255' fetch
-  # A few modules import a helper by name; the lists do not repeat those.
-  sed -n "s#^import {[^}]*} from '\./\([^']*\)';.*#src/modules/\1#p" src/modules/*.js | sort -u |
-    while read -r file; do [ -f "$file" ] || wget -q -O "$file" "$source/$file"; done
+    SOURCE="$source" xargs -P 8 -n 1 sh -c '
+      [ ! -s "$1" ] || exit 0
+      mkdir -p "$(dirname "$1")" &&
+        wget -q -O "$1.part" "$SOURCE/$1" &&
+        mv "$1.part" "$1" || { echo "Failed to fetch $1" >&2; exit 255; }
+    ' fetch
+  # Named helpers can import other helpers. Let the engine's own loader
+  # resolve them until both lists load, then mark the revision complete.
+  while :; do
+    file=$(node --input-type=module <<'JS'
+import { relative, sep } from 'node:path';
+import { readModuleList } from './scripts/source-audit.mjs';
+try {
+  readModuleList('app-startup.js');
+  readModuleList('oracle-catalog-full.js');
+} catch (error) {
+  if (error.code !== 'ENOENT') throw error;
+  const file = relative('.', error.path).split(sep).join('/');
+  if (!file.startsWith('src/') || !file.endsWith('.js')) throw error;
+  console.log(file);
+}
+JS
+    )
+    [ -n "$file" ] || break
+    mkdir -p "$(dirname "$file")"
+    # Interrupted downloads must never look like valid cached modules.
+    wget -q -O "$file.part" "$source/$file"
+    mv "$file.part" "$file"
+  done
   touch "$app/.tables"
 fi
 

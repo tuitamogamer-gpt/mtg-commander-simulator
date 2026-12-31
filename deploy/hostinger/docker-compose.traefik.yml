@@ -1,0 +1,103 @@
+# Standalone Commander Live behind an existing Traefik proxy.
+# Use a separate project name and a hostname routed to this VPS. Match
+# TRAEFIK_* to the running proxy. Redis stays on a private network.
+# For a file provider, disable Docker labels and create a dedicated network
+# for the proxy to join. Route to http://commander-tables-live:8787.
+# Only /api/ws is routed here. Accounts remain on the game's own origin.
+name: commander-tables
+
+services:
+  redis:
+    image: redis:7-alpine
+    labels:
+      traefik.enable: "false"
+    networks: [rooms]
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - ${REDIS_MAXMEMORY:-512mb}
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    logging: &logging
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  live:
+    image: node:22-alpine
+    user: node
+    working_dir: /home/node
+    mem_limit: ${LIVE_MEMORY_LIMIT:-5g}
+    # A revision already fetched starts straight away; otherwise the bootstrap
+    # of that same revision fetches it. `exec` leaves the server as the process
+    # Docker signals, so a stop is the clean shutdown, not a kill.
+    command:
+      - sh
+      - -c
+      - >-
+        if [ -f "$$HOME/app/$$LIVE_REVISION/.ready" ] &&
+        { [ "$$LIVE_MAX_TABLES" = 0 ] || [ -f "$$HOME/app/$$LIVE_REVISION/.tables" ]; }; then
+        cd "$$HOME/app/$$LIVE_REVISION" && exec node "$$COMMANDER_ENTRY"; fi;
+        wget -q -O /tmp/bootstrap.sh
+        "https://raw.githubusercontent.com/$${LIVE_REPOSITORY}/$${LIVE_REVISION}/deploy/hostinger/bootstrap.sh"
+        && exec sh /tmp/bootstrap.sh
+    environment:
+      NODE_ENV: production
+      LIVE_REVISION: ${LIVE_REVISION:?Set LIVE_REVISION to the commit to run}
+      LIVE_REPOSITORY: tuitamogamer-gpt/mtg-commander-simulator
+      COMMANDER_ENTRY: server/live-server.js
+      PORT: "8787"
+      REDIS_URL: redis://redis:6379
+      LIVE_ALLOWED_ORIGINS: ${LIVE_ALLOWED_ORIGINS:?Set LIVE_ALLOWED_ORIGINS to the game page origins}
+      LIVE_MAX_CONNECTIONS: ${LIVE_MAX_CONNECTIONS:-400}
+      LIVE_MAX_TABLES: "${LIVE_MAX_TABLES:?Set LIVE_MAX_TABLES for this VPS}"
+    volumes:
+      - live-app:/home/node
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/api/ws').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      retries: 3
+    init: true
+    stop_grace_period: 20s
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      rooms:
+      proxy:
+        aliases: [commander-tables-live]
+    labels:
+      traefik.enable: "${TRAEFIK_DOCKER_ENABLED:-true}"
+      traefik.docker.network: "${TRAEFIK_NETWORK:?Set the existing proxy network}"
+      traefik.http.routers.commander-tables.rule: "Host(`${LIVE_DOMAIN:?Set LIVE_DOMAIN to the room hostname}`) && Path(`/api/ws`)"
+      traefik.http.routers.commander-tables.entrypoints: "${TRAEFIK_ENTRYPOINT:?Set the HTTPS entrypoint}"
+      traefik.http.routers.commander-tables.tls: "true"
+      traefik.http.routers.commander-tables.tls.certresolver: "${TRAEFIK_CERT_RESOLVER:?Set the existing certificate resolver}"
+      traefik.http.routers.commander-tables.service: commander-tables
+      traefik.http.services.commander-tables.loadbalancer.server.port: "8787"
+
+networks:
+  rooms:
+    internal: true
+  proxy:
+    external: ${TRAEFIK_EXTERNAL_NETWORK:-true}
+    name: "${TRAEFIK_NETWORK:?Set the existing proxy network}"
+
+volumes:
+  redis-data:
+  live-app:
