@@ -122,11 +122,29 @@ test('the package keeps the account database private and its password off every 
   assert.match(await read('../scripts/account-smoke.mjs'), /@example\.invalid/);
 });
 
-test('Vercel deploys accounts and rooms on the same origin without a proxy', async () => {
+test('Vercel proxies only the production account path before resolving functions', async () => {
   const [vercel, ignore, liveConfig] = await Promise.all([read('../vercel.json'), read('../.vercelignore'), read('../src/live-config.js')]);
-  assert.ok(!(JSON.parse(vercel).rewrites || []).some(rule => rule.source.startsWith('/api')));
+  const { routes } = JSON.parse(vercel);
+  const files = routes.findIndex(rule => rule.handle === 'filesystem');
+  assert.ok(files > 0);
+  const proxies = routes.slice(0, files).filter(rule => rule.dest);
+  assert.equal(proxies.length, 1);
+  const [proxy] = proxies;
+  // The fixed destination must not override any query parameters or redirect the browser.
+  assert.equal(proxy.dest, 'https://live.srv2181042.hstgr.cloud/api/account');
+  assert.deepEqual(proxy.has, [{ type: 'host', value: { inc: ['www.mtgpod.xyz', 'mtgpod.xyz'] } }]);
+  assert.ok(!proxy.status && !proxy.continue && !proxy.transforms && !proxy.methods);
+  const matches = new RegExp(proxy.src);
+  for (const path of ['/api/account', '/api/account?action=session&passive=1', '/api/account?action=decks&expectedOwnerId=abc']) {
+    assert.match(new URL(path, PAGE).pathname, matches);
+  }
+  for (const path of ['/api/account/', '/api/account.js', '/api/accounts', '/api/ws', '/api/community', '/other/api/account']) {
+    assert.doesNotMatch(path, matches);
+  }
+  // Do not leave a second, independently writable account function on Vercel.
+  assert.match(ignore, /^api\/account\.js$/m);
+  assert.doesNotMatch(ignore, /^api(?:\/(?:ws\.js)?)?$/m);
   assert.match(liveConfig, /^MTG\.LIVE_ORIGIN = "";$/m);
-  assert.doesNotMatch(ignore, /^api(?:\/|$)/m);
   assert.match(await read('../api/account.js'), /export default createAccountHandler\(\)/);
   assert.match(await read('../api/ws.js'), /export default server/);
 });

@@ -17,7 +17,7 @@ const allPages = [...pages,...['decks','compare','videos','tools','learn','chall
 const html = path => read(path.slice(1) + 'index.html');
 const { routes } = JSON.parse(read('vercel.json'));
 const files = routes.findIndex(rule => rule.handle === 'filesystem');
-// A static file or an API function ends routing at the filesystem check.
+// Header rules run before the account proxy and the filesystem check.
 function responseHeaders(path) {
   const url = new URL(path, origin);
   const matching = routes.slice(0, files).filter(rule =>
@@ -52,6 +52,7 @@ test('the public sitemap has exactly one clean URL per public entry and guide', 
 test('Vercel serves existing files and functions before the static 404, ahead of framework fallbacks', () => {
   assert.ok(files > 0);
   for (const rule of routes.slice(0, files)) {
+    if (rule.src === '^/api/account$' && rule.dest && !rule.continue) continue;
     assert.equal(rule.continue, true, rule.src);
     assert.ok(rule.headers && !rule.dest && !rule.status);
   }

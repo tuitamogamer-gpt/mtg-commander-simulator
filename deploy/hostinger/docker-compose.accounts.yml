@@ -1,0 +1,169 @@
+# Accounts only. Attach Traefik to commander-accounts_proxy, route /api/account
+# to commander-accounts-web:8788. The account endpoint stays in maintenance
+# until the verified copy is explicitly activated. No host ports.
+name: commander-accounts
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    mem_limit: 768m
+    environment:
+      POSTGRES_DB: commander
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+    command:
+      - sh
+      - -ec
+      - |
+        random() { head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n'; }
+        if [ ! -s /run/commander/password ]; then
+          [ ! -s "$$PGDATA/PG_VERSION" ] || exit 1
+          (umask 022; random > /run/commander/password)
+        fi
+        [ "$$(wc -c </run/commander/password)" -eq 64 ]
+        export POSTGRES_PASSWORD="$$(random)"
+        exec docker-entrypoint.sh postgres -c max_connections=30 -c shared_buffers=96MB
+    configs:
+      - source: init_role
+        target: /docker-entrypoint-initdb.d/10-role.sh
+    volumes:
+      - data:/var/lib/postgresql/data
+      - secret:/run/commander
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U commander -d commander"]
+      interval: 10s
+      timeout: 4s
+      retries: 10
+    networks: [db]
+    logging: &logs
+      driver: json-file
+      options: {max-size: "5m", max-file: "3"}
+
+  accounts:
+    image: node:22-alpine
+    user: node
+    init: true
+    working_dir: /home/node
+    restart: unless-stopped
+    mem_limit: 512m
+    command:
+      - sh
+      - -ec
+      - |
+        root="$$HOME/app/$$ACCOUNT_REVISION"
+        if [ ! -f "$$root/.ready" ]; then
+          mkdir -p "$$root/api" "$$root/server/migrations" "$$root/scripts"
+          cd "$$root"
+          for f in package.json package-lock.json api/account.js server/account-server.js server/origins.js server/postgres.js server/postgres-account-store.js server/account-records.js server/migrations/001-commander.sql scripts/migrate-postgres.mjs; do
+            wget -q -O "$$f" "https://raw.githubusercontent.com/tuitamogamer-gpt/mtg-commander-simulator/$$ACCOUNT_REVISION/$$f"
+          done
+          npm ci --omit=dev --no-audit --no-fund --ignore-scripts
+          touch .ready
+        fi
+        cd "$$root"
+        exec node /opt/serve.mjs
+    configs:
+      - source: serve
+        target: /opt/serve.mjs
+    environment:
+      NODE_ENV: production
+      ACCOUNT_REVISION: ${ACCOUNT_REVISION:?Set a full commit SHA}
+      ACCOUNT_ALLOWED_ORIGINS: https://www.mtgpod.xyz,https://mtgpod.xyz
+      DATABASE_PASSWORD_FILE: /run/commander/password
+      PORT: "8788"
+    depends_on:
+      postgres: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8788/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 20s
+      timeout: 5s
+      start_period: 90s
+      retries: 4
+    volumes:
+      - app:/home/node
+      - secret:/run/commander:ro
+    networks:
+      db:
+      proxy:
+        aliases: [commander-accounts-web]
+    logging: *logs
+
+  backup:
+    image: postgres:17-alpine
+    mem_limit: 256m
+    restart: unless-stopped
+    depends_on:
+      accounts: {condition: service_healthy}
+    volumes:
+      - secret:/run/commander:ro
+      - backups:/backups
+    environment:
+      PGUSER: commander
+      PGHOST: postgres
+      PGDATABASE: commander
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        export PGPASSWORD="$$(cat /run/commander/password)"
+        while true; do
+          if [ "$$(psql -Atc 'SELECT EXISTS (SELECT 1 FROM commander.accounts)')" != t ]; then
+            sleep 30; continue
+          fi
+          file="/backups/accounts-$$(date -u +%Y%m%d-%H%M%S).dump"
+          pg_dump -Fc --no-owner --no-acl -f "$$file.partial"
+          pg_restore -f /dev/null "$$file.partial"
+          mv "$$file.partial" "$$file"
+          echo "Account archive verified"
+          find /backups -name 'accounts-*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+    networks: [db]
+    logging: *logs
+
+configs:
+  init_role:
+    content: |
+      set -e
+      psql -v ON_ERROR_STOP=1 -U postgres -d commander -v pw="$$(cat /run/commander/password)" <<'SQL'
+      CREATE ROLE commander LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE PASSWORD :'pw';
+      GRANT CONNECT, CREATE ON DATABASE commander TO commander;
+      SQL
+  serve:
+    content: |
+      const load = file => import(process.cwd() + '/' + file);
+      const { startAccountServer, accountDatabaseUrl } = await load('server/account-server.js');
+      const { PostgresAccountStore } = await load('server/postgres-account-store.js');
+      const { migrateSchema } = await load('scripts/migrate-postgres.mjs');
+      const { createAccountHandler } = await load('api/account.js');
+      const store = new PostgresAccountStore(await accountDatabaseUrl());
+      await migrateSchema(store.pool);
+      const handle = createAccountHandler({ store });
+      let ready = false;
+      const handler = async (request, response) => {
+        if (!ready) {
+          try {
+            const check = await store.pool.query("SELECT 1 FROM commander.imports WHERE checksum='accounts-v1-verified' AND EXISTS (SELECT 1 FROM commander.accounts)");
+            ready = check.rowCount === 1;
+          } catch {}
+        }
+        if (ready) return handle(request, response);
+        const q = new URL(request.url, 'http://localhost').searchParams;
+        if (request.method === 'GET' && !request.headers.cookie?.includes('commander_session')
+          && q.get('action') === 'session' && q.get('passive') === '1') return handle(request, response);
+        response.writeHead(503, { 'Cache-Control':'no-store', 'Retry-After':'60',
+          'Content-Type':'application/json', 'X-Account-Maintenance':'pending-import' });
+        response.end(JSON.stringify({ok:false,code:'ACCOUNT_STORAGE_PAUSED',error:'Accounts are moving. Please retry shortly.'}));
+      };
+      const server = await startAccountServer({ store, handler });
+      for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => server.stop(signal));
+networks:
+  db:
+    internal: true
+  proxy:
+    name: commander-accounts_proxy
+volumes:
+  data:
+  app:
+  secret:
+  backups:

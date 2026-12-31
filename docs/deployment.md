@@ -13,7 +13,7 @@ deployment report does not establish that a newer revision is live.
 | Private Live rooms | Host player's browser runs the rules | Room views and pending decisions in Redis. The host keeps the full game in memory. |
 | Open tables | One server worker per game on Hostinger | Turn checkpoints in Redis |
 | Live room service (`server/live-server.js`, `api/ws.js`) | Hostinger at `https://live.srv2181042.hstgr.cloud/api/ws` | Private Redis shared by rooms and open tables |
-| Accounts (`api/account.js`) | Same-origin Vercel function at `/api/account` | PostgreSQL for accounts, sessions, saves and libraries |
+| Accounts (`server/account-server.js`, `api/account.js`) | Vercel proxies `/api/account` to Hostinger | Private PostgreSQL for accounts, sessions, saves and libraries |
 
 ```mermaid
 flowchart LR
@@ -26,8 +26,9 @@ flowchart LR
   Tables <-->|"WSS /api/ws"| Rooms
   Rooms <--> Workers["Server game workers"]
   Rooms <--> Redis[("Private Redis")]
-  Solo -->|"optional HTTPS /api/account"| Accounts["Vercel account function"]
-  Accounts <--> Postgres[("PostgreSQL")]
+  Solo -->|"optional HTTPS /api/account"| Proxy["Vercel"]
+  Proxy -->|HTTPS| Accounts["Hostinger account service"]
+  Accounts <--> Postgres[("Private PostgreSQL")]
 ```
 
 All browsers can use the optional account API for libraries and favorites. The
@@ -68,8 +69,11 @@ serve static files and API routes together:
 vercel dev --listen 3000
 ```
 
-Supply the Development environment variables described below. Local pages
-ignore a remote production Live origin and need a local WebSocket endpoint.
+Use development storage. Local pages ignore the production Live origin and
+need a local WebSocket endpoint. For account testing, run `npm run accounts`
+against a development PostgreSQL database and proxy the page's `/api/account`
+to `http://127.0.0.1:8788/api/account`. Set `ACCOUNT_ALLOWED_ORIGINS` to the
+local page origin. The production proxy excludes localhost and preview URLs.
 
 For a backend-only Live server, with environment variables already supplied to
 the process:
@@ -99,29 +103,30 @@ satisfying `engines.node`. The checked-in `vercel.json` runs `npm run build:web`
 to generate revision metadata from `VERCEL_GIT_COMMIT_SHA`, configure the Live
 origin and bundle the static client in `dist/web`. Set
 `COMMANDER_LIVE_ORIGIN=https://live.srv2181042.hstgr.cloud` for Production.
-This sends discovery and WebSockets to Hostinger while accounts continue to
-use Vercel and PostgreSQL. The separate Vercel `/api/ws` endpoint was unhealthy
-at cutover. The client never fails over to it automatically.
+This sends discovery and WebSockets directly to Hostinger. The legacy Vercel
+`/api/ws` function remains separate and has no automatic failover role.
+The [account proxy](#production-accounts-on-hostinger) runs independently of
+`COMMANDER_LIVE_ORIGIN`.
 
 The checked-in `vercel.json` sets `api/ws.js` to `maxDuration: 300`, adds
 `nosniff`, referrer and browser-permission headers, disables API caching, and
 caches files under `assets/cards/` immutably for one year. Card image replacements
 must use a new asset path rather than changing the contents of a cached URL.
 
-Configure each environment explicitly. Preview credentials do not configure
-Production; changing secrets requires a new deployment to pick them up. Keep
-Preview/Development data separate from production accounts and rooms.
+The following settings apply to standalone handlers and the legacy Vercel
+room function. Production account credentials stay on the VPS. Use separate
+storage for development and previews.
 
 | Feature | Preferred variables | Accepted aliases |
 | --- | --- | --- |
-| PostgreSQL for accounts and the separate Vercel room function | `DATABASE_URL` (pooled) | `POSTGRES_URL` |
+| PostgreSQL for standalone handlers and the legacy Vercel room function | `DATABASE_URL` (pooled) | `POSTGRES_URL` |
 | Direct PostgreSQL connection for LISTEN and migrations | `DATABASE_URL_UNPOOLED` | `POSTGRES_URL_NON_POOLING` |
 | Optional Redis alternative for Live | `REDIS_URL` | `KV_URL` or `UPSTASH_REDIS_URL` |
 | Optional Redis alternative for accounts | `KV_REST_API_URL` and `KV_REST_API_TOKEN` | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` |
 
 Both functions prefer PostgreSQL when configured. Use the pooled and direct
 URLs for the same database. Apply the schema with `npm run db:migrate` before
-first use. See [Neon migration](neon-migration.md) for data transfer and rollback.
+first use. The [Neon migration](neon-migration.md) covers the earlier move to Neon.
 Without PostgreSQL, Live uses native Redis with pub/sub and Lua. Accounts use
 Redis REST with a write-capable token. Keep all credentials server-side.
 
@@ -133,7 +138,8 @@ prove that account writes or WebSocket game actions work.
 
 A custom domain can point to the existing Vercel project. It does not require a
 database migration or a different frontend host. Accounts use same-origin
-`/api/account`. For a separate Live host, add the exact page origin to
+`/api/account`. For a new domain, update the Vercel account route's host list
+and `ACCOUNT_ALLOWED_ORIGINS`. For a separate Live host, add the exact page origin to
 `LIVE_ALLOWED_ORIGINS`. With an empty Live origin, rooms use same-origin
 `/api/ws`. The legacy Higgsfield domain adapter uses its platform-specific
 `/ws/<room>` path.
@@ -184,8 +190,8 @@ session cookie stays first-party.
   overrides it only when `COMMANDER_LIVE_ORIGIN` is given (an empty value keeps
   rooms on the page's own origin), fails on anything but one plain HTTPS origin,
   and refuses a file it did not write.
-- **Package.** `deploy/hostinger/` includes the room server, Redis, the account
-  service, PostgreSQL, backups and Caddy for HTTPS.
+- **Optional standalone package** in `deploy/hostinger/` includes both services,
+  Redis, PostgreSQL, backups and Caddy. Production uses separate Traefik projects.
   `docker-compose.yml` builds the image from a checkout (Dockerfile,
   `env.example`, `update.sh`); `.dockerignore` sends only the server modules,
   the lockfile and the outside check to the build. `docker-compose.remote.yml`
@@ -210,13 +216,50 @@ session cookie stays first-party.
   forwarded headers a client sends, so a forwarded host is never what makes a
   request the page's. Behind the page's proxy the login limiter sees the
   proxy's address, so its key is in effect the action and the email.
-- **Routing.** Self-hosting accounts requires an explicit proxy for
-  `/api/account`. The checked-in Vercel configuration serves both functions
-  directly and has no Hostinger rewrite.
 - **Account check.** `npm run accounts:smoke -- <origin>` signs a synthetic
   `@example.invalid` account up, in and out and checks the cookie's flags and a
-  refused foreign origin. `scripts/account-admin.mjs` on the server counts
-  accounts and removes only those synthetic ones.
+  refused foreign origin. The test leaves a stored account.
+
+### Production accounts on Hostinger
+
+Deploy [docker-compose.accounts.yml](../deploy/hostinger/docker-compose.accounts.yml)
+as `commander-accounts` with `ACCOUNT_REVISION` pinned to a full published commit
+SHA. Traefik joins `commander-accounts_proxy` and sends HTTPS requests for
+`live.srv2181042.hstgr.cloud/api/account` to `http://commander-accounts-web:8788`.
+PostgreSQL 17 stays on the internal database network. Leave the room route,
+Redis and the `commander-tables` project unchanged.
+
+On `www.mtgpod.xyz` and `mtgpod.xyz`, `vercel.json` proxies the exact
+`/api/account` path before the filesystem check. Preserve query parameters,
+cookies and HTTPS forwarding. `.vercelignore` excludes the former account
+function. The browser keeps the same first-party session cookie.
+
+1. Pause writes on both sides, including older deployments. Keep the source
+   intact. The VPS can pass `/healthz` while the import is pending. Only
+   passive guest startup works then. Other account calls return HTTP 503
+   with `X-Account-Maintenance: pending-import`.
+2. Run [cutover-accounts.mjs](../scripts/cutover-accounts.mjs) with
+   `--writes-paused` from a one-off process with access to the private database
+   and read access to `/backups`. Set `DATABASE_PASSWORD_FILE` and
+   `ACCOUNT_CUTOVER_UTC` (ISO UTC ending in `Z`). Pass the direct Neon URL via
+   private standard input. Keep credentials out of commands and logs.
+3. The script checks both routes for maintenance, locks source writes and
+   [copies the data](../scripts/transfer-accounts.mjs) into an empty target.
+   It checks schemas, counts and hashes for accounts, decks, completed matches,
+   sessions and rate limits. It skips Live rooms. After a new verified backup
+   and a second maintenance check it writes `accounts-v1-verified` to
+   `commander.imports.checksum`. The VPS handler requires this marker and a
+   nonempty accounts table. If activation fails, inspect the target before
+   retrying. The copy step refuses to overwrite existing data.
+4. Keep old writers disabled after the source lock expires. Check the
+   production session endpoint and test sign-in, library access and sign-out.
+
+The backup container checks each daily PostgreSQL archive with `pg_restore`
+and prunes files older than 14 days. Keep a separate off-site copy and test
+restores. For rollback, first stop account traffic. The service remembers
+activation until restart. If the VPS accepted writes, reconcile and verify
+them on the source before restoring the previous Vercel deployment. Allow
+writes on only one database at a time.
 
 ### Live rooms and open tables behind an existing Traefik proxy
 
@@ -359,9 +402,8 @@ curl --fail-with-body 'https://www.mtgpod.xyz/api/account?action=session'
 Live health should return `ok: true`, `storage: "redis"`, `serverTables: true`,
 `minPlayers: 2` and `maxPlayers: 4`. Discovery should report `max: 4` and the
 current number of server games in `playing`.
-At the time of the Live move the account endpoint returned HTTP 503
-(`ACCOUNT_STORAGE_PAUSED`). Guest rooms work independently of account storage.
-An unauthenticated account check should return `ok: true` with
+Guest rooms work independently of account storage. After activation,
+an unauthenticated account check should return `ok: true` with
 `user: null`, `profile: null`, and `save: null`, plus `Cache-Control: no-store`.
 `user: null` means signed out, not broken authentication.
 
@@ -392,7 +434,7 @@ and the WebSocket upgrade to `live.srv2181042.hstgr.cloud`.
 Monitor API errors, room disconnect/reconnect behavior, database latency/errors,
 storage growth, connection usage, and platform spend. Use provider backups for
 durable account data and verify that a restore includes sessions, save records,
-deck names, and statistical indexes. The repository does not schedule backups.
+deck names, and statistical indexes.
 Avoid logging passwords, cookies, reconnect identities, private hands, and invite
 access tokens.
 

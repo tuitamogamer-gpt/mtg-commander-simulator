@@ -684,7 +684,7 @@ Open **<http://127.0.0.1:8000/>**. Keep the terminal running; **Ctrl+C** stops t
 | Full web application | Accounts, cloud saves, and Commander Live alongside Solo | Node API routes and a development database |
 | iOS bundle | Bundled Solo and a separate online view | [iOS build instructions](docs/ios.md); a Mac for Xcode |
 
-Python does not execute `api/account.js` or `api/ws.js`. For the full application, configure the Development environment from [Deployment](docs/deployment.md), then run `vercel dev --listen 3000` (`vercel.cmd dev --listen 3000` in Windows PowerShell). Use **<http://localhost:3000/>** for that server.
+Python serves the static site. For local APIs, see [Development setup](docs/deployment.md#local-development). The production account proxy only matches the two MTG Pod domains.
 
 Built-in deck artwork is bundled locally. Other catalog cards and unresolved alternate prints can use Scryfall image endpoints, with a card-back fallback, so imported decks may need internet access for artwork. `npm run sync:card-images` is an explicit asset-maintenance command, not a prerequisite for ordinary local play.
 
@@ -712,14 +712,15 @@ flowchart LR
   Host["Live host browser: rules and full state"]
   Guest["Live guests: individual player views"]
   Rooms["Hostinger Live API /api/ws"]
-  Accounts["Vercel account API /api/account"]
-  Database[("PostgreSQL")]
+  Accounts["Hostinger account service"]
+  Database[("Private PostgreSQL")]
   Host <-->|WebSocket| Rooms
   Guest <-->|WebSocket| Rooms
   Tables["Open table players"] <-->|WebSocket| Rooms
   Rooms <--> Workers["Server game workers"]
   Rooms <--> Redis[("Private Redis")]
-  Solo -->|Optional saves and library sync| Accounts
+  Solo -->|Optional saves and library sync| Proxy["Vercel /api/account"]
+  Proxy -->|HTTPS| Accounts
   Accounts <--> Database
 ```
 
@@ -727,7 +728,9 @@ Accounts are optional in all modes; the Solo arrow highlights private checkpoint
 
 ## Vercel and multiplayer
 
-Vercel builds `dist/web` with `npm run build:web`. Production sets `COMMANDER_LIVE_ORIGIN=https://live.srv2181042.hstgr.cloud` so the client uses Hostinger for room connections and table discovery. The `commander-tables` project stores rooms in private Redis and runs up to four server games at once. Accounts stay on Vercel at `/api/account` with PostgreSQL.
+Vercel builds `dist/web` with `npm run build:web`. Production sets `COMMANDER_LIVE_ORIGIN=https://live.srv2181042.hstgr.cloud` so the client uses Hostinger for room connections and table discovery. The `commander-tables` project stores rooms in private Redis and runs up to four server games at once.
+
+Vercel forwards `/api/account` to the [Hostinger account service](docs/deployment.md#production-accounts-on-hostinger). The browser keeps its session cookie on the game domain. The separate `commander-accounts` project uses private PostgreSQL and keeps sign-in and writes paused until the account transfer is verified and activated. Guests can still play.
 
 In a private room, keep the original host tab open. A temporary connection drop preserves pending actions and decisions. During the first 15 seconds of a disconnect pause, the host tab can resume automatically when everyone reconnects. If play stays paused, the host can select **Resume live game** once everyone is back. A lost confirmation does not apply the same action twice.
 
@@ -896,7 +899,7 @@ Keep quick-start instructions near the top, use repository-relative links, and p
 | [Custom AI skills](docs/custom-ai-skills.md) | JSON schema, examples, validation, and installation |
 | [Example custom skill](docs/examples/patient-engine.json) | A concrete skill JSON to inspect and adapt |
 | [AI engine architecture](docs/COMMANDER_AI_ENGINE.md) | Decision pipeline, legal actions, evaluation, and search |
-| [Deployment](docs/deployment.md) | Local APIs, Vercel accounts, Hostinger rooms, Redis, PostgreSQL and operational checks |
+| [Deployment](docs/deployment.md) | Local APIs, Vercel routing, Hostinger rooms and accounts, backups and operational checks |
 | [Data and accounts](docs/data-and-accounts.md) | Local/cloud storage, sessions, retention, and recovery limits |
 | [iOS app](docs/ios.md) | Mac build, signing, offline/online behavior, and device acceptance |
 | [Public release](PUBLIC_RELEASE.md) | Validation gates, deployment verification, packaging, and rollback |

@@ -53,6 +53,16 @@
       "continue": true
     },
     {
+      "src": "^/api/account$",
+      "has": [
+        {
+          "type": "host",
+          "value": { "inc": ["www.mtgpod.xyz", "mtgpod.xyz"] }
+        }
+      ],
+      "dest": "https://live.srv2181042.hstgr.cloud/api/account"
+    },
+    {
       "handle": "filesystem"
     },
     {
