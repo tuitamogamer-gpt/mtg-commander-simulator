@@ -702,21 +702,23 @@ Built-in deck artwork is bundled locally. Other catalog cards and unresolved alt
 | Live rooms | [api/ws.js](api/ws.js), [logic.js](logic.js), [src/modules/multiplayer.js](src/modules/multiplayer.js) | WebSocket connections, shared room state, seat/action checks, and guest views. |
 | Accounts | [api/account.js](api/account.js) | Sessions, imported libraries, favorites, private Solo saves, and statistics. |
 
-In Solo, the browser owns the complete rules engine. In Live, the host browser owns it and publishes per-player projections through the room service. This is a **trusted-host private-table model**: the server validates room roles and decision contracts, but does not independently simulate every game rule or prevent a modified host from cheating.
+In Solo, the browser owns the complete rules engine. In a private Live room, the host browser runs the game and publishes a separate view for each player through the room service. Choose a trusted host. The server validates room roles and legal responses, but the host controls the game state.
 
-A room server started with `LIVE_MAX_TABLES` can also play tables itself ([server/table-host.js](server/table-host.js)): each game runs in its own thread, no browser holds the full state or the shuffle, and a game continues from its last turn after a restart. Vercel functions cannot do this, because they stop after 300 seconds.
+For **Open tables**, the [room server](server/table-host.js) runs each game in its own thread, keeps the shuffle private and saves the game at the start of each turn. A game can continue from its last saved turn after a restart.
 
 ```mermaid
 flowchart LR
   Solo["Solo browser: rules and local AI"]
   Host["Live host browser: rules and full state"]
   Guest["Live guests: individual player views"]
-  Rooms["Live API /api/ws"]
-  Accounts["Account API /api/account"]
+  Rooms["Hostinger Live API /api/ws"]
+  Accounts["Vercel account API /api/account"]
   Database[("PostgreSQL")]
   Host <-->|WebSocket| Rooms
   Guest <-->|WebSocket| Rooms
-  Rooms <-->|Room state and notifications| Database
+  Tables["Open table players"] <-->|WebSocket| Rooms
+  Rooms <--> Workers["Server game workers"]
+  Rooms <--> Redis[("Private Redis")]
   Solo -->|Optional saves and library sync| Accounts
   Accounts <--> Database
 ```
@@ -725,11 +727,11 @@ Accounts are optional in all modes; the Solo arrow highlights private checkpoint
 
 ## Vercel and multiplayer
 
-The Vercel build runs `npm run build:web` and publishes `dist/web` alongside the same-origin functions `api/account.js` and `api/ws.js`. The full import catalog loads on demand. Original client URLs remain available for existing tabs. `vercel.json` defines security/cache headers and a 300-second duration for `api/ws.js`. The client reconnects its socket when necessary.
+Vercel builds `dist/web` with `npm run build:web`. Production sets `COMMANDER_LIVE_ORIGIN=https://live.srv2181042.hstgr.cloud` so the client uses Hostinger for room connections and table discovery. The `commander-tables` project stores rooms in private Redis and runs up to four server games at once. Accounts stay on Vercel at `/api/account` with PostgreSQL.
 
-Keep the original host tab open. A temporary connection drop preserves pending actions and decisions. During the first 15 seconds of a disconnect pause, the host tab can resume automatically when everyone reconnects. If play stays paused, the host can select **Resume live game** once everyone is back. A lost confirmation does not apply the same action twice.
+In a private room, keep the original host tab open. A temporary connection drop preserves pending actions and decisions. During the first 15 seconds of a disconnect pause, the host tab can resume automatically when everyone reconnects. If play stays paused, the host can select **Resume live game** once everyone is back. A lost confirmation does not apply the same action twice.
 
-Production uses PostgreSQL for both services through `DATABASE_URL`. Set `DATABASE_URL_UNPOOLED` for Live notifications and schema migrations. See [Neon migration](docs/neon-migration.md). The Redis alternative uses a native connection for Live and REST credentials for accounts.
+The separate Vercel `/api/ws` endpoint was unhealthy at cutover. There is no automatic failover or room transfer. Use the [production checks](docs/deployment.md#operational-checks-and-troubleshooting) to verify a two-seat room and a private game against a bot on the configured Live host.
 
 See [Deployment](docs/deployment.md) for exact commands, environment variables, custom domains, room expiry, local integration testing, and production checks. Never commit `.env` files, database credentials, cookies, or private room invitations.
 
@@ -761,7 +763,7 @@ See the [iOS guide](docs/ios.md) for signing, simulator/device verification, exp
 | Custom AI skills and pod presets | Browser-local; export skill JSON for backup | Remain browser-local |
 | Solo Save & Continue | One recovery checkpoint in this browser | One private cloud checkpoint, plus device recovery while a save is pending |
 | Match history and lifetime statistics | No account history | Finished Solo wins award 100 points; losses award 25; retries do not count twice |
-| Commander Live | Reconnect to a room with the original active host | Same room model; signing in does not add host migration or durable Live resume |
+| Commander Live | Private rooms require the original host tab. Open tables have server checkpoints. | Signing in leaves the same room and reconnect rules in place. |
 
 Guest and account deck libraries are separate; signing in does not silently merge them. Clearing site data or changing browser, device, or domain can remove access to local records. Keep original decklist text and exported skill JSON as backups. Read [Data and account behavior](docs/data-and-accounts.md) for storage, retention, and current account limits.
 
@@ -894,7 +896,7 @@ Keep quick-start instructions near the top, use repository-relative links, and p
 | [Custom AI skills](docs/custom-ai-skills.md) | JSON schema, examples, validation, and installation |
 | [Example custom skill](docs/examples/patient-engine.json) | A concrete skill JSON to inspect and adapt |
 | [AI engine architecture](docs/COMMANDER_AI_ENGINE.md) | Decision pipeline, legal actions, evaluation, and search |
-| [Deployment](docs/deployment.md) | Local APIs, PostgreSQL, optional Redis, Vercel, domains, and operational checks |
+| [Deployment](docs/deployment.md) | Local APIs, Vercel accounts, Hostinger rooms, Redis, PostgreSQL and operational checks |
 | [Data and accounts](docs/data-and-accounts.md) | Local/cloud storage, sessions, retention, and recovery limits |
 | [iOS app](docs/ios.md) | Mac build, signing, offline/online behavior, and device acceptance |
 | [Public release](PUBLIC_RELEASE.md) | Validation gates, deployment verification, packaging, and rollback |
@@ -960,7 +962,7 @@ These reports describe their dated imports and checks. Use the [generated catalo
 
 - Only cards accepted by the catalog and deck validator can be imported. New sets and unsupported mechanics require implementation and verification.
 - A private Live room requires a trusted host whose game tab stays open; it has no host migration or durable midgame restore. Its bots always use the balanced style.
-- Open tables need an always-on room server with `LIVE_MAX_TABLES` set. The Vercel deployment has none, so its menu does not show them. There are no accounts, reports or bans at open tables, and no chat.
+- **Open tables** appears when the configured server advertises table support. Production has four server game slots. Open tables have no account requirement, reporting, bans or chat.
 - The bracket check reads the decklist only: Game Changers, extra turns, mass land denial and the two-card combos it knows. It cannot judge how a deck plays.
 - Taking back a move works only in Solo.
 - Browser-local guest lists, skills, and pod presets do not automatically follow you to another device or domain.

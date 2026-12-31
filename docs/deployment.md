@@ -10,8 +10,9 @@ deployment report does not establish that a newer revision is live.
 | --- | --- | --- |
 | Browser client (`index.html`, `src/`, `assets/`) | Static hosting; vanilla JavaScript | Guest preferences, imported deck library, and custom AI skills in browser storage |
 | Solo rules and AI | Player's browser | Optional account checkpoint through `/api/account` |
-| Commander Live rules engine | Host player's browser | Room projections and pending decisions through `/api/ws`; no full Live engine checkpoint |
-| Live room service (`api/ws.js`, `logic.js`) | Same-origin Vercel function at `/api/ws` | PostgreSQL with transaction locks and LISTEN/NOTIFY |
+| Private Live rooms | Host player's browser runs the rules | Room views and pending decisions in Redis. The host keeps the full game in memory. |
+| Open tables | One server worker per game on Hostinger | Turn checkpoints in Redis |
+| Live room service (`server/live-server.js`, `api/ws.js`) | Hostinger at `https://live.srv2181042.hstgr.cloud/api/ws` | Private Redis shared by rooms and open tables |
 | Accounts (`api/account.js`) | Same-origin Vercel function at `/api/account` | PostgreSQL for accounts, sessions, saves and libraries |
 
 ```mermaid
@@ -19,11 +20,14 @@ flowchart LR
   Static["Vercel static client"] --> Solo["Solo browser: rules + local AI"]
   Static --> Host["Live host browser: rules + full game state"]
   Static --> Guests["Live guest browsers: private player views"]
-  Host <-->|"WSS /api/ws"| Rooms["Vercel room function"]
+  Host <-->|"WSS /api/ws"| Rooms["Hostinger room server"]
   Guests <-->|"WSS /api/ws"| Rooms
-  Rooms <-->|"room state + LISTEN/NOTIFY"| Postgres[("PostgreSQL")]
+  Static --> Tables["Open table players"]
+  Tables <-->|"WSS /api/ws"| Rooms
+  Rooms <--> Workers["Server game workers"]
+  Rooms <--> Redis[("Private Redis")]
   Solo -->|"optional HTTPS /api/account"| Accounts["Vercel account function"]
-  Accounts <--> Postgres
+  Accounts <--> Postgres[("PostgreSQL")]
 ```
 
 All browsers can use the optional account API for libraries and favorites. The
@@ -64,9 +68,8 @@ serve static files and API routes together:
 vercel dev --listen 3000
 ```
 
-Supply the Development environment variables described below. The local Live
-adapter uses `/api/ws` on the current origin, just as a custom-domain deployment
-does. The browser must reach an actual WebSocket endpoint on that origin.
+Supply the Development environment variables described below. Local pages
+ignore a remote production Live origin and need a local WebSocket endpoint.
 
 For a backend-only Live server, with environment variables already supplied to
 the process:
@@ -94,9 +97,11 @@ silently fall back to volatile memory.
 Deploy the repository root with the lockfile dependencies and a Node.js version
 satisfying `engines.node`. The checked-in `vercel.json` runs `npm run build:web`
 to generate revision metadata from `VERCEL_GIT_COMMIT_SHA`, configure the Live
-origin and bundle the static client in `dist/web`. Vercel serves both Node.js
-functions from `api/`. A socket can reconnect to another function instance,
-so all instances must share room storage and notifications.
+origin and bundle the static client in `dist/web`. Set
+`COMMANDER_LIVE_ORIGIN=https://live.srv2181042.hstgr.cloud` for Production.
+This sends discovery and WebSockets to Hostinger while accounts continue to
+use Vercel and PostgreSQL. The separate Vercel `/api/ws` endpoint was unhealthy
+at cutover. The client never fails over to it automatically.
 
 The checked-in `vercel.json` sets `api/ws.js` to `maxDuration: 300`, adds
 `nosniff`, referrer and browser-permission headers, disables API caching, and
@@ -109,7 +114,7 @@ Preview/Development data separate from production accounts and rooms.
 
 | Feature | Preferred variables | Accepted aliases |
 | --- | --- | --- |
-| PostgreSQL for Live and accounts | `DATABASE_URL` (pooled) | `POSTGRES_URL` |
+| PostgreSQL for accounts and the separate Vercel room function | `DATABASE_URL` (pooled) | `POSTGRES_URL` |
 | Direct PostgreSQL connection for LISTEN and migrations | `DATABASE_URL_UNPOOLED` | `POSTGRES_URL_NON_POOLING` |
 | Optional Redis alternative for Live | `REDIS_URL` | `KV_URL` or `UPSTASH_REDIS_URL` |
 | Optional Redis alternative for accounts | `KV_REST_API_URL` and `KV_REST_API_TOKEN` | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` |
@@ -127,9 +132,10 @@ prove that account writes or WebSocket game actions work.
 ## Custom domains and self-hosting
 
 A custom domain can point to the existing Vercel project. It does not require a
-database migration or a different frontend host. Standard origins, including
-custom domains and localhost, use same-origin `/api/ws` for Live and `/api/account`
-for accounts. The legacy Higgsfield domain adapter uses its platform-specific
+database migration or a different frontend host. Accounts use same-origin
+`/api/account`. For a separate Live host, add the exact page origin to
+`LIVE_ALLOWED_ORIGINS`. With an empty Live origin, rooms use same-origin
+`/api/ws`. The legacy Higgsfield domain adapter uses its platform-specific
 `/ws/<room>` path.
 
 When changing the canonical origin, players need to sign in again: session cookies
@@ -212,9 +218,50 @@ session cookie stays first-party.
   refused foreign origin. `scripts/account-admin.mjs` on the server counts
   accounts and removes only those synthetic ones.
 
+### Live rooms and open tables behind an existing Traefik proxy
+
+In Hostinger Docker Manager, use the raw URL of
+[`docker-compose.traefik.yml`](../deploy/hostinger/docker-compose.traefik.yml)
+at a published commit for the `commander-tables` project. Set `LIVE_REVISION`
+to that full commit SHA. The project runs only the room server and private
+Redis with a persistent volume. Use these production settings.
+
+```dotenv
+LIVE_DOMAIN=live.srv2181042.hstgr.cloud
+LIVE_ALLOWED_ORIGINS=https://www.mtgpod.xyz,https://mtgpod.xyz
+LIVE_MAX_TABLES=4
+TRAEFIK_DOCKER_ENABLED=false
+TRAEFIK_EXTERNAL_NETWORK=false
+TRAEFIK_NETWORK=commander-tables_proxy
+TRAEFIK_ENTRYPOINT=websecure
+TRAEFIK_CERT_RESOLVER=letsencrypt
+```
+
+The initial deployment used game sources from `1045ed03` with the bootstrap
+from `3173a795` mounted as a Compose config. For the next upgrade, use the
+published Compose file and a matching revision including the bootstrap fix.
+Keep the project name, networks and volumes unchanged.
+
+Both Traefik switches default to `true` for Docker discovery on an existing
+network. With the settings above, `commander-tables` creates the proxy network
+and leaves its Docker router disabled. Attach Traefik to `commander-tables_proxy`
+as an external network. In its file provider, route
+``Host(`live.srv2181042.hstgr.cloud`) && Path(`/api/ws`)``
+on `websecure` with the `letsencrypt` TLS resolver to
+`http://commander-tables-live:8787`. Keep Redis on the private network.
+
+Run the [production checks](#operational-checks-and-troubleshooting) before
+switching the Vercel build. Existing rooms stay in their original storage.
+For a manual return to same-origin rooms, first restore and test the separate
+Vercel room service, then clear `COMMANDER_LIVE_ORIGIN` and redeploy. That
+service cannot run open tables.
+
 The [historical Hostinger runbook](hostinger-live.md) describes the former VPS setup.
 
 ## Commander Live behavior
+
+The following host and reconnect rules apply to browser-hosted private rooms.
+For open tables, see [Tables the server plays](#tables-the-server-plays).
 
 The host chooses two, three, or four seats and shares the private room link.
 Unoccupied seats can be assigned to humans or local bots; the host selects bot
@@ -253,7 +300,7 @@ Pending decisions wait through the pause. In-flight actions retain their request
 identity. Per-seat receipts stored with accepted actions let clients recover a
 lost acknowledgement without repeating the action. Reconnect handshakes retry
 before sending gameplay. PostgreSQL serializes room writes with transaction-scoped
-advisory locks. The optional Redis adapter renews a lease and checks its owner on
+advisory locks. The Redis adapter renews a lease and checks its owner on
 each write. Both stores expire room data 24 hours after the last write.
 
 Refreshing or closing the host tab loses its in-memory engine. The stored room
@@ -300,32 +347,45 @@ function usage.
 
 ## Operational checks and troubleshooting
 
-The home screen describes private rooms without contacting `/api/ws`. The
-initial `/api/account?action=session&passive=1` request skips the PostgreSQL
-check for guests without a session cookie. Requests with a session cookie still
-check storage. To verify both services explicitly, omit `passive=1` and run
-these read-only checks on the production origin.
+Use each service's own origin. The initial passive account request can skip
+storage for signed-out guests, so omit `passive=1` for these read-only checks.
 
 ```bash
-curl --fail-with-body https://www.mtgpod.xyz/api/ws
+curl --fail-with-body https://live.srv2181042.hstgr.cloud/api/ws
+curl --fail-with-body 'https://live.srv2181042.hstgr.cloud/api/ws?tables=1'
 curl --fail-with-body 'https://www.mtgpod.xyz/api/account?action=session'
 ```
 
-Live should return `ok: true`, `storage: "postgres"`, `minPlayers: 2`, and
-`maxPlayers: 4`. An intentional Redis deployment reports `storage: "redis"`.
-For a separate Live host, check its configured origin instead.
+Live health should return `ok: true`, `storage: "redis"`, `serverTables: true`,
+`minPlayers: 2` and `maxPlayers: 4`. Discovery should report `max: 4` and the
+current number of server games in `playing`.
+At the time of the Live move the account endpoint returned HTTP 503
+(`ACCOUNT_STORAGE_PAUSED`). Guest rooms work independently of account storage.
 An unauthenticated account check should return `ok: true` with
 `user: null`, `profile: null`, and `save: null`, plus `Cache-Control: no-store`.
 `user: null` means signed out, not broken authentication.
 
+Run both end-to-end checks with a free table slot. The first uses two seats in
+a disposable room. The second starts an unlisted game against a bot, checks
+the opening hand and mulligan, then sets its own life to zero and confirms
+the game finishes. Both room records expire normally.
+
+```bash
+npm run live:smoke -- https://live.srv2181042.hstgr.cloud --origin https://www.mtgpod.xyz
+npm run live:tables:smoke -- https://live.srv2181042.hstgr.cloud --origin https://www.mtgpod.xyz
+```
+
+After redeploying Vercel, confirm a fresh production page sends discovery
+and the WebSocket upgrade to `live.srv2181042.hstgr.cloud`.
+
 | Symptom | First check |
 | --- | --- |
-| Home page works, Live health fails | Check the Production database URL, connectivity and schema migrations |
-| Live health works, socket fails | Fluid compute, actual upgrade response, same-origin path, reverse-proxy upgrade headers, deployment protection |
+| Home page works, Live health fails | Check the Hostinger TLS route, room container and private Redis |
+| Live health works, socket fails | Verify the deployed Live origin, page allowlist, Traefik path and WebSocket upgrade |
 | Accounts unavailable | Check the explicit session request, database configuration and schema in the target environment |
 | Friend cannot enter a preview | Use the generated invite including its deployment access parameter; do not publish private access tokens |
 | Room is full or already started | Use the original player's tab to reconnect; a new tab may receive a new seat identity |
-| Host page was closed/refreshed | Start a new room; full Live engine recovery is not implemented |
+| Private room host page was closed/refreshed | Start a new room. Only server-run tables have turn checkpoints. |
 | Imported deck is rejected by the host | Confirm both clients use the same release and current supported catalog; resolve conflicting deck names |
 | Account changed while saving | Reload the profile/library, then retry under the intended account |
 
