@@ -72,6 +72,9 @@ test('a deck sleeve follows the design choice and separates two copies of one de
   assert.equal(U.deckSleeveSpec(mirror).frame.id, 'harbor');
   U.selectCardBack('harbor');
   assert.equal(U.deckSleeveSpec(first).frame.id, 'harbor');
+  assert.equal(U.deckSleeveSpec(mirror).frame.id, 'sunspire');
+  U.selectCardBack('sunspire');
+  assert.equal(U.deckSleeveSpec(first).frame.id, 'sunspire');
   assert.equal(U.deckSleeveSpec(mirror).frame.id, 'obsidian', 'after the last free design, wrap back to the first');
   assert.notEqual(U.deckSleeveSpec(first).key, U.deckSleeveSpec(mirror).key);
 });

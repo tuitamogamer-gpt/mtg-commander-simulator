@@ -1,0 +1,417 @@
+/* Sunspire is opt-in. Keep the usual table geometry for combat, small
+   screens, high contrast and games with more than one opponent in view. */
+.sunspire-field, .sunspire-fan, .sunspire-pair { display: none; }
+body.game-active:not(.high-contrast) #game#game.command-table[data-playmat="sunspire"] {
+  --ss-ink: #100e1b;
+  --ss-slate: #303e64;
+  --ss-gold: #ffd473;
+  --ss-amethyst: #7f43b5;
+  --ss-aqua: #83f3ea;
+  --ss-metal: #b9cae9;
+  --ss-paint: url('../assets/playmats/sunspire-fields.webp');
+  --ss-glass: linear-gradient(110deg, #191426f5, #0e0d16ed);
+  --ss-shadow: 0 3px 0 #100c19aa, 0 7px 14px #20102255;
+
+  & > .ct-playmat {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    grid-area: auto; background-position: center; background-size: cover;
+  }
+  & .ct-decision-rail .pbtn.primary:not(:disabled) {
+    color: white; border-color: #ffdd9c8c;
+    background: linear-gradient(110deg, #522774, var(--ss-amethyst) 68%, #a461b6 78%, #f7bc49 79%, var(--ss-gold)) !important;
+    text-shadow: 0 1px 3px #1c1028; box-shadow: inset 0 1px #ffffff4f, 0 3px 7px #10081855;
+  }
+  & .ct-decision-rail .pbtn.primary:hover:not(:disabled) { filter: brightness(1.16); }
+  & .ct-decision-rail .pbtn.primary:focus-visible { outline-color: var(--ss-aqua); }
+
+  /* In the grid each seat has its own panorama. Use the same three-row
+     atlas as the shared arena, cropped inside each band to avoid seams. */
+  & .opprow { --ss-horizon: .55%; }
+  & .opprow:nth-child(2) { --ss-horizon: 50%; }
+  & .opprow:nth-child(3) { --ss-horizon: 99.4%; }
+  & .myboard { --ss-horizon: 50%; }
+  & :is(.myboard,.opprow):not(.ct-combat-selected,.targetable,.selectedtarget) {
+    --veil: calc(.36 + var(--playmat-cover) * .64);
+    background:
+      linear-gradient(rgb(12 21 44 / var(--veil)), rgb(13 18 38 / calc(var(--veil) + .19))),
+      var(--ss-paint) 53% var(--ss-horizon) / auto 306% no-repeat,
+      var(--ss-slate) !important;
+    border: 2px solid #a3bbdcc9 !important;
+    box-shadow: var(--ss-shadow) !important;
+  }
+  & :is(.myboard,.opprow):has(.ct-acting) { border-color: var(--ss-gold) !important; }
+  & :is(.ct-player-head,.opphead):not(.targetable,.selectedtarget,.ct-combat-selected) {
+    background: linear-gradient(100deg, #201833ed, #172241e8 58%, #160f23f2) !important;
+    border-bottom-color: #e2eaff40 !important;
+  }
+  & :is(.opplife,.melife):not(.life-low,.life-critical) {
+    background: linear-gradient(145deg, #a663cb, #5f398a 55%, #34214f) !important;
+    border: 2px solid #e6bfec !important; border-radius: 30% !important;
+    box-shadow: inset 0 0 0 2px #47235a, 0 3px 1px #1b1028, 0 4px 8px #0a0914a6 !important;
+    color: white; text-shadow: 0 2px 3px #261132; text-align: center; justify-content: center;
+  }
+  & .handwrap {
+    background: linear-gradient(0deg, #0c0e1999, #10132725 80%, transparent) !important;
+    border-color: transparent !important; box-shadow: none !important;
+  }
+  & :is(.arenaheader,.handwrap,.ct-decision-rail) {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  &.ct-phone .ct-player-head .melife { font-size: 22px !important; min-width: 40px; padding-inline: 2px; }
+  & .ct-commander-dock, & .ct-hand-content > .handtools {
+    background: var(--ss-glass) !important; box-shadow: var(--ss-shadow) !important;
+    border: 2px solid var(--ss-ink) !important; border-radius: 10px;
+  }
+  & .ct-hand-content > .handtools { padding-inline: 7px; }
+  & .ct-hand-cards { background: none; }
+  & .hand > .hcard.castable:not(.threatened,.targetable,.target-selected) {
+    border-color: var(--ss-aqua);
+    box-shadow: 0 0 0 2px #0c1b29, 0 4px 12px #120d18ad, 0 0 12px #1bdbc977;
+  }
+  & .boardlanecards .mini:not(.targetable,.target-selected,.ct-spell-target,.ct-combat-selected) {
+    box-shadow: 0 0 0 1px #100e18, 0 3px 0 #060711, 0 6px 9px #151026a8;
+  }
+}
+
+@media (min-width: 901px) {
+  body.game-active:not(.high-contrast) #game#game.command-table[data-playmat="sunspire"] {
+    & .arenaheader {
+      background: transparent !important; box-shadow: none !important; border: 0 !important;
+      gap: 8px; padding: 5px 12px !important;
+    }
+    & .phasewrap { background: none; gap: 8px; }
+    & :is(.phase, .stepper, .ct-view-switch, .topbtns), & .ticker {
+      border: 1px solid #110e1bc9 !important; background: var(--ss-glass) !important;
+      border-radius: 8px; box-shadow: var(--ss-shadow); color: var(--ds-text);
+    }
+    & .phase { flex: 0 1 auto; width: fit-content; padding: 7px 12px; }
+    & .phase b { font-size: 17px; font-weight: 800; }
+    & .phasewrap .stepper { margin-inline: auto; padding-inline: 5px; }
+    & .arenaheader .stepper .step { color: var(--ds-copy); }
+    & .arenaheader .stepper .step.on { color: var(--ss-gold); }
+    & .ticker {
+      margin: 0 12px; padding: 1px 8px !important; max-width: calc(100% - 24px);
+      justify-self: start; align-self: center; border-radius: 4px; line-height: 1.3;
+    }
+    & .ct-player-head .ct-portrait, & .opphead > .ct-portrait { border-radius: 5px; }
+    & .ct-commander-card:has(> .czgo) .czinfo { padding-top: 20px; }
+    & .ct-commander-card .czgo { top: 1px; }
+    &:not(.sunspire-duel) .ct-commander-dock:not(.has-partners) { flex-basis: 166px; }
+    & .ct-resource-dock { background: #1116339e !important; }
+    & .ct-decision-rail:not(.has-review) { background: var(--ss-glass); }
+    &.ct-art-cards .boardlanecards .mini > .mname {
+      display: -webkit-box !important; -webkit-box-orient: vertical; -webkit-line-clamp: 2; align-content: center;
+      font: 750 clamp(9.5px, calc(var(--tile) * .09), 11.5px)/.98 var(--ds-font-display) !important;
+      font-variation-settings: 'wdth' 82 !important; white-space: normal; text-wrap: balance;
+    }
+  }
+}
+
+/* One continuous, bevelled blue playmat. Only its paint is in perspective.
+   Hit areas remain flat and the engine can still measure every card. */
+@media (min-width: 1080px) and (min-height: 620px) {
+  body.game-active:not(.high-contrast) #game#game.command-table[data-playmat="sunspire"].sunspire-duel {
+    --ss-side: clamp(284px, calc(24 * var(--vwu)), 400px);
+    --ss-gutter: clamp(14px, calc(1.4 * var(--vwu)), 30px);
+    --ss-row: clamp(61px, calc(9 * var(--dvhu)), 92px);
+    --ss-mid: clamp(14px, calc(2.1 * var(--dvhu)), 24px);
+    --ss-land: 27%;
+    --ss-corner: clamp(18px, calc(2 * var(--vwu)), 38px);
+    --ct-hand: clamp(128px, calc(20.5 * var(--dvhu)), 212px);
+    --ss-card-max: clamp(110px, calc(10.3 * var(--vwu)), 187px);
+    --fan-card: var(--ss-card-max);
+    --ct-dock-art: min(94px, calc(var(--ct-hand) - 52px));
+    grid-template-columns: minmax(0,1fr) var(--ss-side) !important;
+    grid-template-rows: clamp(50px,calc(7.6 * var(--dvhu)),74px) clamp(28px,calc(4.25 * var(--dvhu)),48px) repeat(2,minmax(0,1fr)) auto calc(var(--ct-hand) + var(--ct-hand-extra)) !important;
+    grid-template-areas: 'topbar topbar' 'ticker decision' 'opponent-one decision' 'mine decision' 'center decision' 'hand decision' !important;
+    padding: 0 !important;
+    & > .topbar { margin: 0; }
+    &:not(.ct-grid-view) {
+      grid-template-rows: clamp(50px,calc(7.6 * var(--dvhu)),74px) 54px repeat(2,minmax(0,1fr)) auto calc(var(--ct-hand) + var(--ct-hand-extra)) !important;
+      grid-template-areas: 'topbar topbar' 'seats decision' 'opps decision' 'mine decision' 'center decision' 'hand decision' !important;
+    }
+    & .ct-seat-ribbon { background: transparent; padding: 1px var(--ss-gutter) 7px; }
+    & .ct-seat { background: var(--ss-glass); }
+    & .ct-seat.selected { border-color: var(--ss-gold); }
+    & .oppsouter { padding: 0 !important; }
+    & .oppswrap { gap: 0 !important; }
+    & :is(.sunspire-field,.sunspire-landscape) {
+      --outline: polygon(var(--cut) 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% calc(100% - var(--cut)),
+        calc(100% - var(--cut)) 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
+    }
+    & .sunspire-field {
+      --cut: var(--ss-corner);
+      grid-area: 3 / 1 / 5 / 2;
+      position: relative; z-index: -1; pointer-events: none;
+      display: grid; align-items: stretch; grid-template-columns: 44fr 29fr 27fr; gap: clamp(6px,calc(.8 * var(--vwu)),16px);
+      padding: calc(var(--ss-row) + 6px) var(--ss-gutter); margin: 6px 6px 14px var(--ss-gutter);
+      filter: drop-shadow(0 5px 0 #1b1d38) drop-shadow(0 10px 8px #1f101cb0);
+    }
+    & .sunspire-field::before, & .sunspire-field::after {
+      content: ''; position: absolute; inset: 0; clip-path: var(--outline);
+      transform: perspective(1350px) rotateX(6deg);
+      z-index: -1; background: linear-gradient(180deg,#9aafe3,#41547f 8%,#151931 49%,#7585be 98%,#363859);
+    }
+    & .sunspire-field::after {
+      inset: 3px;
+      background:
+        linear-gradient(154deg,#c1d5ff2e,transparent 36%,#363a6633 64%,#181b3b8a),
+        repeating-linear-gradient(157deg,transparent 0 19px,#e0edff07 22px,transparent 30px 47px),
+        var(--ss-slate);
+      box-shadow: inset 0 0 0 3px #202949, inset 0 0 0 4px #a1b1d2b8, inset 0 0 38px #121430c9;
+    }
+    & .sunspire-landscape {
+      --cut: clamp(10px, calc(1.1 * var(--vwu)), 20px); --tone: #ffe0a6; --horizon: .6%;
+      position: relative; display: grid; place-items: center;
+      filter: drop-shadow(0 3px 0 #171c35) drop-shadow(0 4px 4px #080e20a8);
+    }
+    & .sunspire-landscape:nth-child(2) { --tone: #c69aff; --horizon: 50%; }
+    & .sunspire-landscape:nth-child(3) { --tone: #52e0dc; --horizon: 99.4%; }
+    & .sunspire-landscape::before, & .sunspire-landscape::after {
+      content: ''; position: absolute; inset: 0; clip-path: var(--outline);
+      background: linear-gradient(135deg,white, var(--tone) 8%,#2d375a 42%,var(--tone) 88%,#d1d9eb);
+    }
+    & .sunspire-landscape::after {
+      inset: 2px;
+      background: linear-gradient(180deg,#060f2bad,#11152d3d 44%,#11152d3d 55%,#0c122da6),
+        linear-gradient(rgb(48 62 100 / var(--playmat-cover)) 0 100%),
+        var(--ss-paint) 54% var(--horizon) / auto 306% no-repeat, var(--ss-slate);
+      box-shadow: inset 0 0 0 2px #0006, inset 0 0 32px #080e20bc;
+    }
+    & .sunspire-landscape > span, & .sunspire-leader > span {
+      position: relative; z-index: 1; color: white; padding: 4px 14px;
+      font: 800 clamp(10px,calc(.88 * var(--vwu)),14px)/1.1 var(--ds-font-display);
+      font-variation-settings: 'wdth' 83; letter-spacing: .055em; text-transform: uppercase;
+      background: var(--ss-ink); border-left: 3px solid var(--tone); transform: skewX(-10deg);
+      box-shadow: 0 2px 4px #090e2480;
+    }
+    & :is(.myboard, .opprow):not(.ct-combat-selected), & :is(.oppstrip,.mybattlefieldmain,.ct-resource-dock) {
+      background: transparent !important; border: 0 !important; box-shadow: none !important;
+    }
+    & :is(.myboard,.opprow) {
+      margin: 0 calc(6px + var(--ss-gutter)) 0 calc(2 * var(--ss-gutter)) !important;
+      grid-template-columns: minmax(0,1fr) var(--ss-land);
+      gap: 0; padding: 0 !important; overflow: hidden; min-height: 0;
+      height: auto !important; container-type: size;
+    }
+    & .opprow::before { display: none; }
+    & .opprow { grid-template-rows: var(--ss-row) minmax(0,1fr); padding-block: 10px var(--ss-mid) !important; }
+    & .myboard { grid-template-rows: minmax(0,1fr) var(--ss-row); padding-block: var(--ss-mid) 14px !important; }
+    & .myboard :is(.mybattlefieldmain,.ct-resource-dock) { grid-row: 1; }
+    & .myboard .ct-player-head { grid-row: 2; }
+    & .opprow .opphead, & .myboard .ct-player-head {
+      position: relative; inset: auto; align-self: center; align-items: center;
+      grid-template-columns: clamp(70px,calc(6.6 * var(--vwu)),108px) minmax(0,1fr) auto auto !important;
+      grid-template-areas: 'portrait name zones life' !important;
+      background: transparent !important; border: 0 !important; box-shadow: none !important;
+      margin: 0 1.25%; padding: 2px 0 !important; gap: 8px !important; height: auto;
+    }
+    & .opprow .opphead {
+      grid-template-columns: clamp(70px,calc(6.6 * var(--vwu)),108px) minmax(0,1fr) auto auto auto 26px !important;
+      grid-template-areas: 'portrait name fan zones life info' !important;
+    }
+    & :is(.opprow .opphead,.myboard .ct-player-head):is(.targetable,.selectedtarget,.ct-combat-selected) {
+      box-shadow: inset 0 0 0 2px var(--ss-gold), inset 0 0 18px #ffbc3f55 !important;
+      border-radius: 8px;
+    }
+    & :is(.opphead,.ct-player-head) .ct-portrait, & .ct-inspect-commander {
+      width: 100%; height: calc(var(--ss-row) - 18px); margin: 0; border-radius: 6px;
+      max-width: none; object-fit: cover; object-position: center 32%;
+    }
+    & :is(.opphead,.ct-player-head) .ct-portrait {
+      border: 2px solid #101423; box-shadow: 0 0 0 1px #f9d58a9c, var(--ss-shadow);
+    }
+    & :is(.opphead,.ct-player-head) .ct-portrait[src*="/mana/"] {
+      object-fit: contain; padding: 5px; background: var(--ss-glass);
+    }
+    & :is(.oppname,.ct-player-name > b) {
+      font: 800 clamp(14px,calc(1.16 * var(--vwu)),20px)/1.1 var(--ds-font-display) !important;
+      color: white; text-shadow: 0 1px 3px var(--ss-ink);
+    }
+    & :is(.ct-commander-name,.ct-player-name > small) { color: #e1e8ff; }
+    & .sunspire-fan {
+      display: flex; grid-area: fan; justify-content: center; justify-self: start;
+      padding: 0 clamp(14px,calc(2.4 * var(--vwu)),48px); height: calc(var(--ss-row) - 15px);
+      pointer-events: none;
+    }
+    & .sunspire-fan span {
+      display: block; aspect-ratio: 5/7; height: 100%; transform-origin: top center;
+      transform: rotate(calc(var(--offset) * -6deg)) translateY(calc(var(--offset) * var(--offset) * -1px));
+      background: var(--ss-ink) var(--card-back-image) center/cover;
+      border: 2px solid #0e1220; border-radius: 5px; box-shadow: 0 3px 6px #10122899;
+    }
+    & .sunspire-fan span + span { margin-left: calc(var(--ss-row) * -.26); }
+    & :is(.ct-player-head,.opphead) :is(.zbtns,.ct-player-zones) {
+      background: #0a0e20a1; border: 1px solid #c8cdea47; padding: 3px; border-radius: 7px;
+    }
+    & :is(.opplife,.melife) {
+      width: calc(var(--ss-row) - 16px) !important; height: calc(var(--ss-row) - 16px) !important;
+      font-size: clamp(21px,calc(1.98 * var(--vwu)),32px) !important;
+    }
+    & :is(.opplife,.melife):not(.life-low,.life-critical) {
+      position: relative; isolation: isolate; border: 0 !important; background: none !important;
+      box-shadow: none !important; filter: drop-shadow(0 3px 0 #15132a) drop-shadow(0 4px 5px #120e2c99);
+      &::before, &::after {
+        content: ''; position: absolute; inset: -2px; z-index: -1; pointer-events: none;
+        clip-path: polygon(50% 0,98% 22%,98% 78%,50% 100%,2% 78%,2% 22%);
+        background: linear-gradient(120deg, #b4b4ea, #f2ddff 26%, #714fa2 48%, #d8bafa 89%);
+      }
+      &::after {
+        inset: 1px; background: linear-gradient(147deg,#bd86e4,#633892 47%,#4f306b 49%,#352351);
+      }
+    }
+    & .opplife b { font-size: inherit !important; }
+
+    /* Lock the lane boundaries to the painted zones, even on an empty
+       battlefield. One absent group must not displace the other. */
+    & :is(.mybattlefieldmain,.oppstrip) {
+      padding: 5px 0 !important; gap: 0; overflow: auto !important;
+      scrollbar-gutter: auto; scroll-padding: 4px; align-items: stretch;
+    }
+    & :is(.mybattlefieldmain,.oppboardmain) {
+      display: grid !important; grid-template-columns: minmax(0,44fr) minmax(0,29fr);
+      align-content: safe center; justify-content: stretch; gap: 0;
+    }
+    & .oppboardmain { width: 100%; flex: 1 0 auto; }
+    & :is(.mybattlefieldmain,.oppboardmain) .boardlane {
+      grid-row: 1; width: 100% !important; max-width: 100% !important; gap: 0;
+      padding-inline: clamp(9px,calc(1 * var(--vwu)),18px) !important;
+    }
+    & .creaturelane { grid-column: 1; }
+    & .supportlane { grid-column: 2; }
+    & .boardlanecards {
+      justify-content: safe center !important; align-items: center; gap: 8px;
+      padding-block: 4px !important;
+    }
+    & .boardlane .boardlanelabel, & :is(.oppstrip > .emptystrip,.mybattlefieldmain > .emptyrow) {
+      position: absolute !important; clip-path: inset(50%); width: 1px !important; height: 1px !important;
+      padding: 0 !important; min-height: 0 !important; pointer-events: none;
+    }
+    & .ct-resource-dock {
+      align-self: stretch; position: relative; min-height: 0;
+      padding: 5px 12px !important; overflow: hidden;
+    }
+    & .ct-resource-dock .boardlanelabel {
+      display: flex; justify-content: center; align-items: center;
+      font-size: 0 !important; text-shadow: none; padding: 0; gap: 0;
+    }
+    & .myboard .resourcezone .boardlanelabel { order: 1; }
+    & .ct-land-count {
+      background: #091323ee; color: #ebffff; padding: 2px 10px; font: 800 12px/1.15 var(--ds-font-mono);
+      transform: skew(-9deg); border-left: 2px solid var(--ss-aqua);
+    }
+    & :is(.landstrip,.oppresourcecards) {
+      align-content: safe center; justify-content: safe center; scrollbar-gutter: auto;
+      padding-block: 3px; gap: 5px;
+    }
+    & .arenalandempty {
+      margin: auto; color: white; font-weight: 700; background: #10223988; border: 1px dashed #a3f7fe99;
+    }
+    & .ct-decision-rail {
+      position: relative; grid-area: decision; inset: auto; height: auto; min-height: 0; max-height: none;
+      width: auto; margin: 6px var(--ss-gutter) 14px 12px;
+      display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end;
+      padding: 0; border: 0; border-radius: 10px; gap: 8px;
+      box-shadow: none; background: transparent;
+    }
+    &.ct-expanded-decision .ct-decision-rail {
+      padding: 10px; border: 2px solid var(--ss-ink);
+      background: var(--ss-glass); box-shadow: var(--ss-shadow); justify-content: start;
+    }
+    & .ct-decision-rail:has(.sunspire-pair) {
+      display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 7px 5px;
+      grid-template-rows: minmax(0,1fr) auto minmax(0,max-content);
+      grid-template-areas: 'pair pair' 'undo tools' 'prompt prompt';
+      & .sunspire-pair { grid-area: pair; }
+      & .utilityrail { grid-area: tools; }
+      & .ct-undo { grid-area: undo; justify-self: end; max-width: 100%; }
+      & .ct-undo button { padding-inline: 8px; }
+      & .promptbar { grid-area: prompt; }
+      &:has(.history-redo) {
+        grid-template-rows: minmax(0,1fr) auto auto minmax(0,max-content);
+        grid-template-areas: 'pair pair' 'tools tools' 'undo undo' 'prompt prompt';
+        & .utilityrail { justify-self: end; }
+      }
+    }
+    &:not(.ct-expanded-decision) .ct-decision-rail :is(.utilityrail,.ct-undo) {
+      order: 1; flex: none; align-self: flex-end; margin: 0; padding: 4px;
+      border: 0; border-radius: 8px; background: var(--ss-glass); box-shadow: var(--ss-shadow);
+    }
+    &:not(.ct-expanded-decision) .ct-decision-rail .promptbar {
+      order: 2; display: flex; flex-flow: column nowrap; align-items: stretch; justify-content: start;
+      gap: 8px; max-height: calc(45 * var(--dvhu)); flex: 0 1 auto; padding: 9px !important;
+      background: var(--ss-glass) !important; border: 2px solid var(--ss-ink) !important;
+      border-radius: 10px; box-shadow: var(--ss-shadow); overflow-y: auto;
+    }
+    &:not(.ct-expanded-decision) .ct-decision-rail .promptbar > * { margin: 0; flex: none; min-width: 0; }
+    & .promptbar .ptext { display: block; color: var(--ds-text); text-wrap: pretty; }
+    & .promptbar .plays-prompt .plays-open {
+      display: flex; justify-content: center; margin: 8px 0 0; min-height: 36px; width: 100%;
+    }
+    &:not(.ct-expanded-decision) .ct-decision-rail .promptbar:has(.plays-main .plays-open) {
+      display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center;
+      & .waitownership { grid-area: 2 / 1; }
+      & .plays-main { display: contents; }
+      & .plays-open { grid-area: 2 / 2; margin: 0; padding-inline: 8px; }
+      & .btnrow { grid-area: 1 / 1 / auto / -1; }
+      & .plays-hint { grid-area: 3 / 1 / auto / -1; font-size: 13px; }
+    }
+    &:not(.ct-expanded-decision) .promptbar .btnrow {
+      flex-direction: column; flex-wrap: nowrap; width: 100%; align-items: stretch; margin: 0;
+      overflow: visible; max-height: none;
+    }
+    &:not(.ct-expanded-decision) .ct-decision-rail .promptbar > .btnrow > .pbtn {
+      min-width: 0; width: 100%; max-width: 100%; white-space: normal; text-wrap: pretty;
+    }
+    &:not(.ct-expanded-decision) .ct-decision-rail .promptbar > .btnrow > .pbtn.primary:only-child {
+      min-height: clamp(46px,calc(7 * var(--dvhu)),70px); min-width: 0; max-width: none;
+      font: 800 clamp(17px,calc(1.45 * var(--vwu)),26px)/1.12 var(--ds-font-display);
+      font-variation-settings: 'wdth' 84; padding: 6px 10px; text-align: left; justify-content: space-between;
+    }
+    & .sunspire-pair {
+      display: flex; gap: 0; flex: 1 1 0; align-items: center; justify-content: center;
+      min-height: 0; padding: 12px 2px 35px; container-type: size;
+    }
+    & .sunspire-leader {
+      position: relative; cursor: pointer; padding: 0; background: var(--ss-ink);
+      border: 2px solid var(--ss-ink); border-radius: 6%; box-shadow: 0 4px 0 #0e0c16, 0 9px 18px #0e0e13a6;
+      --leader-width: min(64cqw,68cqh);
+      flex: 0 0 var(--leader-width); aspect-ratio: 488/680; transform: rotate(-4deg);
+    }
+    & .sunspire-leader + .sunspire-leader { margin-left: calc(var(--leader-width) * -.56); transform: rotate(3deg); }
+    & .sunspire-leader img { display: block; width: 100%; aspect-ratio: 488/680; border-radius: 5%; }
+    & .sunspire-leader > span {
+      position: absolute; left: 0; top: calc(100% + 9px); width: max-content; max-width: 88%;
+      --tone: var(--ss-metal); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    & .sunspire-leader + .sunspire-leader > span { --tone: var(--ss-aqua); left: auto; right: 0; }
+    & .sunspire-leader:is(:hover,:focus-visible) { transform: translateY(-4px); z-index: 2; outline: 2px solid var(--ss-gold); }
+    & .handwrap { padding: 4px 0 0 var(--ss-gutter) !important; align-items: center; border: 0 !important; }
+    & .ct-commander-dock { flex-basis: clamp(166px,calc(14 * var(--vwu)),222px); }
+    & .ct-commander-dock.has-partners { flex-basis: clamp(224px,calc(19 * var(--vwu)),300px); }
+    &:not(.ct-hand-command) .handwrap > .handtools {
+      padding: 10px; border-radius: 9px; background: var(--ss-glass); box-shadow: var(--ss-shadow);
+    }
+    & .ct-commander-dock, & .ct-hand-content > .handtools { align-self: center; height: min(126px,90%); }
+    & .ct-hand-content {
+      align-self: stretch; height: 100%; min-height: 0;
+      grid-template-columns: minmax(0,1fr) clamp(132px,calc(10 * var(--vwu)),150px);
+    }
+    & .ct-hand-cards > .hand:not(.is-empty) {
+      margin-block: 0; height: 100% !important; align-items: center; container-type: inline-size;
+    }
+    & .ct-hand-cards > .hand > .hcard { height: min(calc(100% - 20px),var(--fan-card) * 1.4) !important; }
+    /* Fit a normal opening hand between the commander and the sort control.
+       At the minimum readable width the existing scroll region takes over. */
+    & .ct-hand-cards > .hand.is-fanned > .hcard {
+      --fan-card: clamp(78px, (100cqw - 8px + (var(--hand-count) - 1) * 7px) / var(--hand-count), var(--ss-card-max));
+      --hand-rest: translateY(calc(var(--spread) * var(--spread) * 8px - 2px)) rotate(calc(var(--spread) * 4.5deg));
+    }
+    & .ct-hand-cards > .hand.is-fanned > .hcard + .hcard {
+      margin-left: clamp(-18px, (100% - var(--hand-count) * var(--fan-card) - 2px) / (var(--hand-count) - 1), 2px) !important;
+    }
+    &[data-hand-size="large"] { --ss-card-max: clamp(126px,calc(11.5 * var(--vwu)),206px); }
+  }
+  #hoverprev.sunspire-peek, #hoverprev.sunspire-peek img { width: var(--peek-width); }
+  body:has(#hoverprev.sunspire-peek) .sunspire-pair { visibility: hidden; }
+}

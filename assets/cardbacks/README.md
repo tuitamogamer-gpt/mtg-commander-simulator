@@ -6,6 +6,10 @@ These cosmetic backs frame the public commander artwork. Existing card faces and
 
 Astral Harbor (`harbor.webp`) pairs a 600 × 840 sleeve with a 1920 × 1080 playmat in `../playmats/`. Both are original OpenAI ImageGen illustrations from 2026-12-27. The brass bezel on this sleeve is centered at (298, 358) with a 132 px portrait radius. The game and Table studio draw the same public commander portrait and mana colors onto the sleeve at runtime.
 
+### Sunspire
+
+OpenAI ImageGen created the sunlit terrace, three landscapes and turquoise sleeve on 2027-01-01 using the supplied duel screenshot as a visual reference. The 600 × 840 sleeve uses a 165 px portrait radius centered at (299, 402). In `../playmats/`, `sunspire.webp` is the 1672 × 941 terrace. The three horizontal bands of `sunspire-fields.webp` (1536 × 1024) show the sun gate, violet citadel and submerged temple. The 1280 × 720 `sunspire-preview.webp` combines them for the two style pickers. During a match the game draws the board and its lanes separately.
+
 ### Jade Drake, Cinderbird and Moonray
 
 Generated with Google Nano Banana 3 in Higgsfield on 2026-12-21. Each set includes one 600 × 840 frame here and a 1920 × 1080 WebP in `../playmats/` with the same filename. The portrait bezel is centered at (300, 420). Its radius is calibrated to the inner edge of the illustrated metalwork.

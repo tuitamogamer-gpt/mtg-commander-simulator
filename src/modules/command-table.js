@@ -44,6 +44,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     return element;
   };
   const commanders = player => player.commanders?.length ? player.commanders : player.command || [];
+  const publicLeader = (player, card) => card && !card.faceDown &&
+    (player.command?.includes(card) || ['battlefield','graveyard','exile','stack'].includes(card.zone)) &&
+    card.name && card.name !== 'Hidden card';
   const setVitals = (heading, player, game) => {
     heading.style.setProperty('--life-fill', Math.max(0, Math.min(100, player.life * (game.format === 'standard' ? 5 : 2.5))) + '%');
     heading.classList.toggle('ct-acting', player === game.turnPlayer);
@@ -68,6 +71,61 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const art = heading.querySelector('.ct-portrait')?.src;
     if (art && art !== U.BLANK_PX) empty.style.setProperty('--empty-art', `url(${JSON.stringify(art)})`);
   };
+
+  // A single visible opponent lets the two players share one illustrated
+  // field. Only the decoration spans seats. The real lanes, hand, targets
+  // and decisions stay in their original, independently scrollable regions.
+  function sunspireTable(ui, root, focus, rail) {
+    const single = !mobileLayout.matches && root.dataset.playmat === 'sunspire' &&
+      (focus.opponents.length === 1 || !root.classList.contains('ct-grid-view')) &&
+      !!focus.focused && !root.matches('.ct-battlefield-combat,.ct-review-docked');
+    root.classList.toggle('sunspire-duel', single);
+    if (!single) return;
+
+    const field = node('div', 'sunspire-field');
+    field.setAttribute('aria-hidden', 'true');
+    for (const title of ['Creatures', 'Support', 'Lands · Mana']) {
+      const landscape = node('div', 'sunspire-landscape');
+      landscape.append(node('span', '', title));
+      field.append(landscape);
+    }
+    root.append(field);
+
+    // Only the public hand count and owner's sleeve determine this fan.
+    // The full count stays on the zone counter, including for very big hands.
+    const fan = node('span', 'sunspire-fan');
+    fan.setAttribute('aria-hidden', 'true');
+    const count = Math.min(8, focus.focused.hand.length);
+    if (count) U.applyDeckSleeve?.(fan, focus.focused);
+    for (let i = 0; i < count; i++) {
+      const back = node('span');
+      back.style.setProperty('--offset', String(i - (count - 1) / 2));
+      fan.append(back);
+    }
+    root.querySelector('.opprow.ct-focused .opphead')?.append(fan);
+
+    // When there is a spell to review, its actual card and response take
+    // precedence over the commanders. Never preview a hidden card face.
+    if (rail.classList.contains('has-stack') || rail.classList.contains('has-targets')) return;
+    const pair = node('div', 'sunspire-pair');
+    for (const player of [focus.focused, ui.me]) {
+      const leader = commanders(player)[0];
+      if (!publicLeader(player, leader)) continue;
+      const inspect = button('sunspire-leader', undefined, () => {
+        if (!inspect.isConnected || !publicLeader(player, leader)) return;
+        ui.sheet = { card: leader };
+        ui.render();
+      });
+      const face = node('img');
+      face.alt = ''; face.src = U.cardImageURL(leader.name);
+      face.onerror = () => U.imgFail(face);
+      const label = player === ui.me ? 'You' : player.name;
+      inspect.setAttribute('aria-label', `Inspect ${leader.name} · ${label}`);
+      inspect.append(face, node('span', '', label));
+      pair.append(inspect);
+    }
+    rail.prepend(pair);
+  }
 
   P.renderCommanderDock = function (commandZone) {
     const cards = [...new Map([...commanders(this.me), ...this.me.command].map(card => [card.iid, card])).values()];
@@ -513,6 +571,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // While you choose targets the table makes room for it (command-table.css),
     // so no legal target, such as a land column, sits underneath.
     root.classList.toggle('ct-target-room', targeting);
+    sunspireTable(this, root, focus, rail);
     // The rail holds the stack and combat summary without taking card space.
     center?.querySelector('.stack')?.classList.add('ct-inline-stack');
     const targetGroups = game.stack.at(-1)?.targets || game.stack.at(-1)?.ctx?.targets || [];

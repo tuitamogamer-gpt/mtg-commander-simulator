@@ -4,11 +4,11 @@
   const U = globalThis.MTG;
   const TINT = { W: '#f0dfae', U: '#3d8fe6', B: '#8f5fc0', R: '#e5513a', G: '#38b25d', C: '#b5b0a6' };
   // The metal of each design, for the hairlines around the medallion.
-  const METAL = { obsidian: '#c9a45c', astral: '#c9d2de', ember: '#c98a58', briar: '#efc679', cinder: '#ffae57', tide: '#cee4fa', harbor: '#ffda98', sunwheel: '#ffe09b' };
+  const METAL = { obsidian: '#c9a45c', astral: '#c9d2de', ember: '#c98a58', briar: '#efc679', cinder: '#ffae57', tide: '#cee4fa', harbor: '#ffda98', sunspire: '#ffdb87', sunwheel: '#ffe09b' };
   // Map the classic portrait into each illustrated frame's inner bezel.
   // [inner radius, optional x, optional y] on the 600 × 840 card.
   // The harbor's compass sits above center to make room for the ship.
-  const BEZEL = { briar: [122], cinder: [89], tide: [101], sunwheel: [116], harbor: [132,298,358] };
+  const BEZEL = { briar: [122], cinder: [89], tide: [101], sunwheel: [116], harbor: [132,298,358], sunspire: [165,299,402] };
   const WIDTH = 600, HEIGHT = 840, CX = 300, CY = 405, RADIUS = 146;
 
   const load = url => new Promise((resolve, reject) => {

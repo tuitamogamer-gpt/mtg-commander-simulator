@@ -153,7 +153,7 @@ try {
     await page.locator('[data-settings-tab="appearance"]').click();
     await page.locator('.playmatsopen').click();
     const mat = page.locator('#game > .ct-playmat');
-    for (const id of ['cinder', 'tide', 'harbor', 'briar']) {
+    for (const id of ['cinder', 'tide', 'harbor', 'sunspire', 'briar']) {
       await page.locator(`.playmatchoice[data-playmat="${id}"]`).click();
       assert.ok(await mat.evaluate((node, id) => {
         const css = getComputedStyle(node);

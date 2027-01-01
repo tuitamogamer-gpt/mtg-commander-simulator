@@ -173,7 +173,7 @@ test('illustrated playmats and sleeves start paired but persist independently', 
   const { U } = tools();
   assert.equal(U.playerPreferences().playmat, 'briar');
   assert.equal(U.playerPreferences().playmatStrength, 90);
-  for (const id of ['briar', 'cinder', 'tide', 'harbor']) {
+  for (const id of ['briar', 'cinder', 'tide', 'harbor', 'sunspire']) {
     const mat = U.playmatPreset(id);
     assert.equal(mat.sleeve, id);
     U.savePlayerPreferences({ playmat: id, playmatStrength: 122 });

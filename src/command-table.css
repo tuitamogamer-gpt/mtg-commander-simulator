@@ -47,6 +47,10 @@ body.game-active #game.command-table .arenaheader {
 [data-playmat='harbor'] { --playmat-art: url('../assets/playmats/harbor.webp'); }
 [data-playmat='cinder'] { --playmat-art: url('../assets/playmats/cinder.webp'); }
 [data-playmat='tide'] { --playmat-art: url('../assets/playmats/tide.webp'); }
+[data-playmat='sunspire'] { --playmat-art: url('../assets/playmats/sunspire.webp'); }
+.playmatchoice[data-playmat='sunspire'], .playmatpreview[data-playmat='sunspire'] {
+  --playmat-art: url('../assets/playmats/sunspire-preview.webp');
+}
 body.game-active #game.command-table[data-playmat]:where(:not(.illustrated-mat)) :is(.opprow, .opprow.activeai, .myboard),
 #game .playmatpreview {
   background-color: var(--ds-panel) !important;

@@ -98,6 +98,8 @@ try {
   await lab.locator('select').selectOption({label:'Elven Council'});
   await shot('studio');
   assert.equal((await style()).deck,'Elven Council');
+  await mat('sunspire').click();
+  await ready();
   for (const [width,height] of sizes) {
     await page.setViewportSize({width,height});
     await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
@@ -117,20 +119,22 @@ try {
       if (innerWidth===320 && d.querySelector('.ts-backs').getBoundingClientRect().bottom>footer.top+1)
         errors.push('sleeves under footer');
       const scene=d.querySelector('.ts-scene'), face=d.querySelector('.ts-card');
-      if (face.getBoundingClientRect().left<scene.getBoundingClientRect().left) errors.push('card outside playmat');
+      if (face.getBoundingClientRect().left<scene.getBoundingClientRect().left ||
+        face.getBoundingClientRect().right>scene.getBoundingClientRect().right) errors.push('card outside playmat');
       return errors;
     });
     assert.deepEqual(problems,[],width+' × '+height+' '+problems.join(', '));
     if ([320,390,667,1024].includes(width)) await shot('studio-'+width);
   }
-  const choices=['briar','harbor','tide','cinder'];
+  const choices=['briar','harbor','sunspire','tide','cinder'];
   for (const id of choices) {
     await mat(id).tap();
     await ready();
     assert.equal((await style()).frame,id);
-    assert.ok(await lab.locator('.ts-scene').evaluate((el,id)=>getComputedStyle(el,'::before').backgroundImage.includes('/'+id+'.webp'),id));
+    const preview=id==='sunspire' ? 'sunspire-preview' : id;
+    assert.ok(await lab.locator('.ts-scene').evaluate((el,id)=>getComputedStyle(el,'::before').backgroundImage.includes('/'+id+'.webp'),preview));
   }
-  for (const id of ['astral','obsidian','ember','cinder','briar','tide','harbor']) {
+  for (const id of ['astral','obsidian','ember','cinder','briar','tide','sunspire','harbor']) {
     await frame(id).click();
     assert.equal((await style()).frame,id);
     assert.equal((await style()).mat,'cinder');
@@ -167,7 +171,7 @@ try {
   await lab.waitFor({state:'detached'});
   assert.ok(await cold());
   assert.deepEqual(errors,[]);
-  console.log('PASS public table studio, 180 decks, two partner fronts, 4 mats, 7 frames, 11 viewports, reversible preview, explicit save and quick match');
+  console.log('PASS public table studio, 180 decks, two partner fronts, 5 mats, 8 frames, 11 viewports, reversible preview, explicit save and quick match');
 } finally {
   await browser.close();
   if (server) server.close();

@@ -91,6 +91,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const host = root || document.querySelector('#game');
     if (host?.classList.contains('ct-readable')) {
       const plans = [];
+      const illustratedLanes = host.querySelector('.sunspire-field')?.offsetWidth;
       for (const strip of host.querySelectorAll('.ct-resource-dock :is(.landstrip, .oppresourcecards)')) {
         const board = strip.closest('.opprow, .myboard');
         if (!board || !strip.clientHeight) continue;
@@ -102,7 +103,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         const chrome = strip.closest('.ct-resource-dock').offsetWidth - strip.clientWidth + 6 + 1;
         const height = strip.clientHeight - 6 + 5;
         const good = compact ? (height>=180 ? 30 : 28) : 40;
-        plans.push([board, U.fitLandColumn(strip.childElementCount, height, {chrome, docks:[124,130,156,184], good})]);
+        // Sunspire's painted land zone has a fixed width. Use it all without
+        // moving the boundary between the three landscapes.
+        const sizes = illustratedLanes ? {docks:[strip.closest('.ct-resource-dock').offsetWidth], most:72}
+          : {docks:[124,130,156,184], good};
+        plans.push([board, U.fitLandColumn(strip.childElementCount, height, {chrome, ...sizes})]);
       }
       for (const [board, plan] of plans) {
         board.style.setProperty('--ct-dock', `${plan.dock}px`);

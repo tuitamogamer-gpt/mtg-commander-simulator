@@ -90,6 +90,8 @@ Use the arrows beside the result count to browse more than 40 cards. **Back to r
 
 **Table studio** uses public commander artwork to preview a sleeve and playmat. Flip the card to view the front. On partner decks, select either leader. You can change the playmat brightness, pair a sleeve with its matching playmat or mix them. Closing the preview leaves your existing choices intact. **Apply style** saves the style on this device. High contrast hides the playmat during games.
 
+Choose **Sunspire** for a sunlit stone terrace and a turquoise sleeve. With one opponent in view, a desktop window at least 1080 × 620 shows creatures, support and mana on three illustrated panels. Use **Focus** to get this layout at a larger table. Hover over a card to see it beside the board or click a commander there to inspect it. A spell or target choice takes priority in that space. Smaller windows, combat and the full table keep the regular layout.
+
 ## Local entry points
 
 Append one of these queries to the base address of the running site. They require a web server and the bundled assets.
@@ -105,6 +107,7 @@ Append one of these queries to the base address of the running site. They requir
 | `?replay=1.5.25.17.power.outgoing` | Turn 25 of recording 5 with Turtle Power selected, showing untapped power and damage dealt |
 | `?practice=formations` | Combat formations |
 | `?studio=harbor&previewDeck=Food%20and%20Fellowship` | Astral Harbor preview with two commanders |
+| `?studio=sunspire&previewDeck=Quick+Draw` | Sunspire preview with Stella Lee |
 
 ## Loading the full collection
 
@@ -154,6 +157,7 @@ node tests/browser/replay-practice.mjs
 node tests/browser/turn-trials.mjs
 node tests/browser/combat-formations.mjs
 node tests/browser/table-studio.mjs
+node tests/browser/sunspire.mjs
 node tests/browser/table-previews.mjs
 node --test tests/defense-forecast.test.mjs tests/catalog-transfer.test.mjs
 node tests/browser/battlefield-combat.mjs

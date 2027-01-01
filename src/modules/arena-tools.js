@@ -345,7 +345,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       ['settings', 'Arena settings', 'Display, pacing, and accessibility', 'menu', 'preferences options contrast motion speed', () => { ui.quickMenuOpen = true; ui.render(); }],
       ['audio', 'Music & sound', 'Music, volume, and mute', 'mana', 'audio effects music sound volume mute', () => { ui.quickMenuOpen = 'audio'; ui.render(); }],
       ['backgrounds', 'Arena background', 'Mana colors, scenes, and brightness', 'playmat', 'appearance theme wallpaper dim', () => { ui.quickMenuOpen = 'backgrounds'; ui.render(); }],
-      ['playmats', 'Playmats', 'Choose your battlefield art', 'playmat', 'play mats appearance table felt jade drake cinderbird moonray', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
+      ['playmats', 'Playmats', 'Choose your battlefield art', 'playmat', 'play mats appearance table felt jade drake cinderbird moonray astral harbor sunspire', () => { ui.quickMenuOpen = 'playmats'; ui.render(); }],
       ['cardbacks', 'Card backs', 'Choose a sleeve for concealed cards', 'cards', 'cardbacks sleeves appearance deck', () => { ui.quickMenuOpen = 'cardbacks'; ui.render(); }],
       ['log', 'Game log', 'Review every public event', 'log', 'history timeline activity', () => ui.openUtility('log')],
       ['compass', 'Table compass', 'Compare players and browse the battlefield', 'playmat', 'life poison power untapped lands commander damage board', () => U.openTableCompass(ui)],

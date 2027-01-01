@@ -470,8 +470,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           active = true;
           this.arenaDragState = { source, node };
           this._arenaSuppressHoverUntil = Date.now() + 1000;
-          const hoverPreview = document.getElementById('hoverprev');
-          if (hoverPreview) hoverPreview.style.display = 'none';
+          this.hideCardPreview?.();
           node.classList.add('arena-dragging-source');
           document.body.classList.add('arena-direct-dragging');
           zoom = this.viewportZoom(document.body);
@@ -1253,6 +1252,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
 
     render() {
       if (this.retired) return;
+      if (this._dockedPreview) this.hideCardPreview?.();
       this.renderQueued = false;
       this._queuedRender = null;
       this._triggerSeriesDisplay = null;
@@ -3055,6 +3055,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       // above; cards in a column (lands and mana) and in the decision panel
       // show it beside them.
       const place = card => {
+        // Use the empty preview space beside a duel when available. Drawers,
+        // short screens and a stack review keep the usual floating preview.
+        const slot = gameEl.classList.contains('sunspire-duel') &&
+          !card.closest('.overlay, .sidebar, .quickmenuov, .revealwrap') &&
+          gameEl.querySelector('.sunspire-pair')?.getBoundingClientRect();
+        const docked = slot && slot.height >= 270 && slot.width >= 192;
+        this._dockedPreview = prev.classList.toggle('sunspire-peek', !!docked);
+        if (docked) {
+          const width = Math.min(slot.width - 8, (slot.height - 12) / 1.4, 352 * zoom);
+          prev.style.setProperty('--peek-width', width / zoom + 'px');
+          prev.style.left = (slot.x + (slot.width - width) / 2) / zoom + 'px';
+          prev.style.top = (slot.y + (slot.height - width * 1.4) / 2) / zoom + 'px';
+          prev.style.transformOrigin = '50% 50%';
+          return;
+        }
         const r = card.getBoundingClientRect();
         const w = (prev.offsetWidth || 300) * zoom, h = Math.max(prev.offsetHeight, 418) * zoom;
         const gap = 14 * zoom, margin = 8;
@@ -3073,7 +3088,12 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         prev.style.left = (x / zoom) + 'px'; prev.style.top = (y / zoom) + 'px';
         prev.style.transformOrigin = origin;
       };
-      const hide = () => { prev.style.display = 'none'; curName = null; };
+      const hide = this.hideCardPreview = () => {
+        this._dockedPreview = false;
+        prev.classList.remove('sunspire-peek');
+        prev.style.display = 'none';
+        curName = null;
+      };
       this.listenOnTable(gameEl, 'mouseover', ev => {
         if (this.arenaDragState || Date.now() < (this._arenaSuppressHoverUntil || 0)) { hide(); return; }
         const m = ev.target.closest ? ev.target.closest('.mini,[data-cname]') : null;

@@ -18,6 +18,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     { id: 'cinder', label: 'Cinderbird', detail: 'Burnished copper · phoenix fire' },
     { id: 'tide', label: 'Moonray', detail: 'Moon silver · sapphire tides' },
     { id: 'harbor', label: 'Astral Harbor', detail: 'Brass compass · lanterns on midnight water' },
+    { id: 'sunspire', label: 'Sunspire', detail: 'Sunlit ruins · three illustrated battlefield zones' },
   ];
   const firstTable = illustrated[0].id;
   U.CARD_BACKS = Object.freeze([
