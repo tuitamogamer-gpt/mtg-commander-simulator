@@ -96,6 +96,38 @@ U.UI.prototype.placeAnchoredRecap = function () {
   link(overlay, from, {x: px, y: py});
 };
 
+// Join a Sunspire target portrait to the same visible permanent. Both
+// rectangles are in viewport pixels, including any table zoom. A clipped
+// target or a scrolled-away portrait leaves no stray line on the board.
+function sunspireTargetLink(root, rail) {
+  const review = rail.querySelector('.sunspire-matchup');
+  const portrait = review?.querySelector('.stackflowtarget > img');
+  if (!portrait || !root.querySelector('.sunspire-field')?.offsetWidth) return;
+  const mark = root.querySelector('.mini.ct-spell-target[data-iid]');
+  if (!mark || mark.dataset.cname !== portrait.dataset.cname) return;
+  const card = cardRect(mark.dataset.iid);
+  if (!card) return;
+  const slot = review.getBoundingClientRect(), face = portrait.getBoundingClientRect();
+  const origin = root.getBoundingClientRect();
+  const below = card.top > face.bottom;
+  const mid = face.top + face.height * (below ? .71 : .42);
+  if (mid < slot.top || mid > slot.bottom || face.left <= card.right) return;
+  const x = face.left + face.width * .04 - origin.left, y = mid - origin.top;
+  const endX = card.right + 3 - origin.left, endY = card.top + card.height * .3 - origin.top;
+  const bend = Math.min(88, (x - endX) / 4);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'stackanchor sunspire-link');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.setAttribute('viewBox', `0 0 ${origin.width} ${origin.height}`);
+  const path = document.createElementNS(svg.namespaceURI, 'path');
+  path.setAttribute('d', `M ${x} ${y} C ${x - bend} ${y - bend / 3} ${endX + bend} ${endY - bend} ${endX} ${endY}`);
+  path.setAttribute('pathLength', '100');
+  const tip = document.createElementNS(svg.namespaceURI, 'path');
+  tip.setAttribute('d', `M ${endX} ${endY - 6} l 5 6 -5 6 -5 -6 Z`);
+  svg.append(path, path.cloneNode(), tip);
+  root.append(svg);
+}
+
 // The decision rail stays put (a stable surface), but an opponent's object on
 // the Stack points at its source on the table: the permanent of an ability or
 // trigger, else its caster's board heading, is outlined and linked to the
@@ -105,6 +137,9 @@ U.UI.prototype.placeAnchoredStackReview = function () {
   const rail = root?.querySelector(':scope > .ct-decision-rail');
   root?.querySelectorAll(':scope > .stackanchor').forEach(el => el.remove());
   const so = this.game?.stack?.at(-1);
+  if (so && rail?.classList.contains('has-review') && root.classList.contains('sunspire-duel')) {
+    sunspireTargetLink(root, rail);
+  }
   const ctrl = so?.ctrl, mine = !ctrl || ctrl === this.me || ctrl.idx === this.me?.idx;
   if (!rail || !desktop.matches || !so || mine || !root.classList.contains('ct-expanded-decision') ||
     !rail.classList.contains('has-stack') || rail.classList.contains('has-targets')) return;

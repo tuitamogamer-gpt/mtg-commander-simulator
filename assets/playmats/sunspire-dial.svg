@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-160 -160 320 320" fill="none" stroke="#ffdd94">
+  <defs>
+    <g id="point">
+      <path fill="#ffe29a" stroke="none" d="M0-158 4-143 0-133-4-143ZM0-126 17-41 0-21-17-41Z"/>
+      <path fill="#b98040" stroke="none" d="M0-126 17-41 0-21Z"/>
+      <path d="M-26-129H-11V-136H-6V-148L0-158 6-148V-136H11V-129H26M-24-89-17-116-10-82M24-89 17-116 10-82"/>
+    </g>
+    <g id="quarter">
+      <use href="#point"/>
+      <use href="#point" transform="rotate(45) scale(.83)"/>
+      <path stroke-width="3" d="M20-139 25-138M31-137A141 141 0 0 1 78-118M118-78A141 141 0 0 1 137-31M138-25 139-20"/>
+      <path d="M84-114 96-96 114-84 103-102ZM38-84 54-133 31-87ZM84-38 133-54 87-31Z" fill="#fff1c8"/>
+    </g>
+  </defs>
+  <circle r="152" stroke-dasharray="1.48 8.468" stroke-width="7"/>
+  <circle r="146"/>
+  <circle r="124" stroke-width="2"/>
+  <circle r="93"/>
+  <circle r="87" stroke-dasharray="3 5.54" stroke-width="4"/>
+  <use href="#quarter"/>
+  <use href="#quarter" transform="rotate(90)"/>
+  <use href="#quarter" transform="rotate(180)"/>
+  <use href="#quarter" transform="rotate(270)"/>
+  <path d="M0-36 36 0 0 36-36 0Z" stroke-width="3"/>
+  <path d="M0-22 22 0 0 22-22 0Z" fill="#fff1c8"/>
+</svg>

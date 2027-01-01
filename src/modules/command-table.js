@@ -76,10 +76,18 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   // field. Only the decoration spans seats. The real lanes, hand, targets
   // and decisions stay in their original, independently scrollable regions.
   function sunspireTable(ui, root, focus, rail) {
-    const single = !mobileLayout.matches && root.dataset.playmat === 'sunspire' &&
+    const sunspire = root.dataset.playmat === 'sunspire';
+    const single = !mobileLayout.matches && sunspire &&
       (focus.opponents.length === 1 || !root.classList.contains('ct-grid-view')) &&
       !!focus.focused && !root.matches('.ct-battlefield-combat,.ct-review-docked');
     root.classList.toggle('sunspire-duel', single);
+    if (sunspire && !mobileLayout.matches) {
+      for (const label of root.querySelectorAll('.supportlane > .boardlanelabel')) {
+        label.title = label.textContent;
+        label.setAttribute('aria-label', label.textContent);
+        label.textContent = 'SUPPORT';
+      }
+    }
     if (!single) return;
 
     const field = node('div', 'sunspire-field');
@@ -104,9 +112,47 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     root.querySelector('.opprow.ct-focused .opphead')?.append(fan);
 
-    // When there is a spell to review, its actual card and response take
-    // precedence over the commanders. Never preview a hidden card face.
-    if (rail.classList.contains('has-stack') || rail.classList.contains('has-targets')) return;
+    // Target selection may illustrate its source only from a face that is
+    // already shown to the player. Extra prompts or selections take priority.
+    if (rail.classList.contains('has-targets')) {
+      const q = ui.pending.q;
+      const source = q.src || q.card;
+      if (!source?.name || source.faceDown || source.iid == null) return;
+      const visible = Array.from(root.querySelectorAll('.hcard[data-cname], .mini[data-cname], .ct-commander-card[data-cname]'))
+        .find(card => card.dataset.iid === String(source.iid) && card.dataset.cname === source.name);
+      const image = visible?.querySelector(':scope > img');
+      if (image) {
+        const art = node('img', 'sunspire-source');
+        art.src = image.src; art.alt = ''; art.dataset.cname = source.name;
+        art.onerror = () => U.imgFail(art);
+        rail.querySelector('.targetpromptbody')?.append(art);
+      }
+      return;
+    }
+    // A response can use the two images already in the public target map.
+    // Keep the full flow for players, groups, tokens and concealed cards.
+    if (rail.classList.contains('has-stack')) {
+      const body = rail.querySelector('.ct-review-body');
+      const target = body?.querySelector('.stackflowtarget:only-child:not(.hidden) > img');
+      if (target && body.querySelector('.actionstageart[data-cname] > img')) {
+        body.classList.add('sunspire-matchup');
+        target.dataset.cname = target.parentElement.dataset.targetName;
+        // These regions are replaced with the review on the next render.
+        let frame = 0;
+        const reposition = () => {
+          if (!frame) frame = requestAnimationFrame(() => {
+            frame = 0;
+            if (body.isConnected) ui.placeAnchoredStackReview?.();
+          });
+        };
+        for (const region of [body, ...root.querySelectorAll('.myboard,.opprow')]) {
+          region.addEventListener('scroll', reposition, {capture: true, passive: true});
+        }
+      }
+      return;
+    }
+
+    // Otherwise the two commanders can be inspected at any time.
     const pair = node('div', 'sunspire-pair');
     for (const player of [focus.focused, ui.me]) {
       const leader = commanders(player)[0];
@@ -660,6 +706,11 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       lane.style.zoom = ''; lane.style.maxHeight = '';
     }
     fitBoardCards(this, host);
+    // A resize refits cards one frame after the window event. Use their
+    // final positions, including land piles whose row may have changed.
+    if (!root && host.classList.contains('sunspire-duel') && host.querySelector('.sunspire-matchup')) {
+      this.placeAnchoredStackReview?.();
+    }
   };
   const originalRender = P.renderArena;
   P.renderArena = function () {

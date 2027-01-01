@@ -48,10 +48,20 @@ body:has(.table-studio[open]) {overflow:hidden}
 .ts-mat[data-playmat='sunspire'], .ts-scene[data-playmat='sunspire'] {
   --playmat-art:url('../assets/playmats/sunspire-preview.webp');
 }
-/* Leave the landscape panels visible to the left of the sleeve. */
+/* The engraved board fills the left 53% of the scene. Size the sleeve to
+   its own column even on tall, narrow phones and split-screen windows. */
+.ts-scene[data-playmat='sunspire'] {
+  grid-template-columns:minmax(0,1fr) 44%; column-gap:0; container-type:inline-size;
+}
+.ts-scene[data-playmat='sunspire'] > .ts-card {
+  grid-column:2; height:min(var(--ts-height), 52cqw);
+}
 @media(min-width:761px) and (min-height:531px) {
-  .ts-scene[data-playmat='sunspire'] {grid-template-columns:minmax(0,1fr) calc(var(--ts-height) * 5 / 7 + 36px)}
-  .ts-scene[data-playmat='sunspire'] > :is(.ts-card,.ts-flip) {grid-column:2}
+  .ts-scene[data-playmat='sunspire'] > .ts-flip {grid-column:2}
+  .ts-mats .ts-mat[data-playmat='sunspire'] {background-size:cover,150% 150%; background-position:center,left center}
+}
+@media(max-width:760px), (max-height:530px) {
+  .ts-scene[data-playmat='sunspire'] > .ts-flip {right:auto; left:28%; transform:translateX(-50%)}
 }
 .ts-light {background:radial-gradient(ellipse at center,#80b8d61c,transparent 67%),linear-gradient(#06091530,transparent 12%,transparent 80%,#080c16c4)}
 .table-studio .ts-card {

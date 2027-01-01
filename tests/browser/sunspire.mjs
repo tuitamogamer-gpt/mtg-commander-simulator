@@ -41,6 +41,14 @@ try {
   };
   assert.equal(await visible('.opprow'),3);
   assert.equal(await visible('.sunspire-field'),0);
+  assert.ok(await page.locator('.myboard').evaluate(el=>getComputedStyle(el).backgroundImage.includes('sunspire-canopy.webp')));
+  assert.ok(await page.locator('.melife').evaluate(el=>getComputedStyle(el,'::before').backgroundImage.includes('sunspire-life.svg')));
+  for (const [width,height] of [[912,1024],[1030,823],[1280,720]]) {
+    await resize(width,height);
+    assert.equal(await visible('.hand .hcard'),7);
+    assert.deepEqual(await hitTest('.hand .hcard'),[],width+'px four-seat hand');
+    assert.ok(await page.locator('.ct-hand-cards .hand').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+  }
   await page.getByRole('button',{name:'Focus',exact:true}).click();
   await page.mouse.move(1,1);
   assert.equal(await visible('.sunspire-landscape'),3);
@@ -106,6 +114,9 @@ try {
   });
   await page.locator('.ct-decision-rail.has-targets').waitFor();
   assert.equal(await visible('.sunspire-pair'),0);
+  assert.ok(await page.locator('.targetpromptbody .targetinstruction').evaluate(el=>el.clientWidth>160));
+  assert.equal(await page.locator('.sunspire-source').getAttribute('data-cname'),await page.evaluate(()=>_ui.me.hand[0].name));
+  assert.deepEqual(await hitTest('.targetpromptactions button'),[]);
   const lands = '.targetable[data-iid]';
   assert.equal(await visible(lands),await page.evaluate(() => landCount));
   assert.deepEqual(await hitTest(lands,true),[]);
@@ -122,15 +133,84 @@ try {
   await page.locator('.ct-review-toggle').waitFor();
   assert.equal(await visible('.sunspire-pair'),0);
   assert.deepEqual(await hitTest('.actionstage .primary'),[]);
+  assert.equal(await visible('.sunspire-matchup'),1);
+  const reviewTarget = page.locator('.sunspire-matchup .stackflowtarget img');
+  assert.equal(await reviewTarget.getAttribute('data-cname'),'Sol Ring');
+  for (const [width,height] of [[1280,720],[1920,1080],[1536,864]]) {
+    await resize(width,height);
+    await page.locator('.ct-spell-target').first().scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => {
+      const trace = document.querySelector('.sunspire-link path');
+      if (!trace) return false;
+      const tip = trace.getPointAtLength(trace.getTotalLength()).matrixTransform(trace.getScreenCTM());
+      const card = document.querySelector('.ct-spell-target').getBoundingClientRect();
+      return getComputedStyle(trace).pointerEvents === 'none' &&
+        Math.abs(tip.x-card.right-3)<1 && tip.y>card.top && tip.y<card.bottom;
+    },null,{timeout:3000});
+    assert.ok(await reviewTarget.evaluate(el=>{
+      const box = el.getBoundingClientRect();
+      const spell = document.querySelector('.actionstageart').getBoundingClientRect();
+      const buttons = document.querySelector('.actionstagebuttons').getBoundingClientRect();
+      return box.left < spell.left && box.right < spell.right && box.bottom < buttons.top &&
+        getComputedStyle(document.querySelector('.sunspire-link path:nth-child(2)')).animationName === 'none';
+    }));
+  }
+  await reviewTarget.hover({position:{x:25,y:60}});
+  await page.locator('#hoverprev:visible').waitFor();
+  await page.mouse.move(1,1);
+  // Long rules text can move both cards out of the review viewport.
+  const review = page.locator('.sunspire-matchup');
+  await review.evaluate(el=>{
+    el.querySelector('.actionstageoracle').style.minHeight = '800px';
+    el.scrollTop = el.scrollHeight;
+  });
+  await page.locator('.sunspire-link').waitFor({state:'detached',timeout:3000});
+  await review.evaluate(el=>{
+    el.scrollTop = 0;
+    el.querySelector('.actionstageoracle').style.removeProperty('min-height');
+  });
+  await page.locator('.sunspire-link').waitFor({timeout:3000});
   await page.locator('.ct-review-toggle').click();
+  assert.equal(await visible('.sunspire-link'),0);
   assert.ok(await page.locator('.ct-response-summary').evaluate(el=>el.clientWidth>100));
   assert.deepEqual(await hitTest('.actionstage .primary'),[]);
   await page.locator('.ct-review-toggle').click();
+  await page.evaluate(()=>{
+    const top = _game.stack.at(-1);
+    top.targets[0].push(_game.players[1]);
+    _ui.render();
+  });
+  assert.equal(await visible('.ct-review-body .stackflowtarget'),2);
+  assert.equal(await page.locator('.sunspire-matchup, .sunspire-link').count(),0);
+  await page.evaluate(()=>{
+    const card = _game.bf().find(card=>card.ctrl===_game.players[1] && card.name==='Riders of Gavony');
+    card.faceDown = true;
+    _game.stack.at(-1).targets = [[card]];
+    _ui.render();
+  });
+  assert.equal(await page.locator('.ct-review-body .stackflowtarget.hidden').count(),1);
+  assert.equal(await page.locator('.ct-review-body .stackflowtarget [data-cname], .sunspire-link, .sunspire-matchup').count(),0);
+  console.log('PASS single-target trace, resize, reduced motion, multi-target and face-down review');
   await page.evaluate(() => { _ui.selectPlaymat('harbor'); _ui.render(); });
   assert.equal(await page.locator('.sunspire-field, .sunspire-fan, .sunspire-pair').count(),0);
   assert.ok(await page.evaluate(() => (_ui.pending || _ui.react).q.type === 'priority'));
-  assert.deepEqual(errors,[]);
   console.log('PASS full and docked stack review, theme switching and no unintentional answer');
+
+  await page.evaluate(()=>{
+    _game.stack.length=0;
+    _ui.selectPlaymat('sunspire',95);
+    void _ui.me.controller.decide(_game,{type:'mulligan',player:_ui.me,free:true,mulls:0});
+  });
+  for (const [width,height] of [[1280,720],[390,844]]) {
+    await resize(width,height);
+    assert.ok(await page.locator('.opening-table').evaluate(el=>getComputedStyle(el).backgroundImage.includes('sunspire-canopy.webp')));
+    assert.equal(await visible('.opening-table .bigcard'),7);
+    assert.deepEqual(await hitTest('.opening-table .decision-footer button',true),[]);
+  }
+  await page.evaluate(()=>document.body.classList.add('high-contrast'));
+  assert.equal(await page.locator('.opening-table').evaluate(el=>getComputedStyle(el).backgroundImage),'none');
+  assert.deepEqual(errors,[]);
+  console.log('PASS Sunspire opening hand, desktop and phone controls, high-contrast fallback');
 } finally {
   await browser.close();
   server?.close();
