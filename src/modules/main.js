@@ -263,7 +263,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </a>
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
-        <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
+        <a href="#featured-decks" data-spy="#featured-decks">Decks</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
         <a href="#the-table" data-spy="#the-table" aria-label="Table preview">Table<span class="nav-detail">&nbsp;preview</span></a>
         <a href="./guides/">Guides</a>
@@ -275,19 +275,17 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
       <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><picture><source media="(max-width: 780px)" srcset="./assets/menu/harbor-1280.webp"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></picture></div>
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i> 2–4 players</span>
+        <div class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i><div class="mainmenu-trust"><span>No account required</span></div></div>
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
-        <p>Play Commander for free against up to three AI opponents or invite friends. Pick a deck or import yours.</p>
+        <p>Play for free against AI or invite up to three friends to a private table.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
           <button type="button" class="mainmenu-primary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
         </div>
-        <div class="solo-formats">
-          <button class="adventure-entry" type="button" data-menu-action="adventure" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-crown"></use></svg><b>Solo adventure</b><span>Campaigns &amp; quests</span></button>
-          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>AI duel or Gauntlet</span><strong aria-hidden="true">→</strong></button>
+        <div class="mainmenu-shortcuts">
+          <button type="button" class="lobby-mode qm-open" data-menu-action="quick" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-flash"></use></svg><span>Quick match</span><span class="sr-only"> Pick a lineup and play</span></button>
+          <button type="button" class="player-positions" data-menu-action="positions" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-clock"></use></svg><span>Saved games &amp; stats</span></button>
         </div>
-        <div class="mainmenu-trust"><span>No account required</span></div>
-        <nav class="player-shortcuts" aria-label="Practice and saved games"><button type="button" class="player-positions" aria-haspopup="dialog">Saved games &amp; stats</button><a href="./decks/">Deck guides</a><a href="./tools/">Deck Doctor</a><a href="./challenges/">Challenges</a></nav>
       </div>
     </section>`;
     if (bootPage) {
@@ -312,14 +310,14 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       dialog.tabIndex = -1;
       dialog.innerHTML = `
         <button type="button" class="mainmenu-onboarding-close" aria-label="Close first-game guide">×</button>
-        <header><span>FIRST GAME GUIDE</span><h2 data-dialog-title>Your first game</h2><p>Choose a deck, keep an opening hand and play your first turn.</p></header>
+        <header><h2 data-dialog-title>Your first game</h2><p>Pick a deck, set up your table and draw seven cards.</p></header>
         <div class="mainmenu-onboarding-grid">
-          <section><i>${U.icon('cards')}</i><div><b>Your deck is complete</b><p>Each deck has 100 cards. Open Decklist to try a sample hand before you play.</p></div></section>
-          <section><i>${U.icon('player')}</i><div><b>You control one seat</b><p>Solo Coach can check your hand. Select the plays button to see which cards and abilities you can use.</p></div></section>
-          <section><i>${U.icon('hold')}</i><div><b>HOLD opens priority</b><p>Use Hold to respond to a spell or ability. Choose your automatic stops in the table settings.</p></div></section>
-          <section><i>${U.icon('stack')}</i><div><b>Review before you proceed</b><p>Read a spell or check the result of combat. Select Proceed when you are ready to continue.</p></div></section>
+          <section><i>${U.icon('cards')}</i><div><b>Your deck is complete</b><p>Try a sample hand from Decklist before you play.</p></div></section>
+          <section><i>${U.icon('player')}</i><div><b>You control one seat</b><p>Solo Coach can check your hand. Open Plays to see your options.</p></div></section>
+          <section><i>${U.icon('hold')}</i><div><b>HOLD opens priority</b><p>Use Hold to respond to a spell or ability.</p></div></section>
+          <section><i>${U.icon('stack')}</i><div><b>Review before you proceed</b><p>Check the spell or combat result, then select Proceed.</p></div></section>
         </div>
-        <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : 'Choose my first deck'}</button></footer>`;
+        <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : deck ? 'View selected deck' : 'Choose my first deck'}</button></footer>`;
       overlay.appendChild(dialog);
       root.appendChild(overlay);
       const close = () => {
@@ -1295,15 +1293,28 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     const releaseYears = [...new Set(deckCatalog.map(entry => entry.year).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
     const explorerHead = el('div', 'deckexplorerhead', `
       <h2 class="sr-only">Find your next deck</h2>
+      <button type="button" class="surprisedeck">${U.icon('cards')} Surprise me</button>`);
+    left.appendChild(explorerHead);
+    const discovery = el('details', 'deckdiscovery', `
+      <summary>Discover</summary>
       <div class="deckexploreractions">
         <button type="button" class="dc-gallery" aria-haspopup="dialog">${U.icon('mana')} Deck compass</button>
         <button type="button" class="deckcompare-open" aria-haspopup="dialog">${U.icon('stack')} Compare</button>
-        <button type="button" class="surprisedeck">${U.icon('cards')} Surprise me</button>
       </div>`);
-    left.appendChild(explorerHead);
-    if (initialMode === 'solo') left.append(workshopActions());
-    const discovery = el('details', 'deckdiscovery', '<summary>Discover<span>Playstyles, recent decks &amp; saved pods</span></summary>');
-    explorerHead.prepend(discovery);
+    explorerHead.querySelector('h2').after(discovery);
+    if (initialMode === 'solo') {
+      const workshop = el('details', 'deckworkshop', '<summary>Workshop</summary>');
+      workshop.append(workshopActions());
+      discovery.after(workshop);
+      for (const panel of [discovery, workshop]) panel.setAttribute('name', 'deck-tools');
+    }
+    explorerHead.addEventListener('keydown', event => {
+      const panel = event.target.closest('details[open]');
+      if (event.key !== 'Escape' || !panel) return;
+      event.stopPropagation();
+      panel.open = false;
+      panel.querySelector('summary').focus();
+    });
     const savedPodShelf = el('section', 'savedpodshelf');
     savedPodShelf.setAttribute('aria-label', 'Saved tables');
     discovery.appendChild(savedPodShelf);
@@ -1814,14 +1825,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     right.appendChild(replayNotice);
     const matchType = el('div', 'matchtype');
     matchType.innerHTML = `
-      <div class="matchtypecopy"><span>Match type</span><b>Choose how you enter the pod</b></div>
-      <div class="matchtypechoices">
-        <button type="button" class="matchtypebtn${state.mode === 'solo' ? ' selected' : ''}" data-mode="solo"><strong>Solo table</strong><small>You + 1–3 AI opponents</small></button>
-        <button type="button" class="matchtypebtn live${state.mode === 'online' ? ' selected' : ''}" data-mode="online"><strong><i></i> Live players</strong><small>2–4 seats · humans + bots</small></button>
+      <div class="matchtypechoices" role="group" aria-label="Match type">
+        <button type="button" class="matchtypebtn" data-mode="solo"><strong>Solo table</strong></button>
+        <button type="button" class="matchtypebtn live" data-mode="online"><strong><i></i> Live players</strong></button>
       </div>`;
     right.appendChild(matchType);
     const livePlayerRow = el('div', 'liveplayercount');
-    livePlayerRow.innerHTML = '<span><b>Total seats</b><small>Choose humans or bots in the lobby</small></span><div class="liveplayerchoices"></div>';
+    livePlayerRow.innerHTML = '<div class="liveplayerchoices" role="group" aria-label="Total seats"></div>';
     for (const count of [2, 3, 4]) {
       const button = el('button', `pbtn choice${count === state.livePlayers ? ' selected' : ''}`, `${count} players`);
       button.type = 'button';
@@ -1831,7 +1841,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         state.livePlayers = count;
         livePlayerRow.querySelectorAll('[data-live-players]').forEach(item => setChoiceSelected(item, item === button));
         updateStartLabel();
-        opponentsLabel.innerHTML = `<span class="podkicker">Your live table</span><h3>${count} seats, one pod</h3><p>Invite friends and assign humans or bots in the lobby.</p>`;
       };
       livePlayerRow.querySelector('.liveplayerchoices').appendChild(button);
     }
@@ -1877,7 +1886,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         `${legals.length} legal commander${legals.length === 1 ? '' : 's'} in this deck` +
         (partnerable ? ` · ${partnerable} with a partner ability 🤝` : '') +
         (state.commanders.length === 2 ? ' · you are playing TWO commanders' : '')));
-      const btn = el('button', 'pbtn wide', legals.length > 1 ? 'Change commander' : 'Only commander');
+      const btn = el('button', 'pbtn wide', 'Change');
+      btn.setAttribute('aria-label', 'Change commander');
+      btn.hidden = legals.length <= 1;
       btn.title = `${legals.length} legal commander${legals.length === 1 ? '' : 's'} in this deck${partnerable ? ' · partner options available' : ''}`;
       btn.disabled = legals.length <= 1;
       btn.onclick = async () => {
@@ -1899,14 +1910,13 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       if (selectedBar) selectedBar.innerHTML = `<img src="${cardImg(state.commanders[0])}" alt="" onerror="MTG.imgFail(this)"><span><small>Selected deck</small><b>${esc(state.deck)}</b></span>`;
     }
 
-    const opponentsLabel = el('div', 'podsectionhead', '<span class="podkicker">Across the table</span><h3>Choose your opponents</h3><p>A deck and a play style for every seat.</p>');
+    const opponentsLabel = el('div', 'podsectionhead');
     right.appendChild(opponentsLabel);
     const podConfiguration = el('div', 'podconfiguration');
     const podOpponents = el('section', 'podopponents');
     podOpponents.setAttribute('aria-label', 'Opponent seats');
     const podTableOptions = el('aside', 'podtableoptions');
     podTableOptions.setAttribute('aria-label', 'Table difficulty and presets');
-    const livePodInfo = el('div', 'livepodinfo', '<span class="podkicker">Next: the lobby</span><h3>Leave a seat for your friends.</h3><p>Create the room to get an invite link. Each player chooses their deck, and you can fill open seats with AI.</p>');
     const aiRow = el('div', 'btnrow center opponentcount');
     const botStyles = el('div', 'botstyles');
     const getStyleGroups = () => {
@@ -2151,9 +2161,9 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     right.appendChild(customSkillsButton);
     renderBotStyles();
 
-    const combatAnimationChoice = () => {
+    const combatAnimationChoice = (compact = false) => {
       const row = el('label', 'cmdcheck combatanimationsetup');
-      row.innerHTML = '<input type="checkbox" data-combat-animation-toggle aria-label="Combat animation"> <span><b>Combat animation</b><small>See cards clash, blockers take hits, and unblocked attacks strike the player.</small><em>On by default · saved on this device</em></span>';
+      row.innerHTML = `<input type="checkbox" data-combat-animation-toggle aria-label="Combat animation"> <span><b>Combat animation</b>${compact ? '' : '<small>Animate attacks and blocks. Saved on this device.</small>'}</span>`;
       const input = row.querySelector('input');
       input.checked = state.combatAnimationEnabled;
       row.classList.toggle('enabled', input.checked);
@@ -2338,11 +2348,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       diffRow.hidden = state.mode === 'online';
       diffNote.hidden = state.mode === 'online';
       podTableOptions.hidden = state.mode === 'online';
-      livePodInfo.hidden = state.mode !== 'online';
       aiRow.querySelectorAll('[data-ai-count]').forEach(button => setChoiceSelected(button, Number(button.dataset.aiCount) === state.ai));
       opponentsLabel.innerHTML = state.mode === 'online'
-        ? `<span class="podkicker">Your live table</span><h3>${state.livePlayers} seats, one pod</h3><p>Invite friends and assign humans or bots in the lobby.</p>`
-        : '<span class="podkicker">Across the table</span><h3>Choose your opponents</h3><p>Pick a deck for each seat or let the game deal at random.</p>';
+        ? '<span class="podkicker">Live table</span><h3>Choose your table size</h3><p>Create a room to invite friends. You can fill open seats with AI in the lobby.</p>'
+        : '<span class="podkicker">Across the table</span><h3>Choose your opponents</h3><p>Pick their decks or leave them random.</p>';
       diplomacyRow.hidden = state.mode === 'online';
       advancedSummaryCopy.textContent = state.mode === 'online'
         ? 'Commander damage and Arena controls for this live table'
@@ -2356,7 +2365,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       setupMotion?.refresh();
     };
     matchType.querySelectorAll('.matchtypebtn').forEach(button => {
-      button.setAttribute('aria-pressed', button.dataset.mode === state.mode ? 'true' : 'false');
       button.onclick = () => setMatchMode(button.dataset.mode);
     });
     setMatchMode(state.mode);
@@ -2370,7 +2378,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     podSeatIntro.append(cmdBox, matchType);
     commanderLabel.remove();
     podStage.prepend(podSeatIntro);
-    podOpponents.append(opponentsLabel, livePlayerRow, aiRow, bracketFilter, botStatus, botStyles, livePodInfo);
+    podOpponents.append(opponentsLabel, livePlayerRow, aiRow, bracketFilter, botStatus, botStyles);
     podTableOptions.append(difficultyLabel, diffRow, diffNote);
     podConfiguration.append(podOpponents, podTableOptions);
     podSeatIntro.after(podConfiguration);
@@ -2380,7 +2388,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     // follows the scroll and leaves out a chapter the match type hides.
     const podExtras = el('section', 'podextras');
     podExtras.setAttribute('aria-label', 'House rules and table options');
-    podExtras.appendChild(el('div', 'podsectionhead', '<span class="podkicker">House rules</span><h3>Fine-tune the table</h3><p>Animation, politics, controls and support tools.</p>'));
+    podExtras.appendChild(el('div', 'podsectionhead', '<span class="podkicker">House rules</span><h3>Table settings</h3>'));
     podExtras.append(...[podStage.querySelector(':scope > .combatanimationsetup'), advanced, diagnostics].filter(Boolean));
     podConfiguration.after(podExtras);
     const podChapters = [[podSeatIntro, 'pod-seat', 'Your seat'], [podOpponents, 'pod-opponents', 'Opponents'], [podTableOptions, 'pod-challenge', 'Challenge'], [podExtras, 'pod-rules', 'House rules']];
@@ -2454,21 +2462,21 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           ${state.mode === 'solo' ? '<button type="button" class="pbtn reviewtemporary">Play without saving</button>' : ''}
           <button type="button" class="pbtn primary reviewstart">${state.mode === 'online' ? `Create ${state.livePlayers}-player room` : 'Start game'}</button>
         </div>
-        <p class="reviewlaunchstatus" role="status" aria-live="polite">${state.mode === 'online' ? 'Next: invite your friends and assign the seats.' : 'Next: review your opening hand before the first turn.'}</p>`;
+        <p class="reviewlaunchstatus" role="status" aria-live="polite"></p>`;
       if (state.mode === 'solo') {
         const save = el('form', 'savepodform');
-        save.innerHTML = `<label for="pod-save-name">Keep this table for next time<small>Keep up to six pods on this device. Saves decks, seats and rules; each game gets a fresh shuffle.</small></label><div><input id="pod-save-name" type="text" maxlength="48" placeholder="Name this pod" aria-label="Saved pod name" required><button type="submit" class="pbtn">Save pod</button></div><p role="status" class="savepodstatus"></p>`;
+        save.innerHTML = `<label for="pod-save-name">Save this setup<small>Keep up to six pods on this device. Each game gets a fresh shuffle.</small></label><div><input id="pod-save-name" type="text" maxlength="48" placeholder="Name this pod" aria-label="Saved pod name" required><button type="submit" class="pbtn">Save pod</button></div><p role="status" class="savepodstatus"></p>`;
         save.querySelector('input').value = `${state.deck} table`.slice(0, 48);
         save.onsubmit = event => {
           event.preventDefault();
           const ok = U.savePod(save.querySelector('input').value, state);
-          save.querySelector('.savepodstatus').textContent = ok ? 'Saved on this device. Find it in your deck explorer.' : U.savedPods().length >= 6 ? 'Six pods are already saved. Reuse a name to update a pod, or remove one in the deck explorer.' : 'Could not save. Check the name and browser storage.';
+          save.querySelector('.savepodstatus').textContent = ok ? 'Saved on this device. Open Discover when choosing a deck to play it again.' : U.savedPods().length >= 6 ? 'Six pods are already saved. Reuse a name to update a pod, or remove one in Discover.' : 'Could not save. Check the name and browser storage.';
           renderSavedPods();
         };
         reviewStage.appendChild(save);
       }
       reviewStage.querySelector('.reviewback').onclick = () => setSetupStage('pod');
-      reviewStage.querySelector('.reviewactions').before(combatAnimationChoice());
+      reviewStage.querySelector('.reviewactions').before(combatAnimationChoice(true));
       reviewStage.querySelector('.reviewstart').onclick = () => launchSelectedTable();
       const test = reviewStage.querySelector('.reviewtemporary');
       if (test) {
@@ -2512,7 +2520,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
         reveal: state.setupStage === 'pod' ? [
           ['.podstage .podseatintro > *', 'rise', 110],
           ['.podstage .podsectionhead', 'rise'],
-          ['.podstage :is(.opponentcount, .liveplayercount, .livepodinfo)', 'rise'],
+          ['.podstage :is(.opponentcount, .liveplayercount)', 'rise'],
           ['.podstage .botconfig', 'rise', 120],
           ['.podstage .podtableoptions > :not(.podsectionhead)', 'rise', 90],
           ['.podstage .podextras > :not(.podsectionhead)', 'rise', 90],
@@ -5899,7 +5907,7 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
           training: U.combatTrainingState?.() || null,
           studio: U.tableStudioState?.() || null,
           deckCount: MTG.DECKS ? Object.keys(MTG.DECKS).filter(name => !MTG.DECKS[name].custom).length : 0,
-          actions: [...setup.querySelectorAll('[data-menu-action]')].map(button => button.dataset.menuAction),
+          actions: [...new Set([...setup.querySelectorAll('[data-menu-action]')].map(button => button.dataset.menuAction))],
           onboardingOpen: !!setup.querySelector('.mainmenu-onboarding'),
           deckImport: deckImport ? {
             open: true,

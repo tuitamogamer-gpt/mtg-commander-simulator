@@ -1087,10 +1087,10 @@ body.account-dialog-open { overflow: hidden; }
 
 #setup[data-app-view="home"] .mainmenu-onboarding-panel {
   position: relative;
-  width: min(940px, 100%);
+  width: min(640px, 100%);
   max-height: calc(100 * var(--dvhu) - 48px);
   overflow: auto;
-  padding: clamp(28px, 4 * var(--vwu), 48px);
+  padding: clamp(24px, 3 * var(--vwu), 36px);
   color: #ece8df;
   background: var(--ds-panel);
   border: 1px solid #344041;
@@ -1115,18 +1115,17 @@ body.account-dialog-open { overflow: hidden; }
   cursor: pointer;
 }
 
-#setup[data-app-view="home"] .mainmenu-onboarding-panel header { max-width: 610px; }
-#setup[data-app-view="home"] .mainmenu-onboarding-panel header > span { color: var(--ds-brass); font: 800 10px/1 var(--ds-font-display); letter-spacing: .17em; }
-#setup[data-app-view="home"] .mainmenu-onboarding-panel h2 { margin: 12px 0 9px; font: 400 clamp(30px, 4.3 * var(--vwu), 48px)/1 var(--ds-font-display); letter-spacing: -.025em; }
-#setup[data-app-view="home"] .mainmenu-onboarding-panel header p { margin: 0; color: #98a29f; font-size: 13px; line-height: 1.5; }
-#setup[data-app-view="home"] .mainmenu-onboarding-grid { margin-top: 34px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
-#setup[data-app-view="home"] .mainmenu-onboarding-grid section { min-height: 138px; padding: 20px; display: grid; grid-template-columns: 40px minmax(0, 1fr); align-content: start; gap: 14px; background: var(--ds-dialog); border: 1px solid #20292a; border-radius: var(--ds-r-sm); }
-#setup[data-app-view="home"] .mainmenu-onboarding-grid i { width: 40px; height: 40px; display: grid; place-items: center; color: var(--ds-brass); background: rgba(var(--ds-accent-rgb), .07); border-radius: 50%; font-style: normal; }
+#setup[data-app-view="home"] .mainmenu-onboarding-panel header { padding-right: 42px; }
+#setup[data-app-view="home"] .mainmenu-onboarding-panel h2 { margin: 0 0 8px; font: 400 clamp(27px, 4.3 * var(--vwu), 40px)/1.1 var(--ds-font-display); letter-spacing: -.025em; }
+#setup[data-app-view="home"] .mainmenu-onboarding-panel header p { margin: 0; color: var(--ds-muted); font-size: 14px; line-height: 1.5; }
+#setup[data-app-view="home"] .mainmenu-onboarding-grid { margin-top: 22px; display: grid; }
+#setup[data-app-view="home"] .mainmenu-onboarding-grid section { padding: 14px 0; display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; border-top: 1px solid var(--ds-line-soft); border-radius: 0; }
+#setup[data-app-view="home"] .mainmenu-onboarding-grid i { width: 34px; height: 34px; display: grid; place-items: center; color: var(--ds-brass); background: rgba(var(--ds-accent-rgb), .07); border-radius: 50%; font: 600 13px/1 var(--ds-font-body); }
 #setup[data-app-view="home"] .mainmenu-onboarding-grid .gameicon { width: 19px; height: 19px; }
-#setup[data-app-view="home"] .mainmenu-onboarding-grid section div { display: grid; align-content: start; gap: 8px; }
-#setup[data-app-view="home"] .mainmenu-onboarding-grid b { font-size: 13px; }
+#setup[data-app-view="home"] .mainmenu-onboarding-grid section div { display: grid; align-content: start; gap: 4px; }
+#setup[data-app-view="home"] .mainmenu-onboarding-grid b { font-size: 15px; }
 #setup[data-app-view="home"] .mainmenu-onboarding-grid p { margin: 0; color: #919b98; font-size: 12px; line-height: 1.5; }
-#setup[data-app-view="home"] .mainmenu-onboarding-panel footer { margin-top: 24px; display: flex; justify-content: flex-end; gap: 8px; }
+#setup[data-app-view="home"] .mainmenu-onboarding-panel footer { margin-top: 12px; display: flex; justify-content: flex-end; gap: 8px; }
 #setup[data-app-view="home"] .mainmenu-onboarding-panel footer button { min-height: 48px; padding: 0 18px; border-radius: var(--ds-r-sm); font: 700 12px/1 var(--ds-font-body); cursor: pointer; }
 
 .mainmenu-noscript {
@@ -1240,13 +1239,13 @@ body.account-dialog-open { overflow: hidden; }
   #setup[data-app-view="home"] .mainmenu-final-actions { width: 100%; flex-direction: column; }
   #setup[data-app-view="home"] .mainmenu-final-actions button { width: 100%; }
   #setup[data-app-view="home"] .mainmenu-footer { margin-top: 56px; }
-  #setup[data-app-view="home"] .mainmenu-onboarding { padding: 0; place-items: stretch; }
-  #setup[data-app-view="home"] .mainmenu-onboarding-panel { width: 100%; max-height: calc(100 * var(--dvhu)); min-height: calc(100 * var(--dvhu)); padding: calc(68px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); border: 0; border-radius: 0; }
-  #setup[data-app-view="home"] .mainmenu-onboarding-close { top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); }
-  #setup[data-app-view="home"] .mainmenu-onboarding-grid { grid-template-columns: minmax(0, 1fr); }
-  #setup[data-app-view="home"] .mainmenu-onboarding-grid section { min-height: 0; }
-  #setup[data-app-view="home"] .mainmenu-onboarding-panel footer { position: sticky; bottom: calc(-20px - env(safe-area-inset-bottom)); z-index: 2; margin-left: calc(-1 * max(16px, env(safe-area-inset-left))); margin-right: calc(-1 * max(16px, env(safe-area-inset-right))); padding: 14px max(16px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); flex-direction: column-reverse; background: linear-gradient(180deg, rgba(13, 19, 20, .86), var(--ds-panel) 24%); border-top: 1px solid #2b3536; }
-  #setup[data-app-view="home"] .mainmenu-onboarding-panel footer button { width: 100%; }
+  #setup[data-app-view="home"] .mainmenu-onboarding { padding: max(10px, env(safe-area-inset-top)) 10px max(10px, env(safe-area-inset-bottom)); }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel { max-height: calc(100 * var(--dvhu) - max(10px, env(safe-area-inset-top)) - max(10px, env(safe-area-inset-bottom))); padding: 22px 16px 16px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-close { top: 12px; right: 12px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid { margin-top: 16px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid section { padding-block: 12px; gap: 10px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel footer { display: grid; grid-template-columns: 1fr 1.6fr; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel footer button { padding-inline: 4px; line-height: 1.4; }
 }
 
 @media (max-width: 390px) {
@@ -1264,11 +1263,31 @@ body.account-dialog-open { overflow: hidden; }
 }
 
 @media (max-width: 600px) and (max-height: 650px) {
-  #setup[data-app-view="home"] .mainmenu-onboarding-grid { margin-top: 24px; gap: 7px; }
-  #setup[data-app-view="home"] .mainmenu-onboarding-grid section { padding: 14px; grid-template-columns: 34px minmax(0, 1fr); gap: 11px; }
-  #setup[data-app-view="home"] .mainmenu-onboarding-grid i { width: 34px; height: 34px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel header p { display: none; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid section { padding-block: 9px; grid-template-columns: 28px minmax(0, 1fr); }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid i { width: 28px; height: 28px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid b { font-size: 14px; }
 }
 
+@media (min-width: 500px) and (max-height: 525px) {
+  #setup[data-app-view="home"] .mainmenu-onboarding { padding: 8px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel {
+    width: min(840px, 100%); max-height: calc(100dvh - 16px); padding: 14px 18px;
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel header p { display: none; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-close { top: 5px; right: 12px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 18px; margin-top: 6px; overflow: auto;
+  }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid section {
+    grid-template-columns: 28px minmax(0, 1fr); gap: 8px; padding-block: 8px;
+  }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid i { width: 28px; height: 28px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-grid b { font-size: 14px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel footer { margin-top: 8px; }
+  #setup[data-app-view="home"] .mainmenu-onboarding-panel footer button { min-height: 44px; }
+}
 @media (min-width: 901px) and (max-height: 680px) {
   #setup[data-app-view="home"] .mainmenu-hero { padding-block: 32px; }
 }

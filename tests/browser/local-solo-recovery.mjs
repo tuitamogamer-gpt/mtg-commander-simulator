@@ -58,9 +58,25 @@ async function keepAndWait(page) {
   await page.getByRole('button', { name: 'Keep ✓', exact: true }).click();
   await page.waitForFunction(() => MTG.activeAccountMatch.decisions.length > 0 && !!(_ui.pending || _ui.react), null, { timeout: 90000 });
 }
-async function deviceContinue(page) {
+async function deviceContinue(page, { withAccountSave = false } = {}) {
   await page.goto(base);
-  await page.locator('.mainmenu-device-return').click();
+  const device = page.locator('.mainmenu-device-return');
+  if (withAccountSave) {
+    const account = page.locator('.mainmenu-account-return:not(.mainmenu-device-return)');
+    await device.waitFor();
+    await account.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    assert.match(await account.innerText(), /View account save/);
+    assert.equal((await device.boundingBox()).y, (await account.boundingBox()).y, 'both saves share one row');
+    const shortcuts = await page.locator('.mainmenu-shortcuts').boundingBox();
+    assert.ok(shortcuts.y + shortcuts.height <= page.viewportSize().height, 'new game shortcuts remain visible with both saves');
+    await page.screenshot({ path: `${output}/account-and-device.png`, animations: 'disabled' });
+    await account.click();
+    await page.locator('.account-continue-card .account-continue').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('.account-overlay').waitFor({ state: 'detached' });
+  }
+  await device.click();
   await page.waitForFunction(() => !!(window._ui?.pending || window._ui?.react), null, { timeout: 120000 });
   await page.waitForFunction(() => !_ui.accountReplay);
 }
@@ -100,7 +116,9 @@ try {
   assert.match(await accountPage.evaluate(() => _ui.accountSaveStatus.text), /cloud pending/);
   rejectSaves = true;
   await signedIn.setOffline(false);
-  await deviceContinue(accountPage);
+  await accountPage.setViewportSize({ width: 320, height: 568 });
+  await deviceContinue(accountPage, { withAccountSave: true });
+  await accountPage.setViewportSize({ width: 390, height: 844 });
   assert.deepEqual(await view(accountPage), offline, 'the pending device revision survives a refresh with an older confirmed cloud save');
   assert.equal((await accountPage.evaluate(() => MTGAccount.getLocalRecovery())).ownerId, owner);
   receipt.checks.push({ case: 'lost-connection-refresh', before: offline, restored: await view(accountPage) });

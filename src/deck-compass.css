@@ -1,40 +1,3 @@
-/* Astral Harbor. The central island is left open between the title and dial. */
-#setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-kicker {
-  display:flex; align-items:center; gap:7px; font:720 12px/1.5 var(--ds-font-body);
-  color:var(--ds-accent-bright); text-transform:uppercase; letter-spacing:.16em;
-}
-#setup[data-app-view="home"] .mainmenu .mainmenu-kicker span {color:inherit; font:inherit}
-.mainmenu-kicker i {width:5px; height:5px; background:currentColor; transform:rotate(45deg); margin-inline:6px}
-#setup[data-app-view="home"] .mainmenu .mainmenu-hero-copy > p {max-width:42ch; text-wrap:pretty}
-.lobby-scene[data-scene="harbor"] img {object-position:51% 46%}
-#setup[data-app-view="home"] .mainmenu :is(.mainmenu-actions,.solo-formats) {grid-template-columns:1fr 1fr}
-#setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] {white-space:normal}
-#setup[data-app-view="home"] .mainmenu .mainmenu-actions .mainmenu-primary {
-  border-color:var(--ds-accent-glow); background:linear-gradient(112deg,var(--ds-accent-bright),var(--ds-accent));
-}
-#setup .mainmenu-hero .watch-spells {right:calc(var(--lobby-edge) + 225px)}
-@media(min-width:781px) {
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"])::before {
-    background:linear-gradient(0deg,var(--ds-table),transparent 30%),
-      linear-gradient(90deg,rgba(var(--ds-table-rgb),.95),rgba(var(--ds-table-rgb),.72) 26%,transparent 48% 58%,rgba(var(--ds-table-rgb),.48) 87%);
-  }
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"]) {
-    justify-content:space-between; padding-block:34px 68px;
-  }
-  #setup .mainmenu-hero:has([data-scene="harbor"]) .lobby-scenes {
-    left:50%; right:auto; translate:-50% 0; bottom:52px;
-  }
-  #setup .mainmenu-hero:has([data-scene="harbor"]) .watch-spells {
-    position:absolute; left:50%; right:auto; translate:-50% 0; bottom:101px;
-    min-height:38px; width:max-content; font-size:13px;
-  }
-}
-@media(max-width:1199px) and (min-width:781px) {
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"]) {padding-bottom:103px}
-  #setup .mainmenu-hero:has([data-scene="harbor"]) .watch-spells {left:var(--lobby-edge); translate:none; bottom:49px}
-  #setup .mainmenu-hero:has([data-scene="harbor"]) .lobby-scenes {bottom:46px; right:var(--lobby-edge); left:auto; translate:none}
-}
-
 /* Shared celestial dial. Five native toggles sit on the WUBRG pentagon. */
 .harbor-compass,.deck-compass {
   --dc-rule:rgba(var(--ds-accent-rgb),.38);
@@ -102,8 +65,8 @@
 .dc-identity,.dc-results i {display:flex; gap:3px; align-items:center; justify-content:center; flex-wrap:wrap}
 :is(.dc-identity,.dc-results i) img {border-radius:50%}
 .harbor-compass {
-  flex:none; position:relative; display:grid; justify-items:center; gap:8px; width:min(37%,414px);
-  --dial:clamp(256px, min(25 * var(--vwu), 39 * var(--svhu)),360px);
+  flex:none; position:relative; display:grid; justify-items:center; gap:8px; width:100%; max-width:414px; justify-self:center;
+  --dial:clamp(246px, 25vw, 342px);
   isolation:isolate;
 }
 .harbor-compass::before {
@@ -123,28 +86,16 @@
 #setup .harbor-compass .dc-deal {border-color:var(--dc-rule); color:var(--ds-accent-bright)}
 #setup .harbor-compass .dc-deal .gameicon {width:17px; height:17px}
 .dc-launch .dc-identity img {width:15px; height:15px}
-.lobby-scene:not([data-scene="harbor"]) ~ .harbor-compass {position:absolute; right:var(--lobby-edge); top:6%; width:auto}
-.lobby-scene:not([data-scene="harbor"]) ~ .harbor-compass > :not(.dc-expand) {display:none}
-#setup .lobby-scene:not([data-scene="harbor"]) ~ .harbor-compass .dc-expand {
-  background:rgba(var(--ds-table-rgb),.84); border-color:var(--dc-rule);
-}
 @media(min-width:781px) and (max-width:1150px) {
-  .harbor-compass {width:39%; --dial:clamp(225px,27vw,292px)}
+  .harbor-compass {--dial:clamp(225px,27vw,292px)}
   #setup .harbor-compass .dc-launch button {padding-inline:9px; font-size:12px}
   .dc-launch .dc-identity {display:none}
   .dc-current b {font-size:22px}
 }
-@media(min-width:781px) and (max-height:620px) {
-  .harbor-compass {--dial:210px; gap:2px}
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero:has([data-scene="harbor"]) {padding-top:10px}
-}
 @media(max-width:780px) {
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero {flex-direction:column; align-items:flex-start}
-  #setup .mainmenu-hero .harbor-compass {
-    position:relative; top:auto; right:auto; width:100%; margin:12px 0 10px;
-  }
+  .harbor-compass {max-width:none}
   .harbor-compass::before,.harbor-compass > :not(.dc-expand) {display:none}
-  #setup .mainmenu-hero .harbor-compass .dc-expand {
+  #setup .mainmenu-deck-browser .harbor-compass .dc-expand {
     width:100%; padding:3px 14px 3px 5px; gap:9px; text-transform:none; text-align:left; font-size:14px;
     background:linear-gradient(100deg,rgba(var(--ds-panel-rgb),.98) 9%,rgba(var(--ds-panel-rgb),.38)),url('../assets/menu/harbor-1280.webp') 62% 55%/cover;
     border-color:var(--dc-rule); letter-spacing:0; justify-content:flex-start; min-height:50px;
@@ -154,34 +105,12 @@
   .dc-expand small {display:block; margin-top:4px; color:var(--ds-copy); font:550 12px/1.3 var(--ds-font-body); text-shadow:var(--dc-shadow)}
   .dc-mini {display:grid; flex:none; place-items:center; width:54px; aspect-ratio:1; background:url('../assets/menu/compass.svg') center/contain no-repeat}
   .dc-mini img {border:1px solid var(--ds-accent); object-fit:cover; border-radius:50%}
-  #setup .mainmenu-hero .watch-spells {right:auto; position:absolute; left:var(--lobby-edge); top:calc(var(--sky) - 12px); bottom:auto; margin:0}
-  #setup .mainmenu-hero .lobby-scenes {top:calc(var(--sky) - 16px)}
-  #setup .lobby-scenes button {width:32px}
-  #setup .lobby-scenes button[data-art] {width:25px}
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero .mainmenu-kicker {margin-top:36px; font-size:11px}
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 {margin-block:13px}
-  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] b {font-size:14px}
-}
-@media(max-width:360px) {
-  #setup .mainmenu-hero .watch-spells {font-size:11px; padding-inline:4px}
-  #setup .watch-spells svg {display:none}
-  #setup .lobby-scenes button {width:27px}
-  #setup[data-app-view="home"] .mainmenu .mainmenu-hero h1 {font-size:14vw}
-  #setup[data-app-view="home"] .mainmenu .mainmenu-actions > [data-menu-action] b {font-size:13px}
 }
 @media(prefers-reduced-motion:no-preference) {
   body:not(.reduced-motion) .dc-dial {transition:rotate var(--ds-t-travel) var(--ds-ease-out)}
   body:not(.reduced-motion) .dc-orbit {animation:dc-rise .62s var(--ds-ease-out) backwards}
   body:not(.reduced-motion) .dc-orbit [data-compass-color] {transition:scale var(--ds-t-base) var(--ds-ease-out),box-shadow var(--ds-t-base)}
   body:not(.reduced-motion) .dc-orbit [data-compass-color]:hover {scale:1.08}
-}
-@media(min-width:781px) and (min-height:560px) and (prefers-reduced-motion:no-preference) {
-  .mainmenu.sm-ready [data-scene="harbor"] ~ .harbor-compass:not(:has(:focus-visible)) {
-    opacity:clamp(0,1 - var(--summon) * 2.5,1);
-    visibility:var(--compass-visibility,visible);
-    scale:calc(1 - .12 * var(--summon));
-  }
-  .mainmenu:has(.harbor-compass :focus-visible) .summoning {opacity:0}
 }
 @keyframes dc-rise {from {opacity:0; scale:.93; translate:0 10px}}
 
@@ -264,7 +193,6 @@ html:has(.deck-compass[open]) {overflow:hidden}
 .deck-compass footer .gameicon {width:18px; height:18px}
 .deck-compass .dc-play {background:linear-gradient(115deg,var(--ds-accent-bright),var(--ds-accent)); color:var(--ds-accent-ink); border-color:var(--ds-accent-bright)}
 .deck-compass .dc-play:is(:hover,:focus-visible) {color:var(--ds-accent-ink); background:var(--ds-accent-glow)}
-#setup .deckexplorerhead .deckdiscovery[open] > summary {padding-right:425px}
 #setup .deckexploreractions .dc-gallery {
   flex:none; display:flex; gap:8px; align-items:center; justify-content:center; padding:0 14px; font:730 13px var(--ds-font-body);
   color:var(--ds-accent-bright); background:linear-gradient(104deg,rgba(var(--ds-panel-rgb),.95),rgba(var(--ds-table-rgb),.7)),url('../assets/menu/harbor.webp') 55% 50%/cover;
@@ -290,7 +218,6 @@ html:has(.deck-compass[open]) {overflow:hidden}
   .dc-options {gap:10px}
   .dc-filters :is(input,select) {font-size:13px}
   .dc-results i {max-width:58px}
-  #setup .deckexplorerhead .deckdiscovery > summary span {display:none}
 }
 @media(max-height:768px) and (min-width:741px) {
   .deck-compass :is(header, footer) {padding-block:8px}
@@ -329,21 +256,7 @@ html:has(.deck-compass[open]) {overflow:hidden}
   .deck-compass .dc-results button {grid-template-columns:50px minmax(0,1fr) auto; gap:9px}
   .dc-results b {font-size:14px}
   .deck-compass footer button {flex:1; font-size:13px; padding-inline:4px}
-  #setup[data-setup-stage="deck"] .deckexplorerhead {flex-wrap:wrap; gap:6px}
-  #setup[data-setup-stage="deck"] .deckexplorerhead .deckexploreractions {flex-direction:row; align-items:stretch; justify-content:stretch}
-  #setup .deckexplorerhead .deckexploreractions button {min-height:44px}
-  #setup .deckexplorerhead + .wk-actions {display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:8px 0 10px}
-  #setup .deckexplorerhead + .wk-actions button {font-size:12px; min-height:44px; text-align:center; padding-inline:3px}
-  #setup .deckexplorerhead .deckdiscovery[open] > summary {padding-right:0}
-  #setup .deckexplorerhead:has(.deckdiscovery[open]) .deckexploreractions {position:static}
   #setup .deckexploreractions .dc-gallery {padding-inline:8px; font-size:12px}
-}
-@media(max-width:510px) {
-  #setup[data-setup-stage="deck"] .deckexplorerhead .deckexploreractions {width:100%; display:grid; grid-template-columns:1.36fr 1fr 1.2fr}
-  #setup .deckexplorerhead + .wk-actions {grid-template-columns:repeat(2,minmax(0,1fr))}
-  #setup .deckexplorerhead .deckexploreractions button {display:flex; align-items:center; justify-content:center; width:100%}
-  #setup .deckexplorerhead .deckexploreractions button {font-size:12px; padding-inline:6px}
-  #setup .deckexplorerhead .deckdiscovery > summary span {display:inline; font-size:11px; margin-left:6px}
 }
 @media(max-width:359px) {
   .dc-options {gap:7px}

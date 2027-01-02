@@ -81,13 +81,19 @@
     dialog.className = 'pod-challenge';
     dialog.setAttribute('aria-labelledby', 'pod-challenge-title');
     dialog.innerHTML = `<button type="button" class="pod-dismiss" aria-label="Close daily pod">×</button>
-      <div class="pod-lineup"></div>
-      <nav class="pod-days" aria-label="Last seven challenges"></nav>
-      <button class="pod-invite" type="button">Challenge a friend</button>
+      <div class="pod-content">
+        <div class="pod-lineup"></div>
+        <nav class="pod-days" aria-label="Last seven challenges"></nav>
+        <div class="pod-sharing">
+          <button class="pod-share" type="button">Copy link</button>
+          <button class="pod-invite" type="button">Challenge a friend</button>
+        </div>
+      </div>
       <p class="pod-note" role="status"></p>
-      <footer><button type="button" class="pod-share">Copy link</button>
-      <button type="button" class="pod-temporary">Play without saving</button>
-      <button type="button" class="pod-start" disabled>Play this pod ${icon}</button></footer>`;
+      <footer>
+        <button type="button" class="pod-temporary">Play without saving</button>
+        <button type="button" class="pod-start" disabled>Play this pod ${icon}</button>
+      </footer>`;
     const find = selector => dialog.querySelector(selector);
     const last = dayNow();
     const history = results();
@@ -135,8 +141,8 @@
       try { hasSave = account?.getLocalRecovery?.() || account?.save; }
       catch { play.disabled = true; note.textContent = 'The current save is unreadable. You can still play without saving.'; return; }
       play.innerHTML = (hasSave ? 'Replace save &amp; play ' : 'Play this pod ') + icon;
-      note.textContent = hasSave ? 'A new saved game replaces your autosave. Play without saving keeps it and skips local results.' :
-        'Everyone gets the same opening deal. Win in as few turns as you can. Your best results stay on this device.';
+      note.textContent = hasSave ? 'Saving replaces your autosave. Unsaved games skip Daily results.' :
+        'Everyone gets the same deal. Win in as few turns as possible.';
       if (hasSave) U.addBackupLink?.(note);
       play.disabled = !!account?.loading;
     }

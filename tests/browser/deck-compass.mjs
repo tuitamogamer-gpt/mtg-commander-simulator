@@ -176,6 +176,7 @@ try {
   await page.locator('.deckspotlight').waitFor({timeout:120000});
   assert.equal(await page.locator('.deckspotlight').getAttribute('data-deck'),'Quick Draw');
   await page.keyboard.press('Escape');
+  await page.locator('.deckdiscovery > summary').tap();
   await page.locator('.dc-gallery').waitFor();
   await page.evaluate(()=>scrollTo({top:0,behavior:'instant'}));
   await shot('gallery-390');

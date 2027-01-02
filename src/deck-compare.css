@@ -8,7 +8,6 @@
 #setup .deckcompare-open .gameicon { width: 17px; height: 17px; }
 #setup .deckcompare-open:hover { border-color: #77cfc6; }
 #setup .deckspotlighttoolbar .deckcompare-open { margin-left: auto; }
-#setup .deckexplorerhead .deckdiscovery[open] > summary { padding-right: 285px; }
 #setup .deckcompare-open:focus-visible,
 #setup .deckcompare :is(button, summary, input, .dcp-body):focus-visible,
 #setup .deckcompare .dcp-slot:focus-within { outline: 2px solid #ffdb97; outline-offset: -3px; }
@@ -123,10 +122,7 @@ html:has(.deckcompare[open]) { overflow: hidden; }
 #setup .dcp-tabs button:hover, #setup .dcp-cards summary:hover { background-color: #182e34; }
 
 @media (max-width: 600px) {
-  #setup[data-setup-stage="deck"] .deckexplorerhead { gap: 6px; align-items: center; }
-  #setup .deckexplorerhead .deckdiscovery[open] > summary { padding-right: 200px; }
-  #setup .deckexplorerhead .deckdiscovery > summary span, #setup .deckexploreractions .gameicon { display: none; }
-  #setup .deckexplorerhead .deckdiscovery > summary { line-height: 1.3; }
+  #setup .deckexploreractions .gameicon { display: none; }
   #setup[data-setup-stage="deck"] .deckexploreractions { gap: 5px; align-self: center; }
   #setup .deckspotlight .deckspotlighttoolbar { gap: 8px; }
   #setup .deckcompare-open, #setup[data-setup-stage="deck"] .surprisedeck { font-size: 12px; padding-inline: 9px; }
@@ -155,7 +151,6 @@ html:has(.deckcompare[open]) { overflow: hidden; }
 @media (max-width: 370px) {
   #setup .deckcompare { --pad: 9px; }
   #setup .deckcompare-open, #setup[data-setup-stage="deck"] .surprisedeck { padding-inline: 6px; }
-  #setup .deckexplorerhead .deckdiscovery[open] > summary { padding-right: 164px; }
   #setup .dcp-colors img { width: 13px; height: 13px; }
   #setup .dcp-bin { margin-inline: 2px; }
 }

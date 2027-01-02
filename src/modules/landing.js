@@ -39,33 +39,34 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   }
 
   U.landingDetailsMarkup = (deckCount = U.landingCounts().decks) => `
-    <section class="lobby-modes" aria-label="More ways to play">
-      <button type="button" class="lobby-mode qm-open" aria-haspopup="dialog">
-        <img class="mode-art" src="./assets/menu/duelist.webp" srcset="./assets/menu/duelist-768.webp 768w, ./assets/menu/duelist.webp 1493w" sizes="(max-width: 780px) 90vw, 430px" loading="lazy" decoding="async" alt="">
-        ${gameIcon('flash')}<b>Quick match</b><small>Pick a lineup and play</small>${arrow}
+    <section class="lobby-modes solo-formats" aria-label="More ways to play">
+      <button type="button" class="lobby-mode adventure-entry" data-menu-action="adventure" aria-haspopup="dialog">
+        <img class="mode-art" src="./assets/menu/starfall-citadel.svg" loading="lazy" decoding="async" alt="">
+        ${gameIcon('crown')}<b>Solo adventure</b><small>Campaigns &amp; quests</small>${arrow}
       </button>
-      <button type="button" class="lobby-mode pod-today" aria-haspopup="dialog">
+      <button type="button" class="lobby-mode std-entry" data-menu-action="standard">
+        <img class="mode-art" src="./assets/menu/duelist.webp" srcset="./assets/menu/duelist-768.webp 768w, ./assets/menu/duelist.webp 1493w" sizes="(max-width: 780px) 90vw, 430px" loading="lazy" decoding="async" alt="">
+        ${gameIcon('cards')}<b>Play Standard</b><small>AI duel or Gauntlet</small>${arrow}
+      </button>
+      <button type="button" class="lobby-mode pod-today" data-menu-action="daily" aria-haspopup="dialog">
         <img class="mode-art" alt="">
         ${gameIcon('dawn')}<b>Daily pod</b><small></small>${arrow}
       </button>
-      <a class="lobby-mode mode-lab" href="?practice=combat" data-combat-lab aria-haspopup="dialog">
-        <img class="mode-art" src="./assets/cards/art/gisela-the-broken-blade-52da7502b2.webp" alt="">
-        ${gameIcon('duel')}<b>Combat Lab</b><small>13 blocking puzzles</small>${arrow}
-      </a>
     </section>
 
-    <a class="tt-invite" href="?practice=turns" aria-haspopup="dialog">
-      <img loading="lazy" decoding="async" src="./assets/menu/observatory.webp" srcset="./assets/menu/observatory-960.webp 960w, ./assets/menu/observatory.webp 1983w" sizes="(max-width: 780px) 90vw, 1200px" alt="">
-      <span><b>Turn trials</b><small>Play a single turn with a goal for each of ${Number(deckCount)} decks.</small></span>
-      <strong>Choose a trial ${arrow}</strong>
-    </a>
-    <p class="tt-invite-status" role="status" hidden></p>
     <section id="featured-decks" class="mainmenu-collection" aria-labelledby="collection-title">
       <header class="mainmenu-collection-head">
         <h2 id="collection-title">Featured decks</h2>
         <button type="button" data-menu-action="solo">All <span data-catalog-decks>${Number(deckCount)}</span> decks ${arrow}</button>
       </header>
-      <div class="mainmenu-deck-grid">${featured.map(deckTile).join('')}</div>
+      <div class="mainmenu-deck-browser">
+        <div class="mainmenu-deck-grid">${featured.map(deckTile).join('')}</div>
+      </div>
+      <nav class="mainmenu-deck-links" aria-label="Deck resources">
+        <a href="./decks/">Deck guides ${arrow}</a>
+        <a href="./tools/">Deck Doctor ${arrow}</a>
+        <a href="./guides/import-deck/">Import a deck ${arrow}</a>
+      </nav>
     </section>
 
     <section class="mainmenu-proof" aria-label="Product details">
@@ -90,9 +91,23 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
       </div>
     </section>
 
+    <nav class="lobby-practice" aria-label="Practice">
+      <a class="tt-invite" href="?practice=turns" aria-haspopup="dialog">
+        <img src="./assets/menu/observatory-960.webp" alt="" loading="lazy" decoding="async">
+        <span><b>Turn trials</b>One goal, one turn</span>${arrow}
+      </a>
+      <a class="mode-lab" href="?practice=combat" data-combat-lab aria-haspopup="dialog">
+        <img src="./assets/cards/art/gisela-the-broken-blade-52da7502b2.webp" alt="" loading="lazy" decoding="async">
+        <span><b>Combat Lab</b>Practice blocking</span>${arrow}
+      </a>
+      <a href="./challenges/">
+        <img src="./assets/menu/dragonfall.webp" alt="" loading="lazy" decoding="async">
+        <span><b>Challenges</b>Try a new lineup</span>${arrow}
+      </a>
+    </nav>
+    <p class="tt-invite-status" role="status" hidden></p>
     <nav class="guide-links" aria-label="Player guides">
       <a href="./guides/how-to-play/">Play the first turn ${arrow}</a>
-      <a href="./guides/import-deck/">Import a deck</a>
       <a href="./guides/priority-and-stack/">Priority and the stack</a>
       <a href="./guides/">All player guides ${arrow}</a>
     </nav>
@@ -551,7 +566,6 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     }
     return [
       {element:intro, pin:intro.firstElementChild, nav, draw(p) {
-        intro.style.setProperty('--compass-visibility', p > .22 ? 'hidden' : 'visible');
         set(intro, '--summon', phase(p, 0, .52));
         set(intro, '--spread', phase(p, .18, .96));
         set(intro, '--charge', p);
@@ -587,15 +601,15 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
   };
 
   U.bindSpellShowcase = (page, openEffects) => {
-    const hero = page.querySelector('.mainmenu-hero');
-    if (hero && openEffects) {
-      let link = hero.querySelector('.watch-spells');
+    const previews = page.querySelector('#the-table .ts-actions');
+    if (previews && openEffects) {
+      let link = previews.querySelector('.watch-spells');
       if (!link) {
         link = document.createElement('a');
         link.href = '?practice=effects';
         link.className = 'watch-spells';
         link.innerHTML = '<svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M7 4 20 12 7 20Z"/></svg>Spell showcase';
-        hero.querySelector('.mainmenu-hero-copy').append(link);
+        previews.append(link);
       }
       link.onclick = event => {
         if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

@@ -110,6 +110,7 @@ try {
   await page.locator('[data-menu-action="solo"]:visible').first().click();
   await page.locator('.deckentry').first().waitFor();
   assert.equal(await page.evaluate(()=>downloads.length),1);
+  await page.locator('.deckworkshop > summary').click();
   await page.locator('[data-workshop=build]').first().click();
   await page.locator('.wk-load').getByRole('button',{name:'Try again',exact:true}).waitFor();
   await page.locator('.wk-load').getByText('Cancel').click();

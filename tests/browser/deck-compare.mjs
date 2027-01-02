@@ -34,6 +34,7 @@ try {
     const back = page.locator('.setupstep[data-step="deck"]');
 
     await page.locator('.deckpagechoice').first().selectOption('2');
+    await page.locator('.deckdiscovery > summary').click();
     const before = await setup();
     await start.click();
     assert.equal(await select.first().inputValue(), before.visibleDecks[0]);

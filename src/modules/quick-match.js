@@ -76,7 +76,9 @@
           <button class="qm-reroll">${icon('shuffle')} Shuffle rivals</button>
         </div>
         <div class="qm-seats" aria-label="Decks"></div>
-        <div class="qm-hint">Select a seat to change its deck.</div>
+        <div class="qm-hint"><span>Select a seat to change its deck.</span>
+          <button class="qm-share" title="Share the lineup and opening deal">Copy matchup link</button>
+        </div>
       </section>
       <section class="qm-editor" hidden>
         <div><button class="qm-back">← Back</button><h3></h3><button class="qm-random" title="Choose a random unused deck">${icon('shuffle')} Random</button></div>
@@ -84,7 +86,7 @@
         <div class="qm-picks"></div>
       </section>
       <footer><p class="qm-notice" role="status"></p>
-        <div><button class="qm-share">Copy matchup link</button><button class="qm-temporary">Play without saving</button><button class="qm-go" disabled>Start match →</button></div>
+        <div><button class="qm-temporary">Play without saving</button><button class="qm-go" disabled>Start match →</button></div>
       </footer>`;
     const play = get('.qm-go'), share = get('.qm-share'), select = get('.qm-level');
     const table = get('.qm-table'), editor = get('.qm-editor'), input = get('input');
@@ -116,8 +118,7 @@
       catch { play.disabled = true; get('.qm-notice').textContent = 'The current save is unreadable. You can still play without saving.'; return; }
       play.disabled = !!account?.loading;
       play.textContent = replace ? 'Replace save & play' : 'Start match →';
-      get('.qm-notice').textContent = replace ? 'Start replaces the current autosave. Play without saving keeps it.' :
-        'Anyone with your link can try this lineup and opening deal.';
+      get('.qm-notice').textContent = replace ? 'A new saved match replaces your autosave.' : '';
       if (replace) U.addBackupLink?.(get('.qm-notice'));
     };
     const unsubscribe = globalThis.MTGAccount?.onChange?.(notices);

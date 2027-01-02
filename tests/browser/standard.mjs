@@ -54,6 +54,14 @@ try {
   await page.locator('#std-duel').waitFor({timeout:90000});
   assert.equal(await page.locator('.std-tile').count(),22);
   await shot('lobby');
+  await page.setViewportSize({width:320,height:568});
+  assert.equal(await page.locator('.std-deck-tools').evaluate(node => node.open), false);
+  assert.ok(await page.locator('[data-std="start"]').evaluate(button => {
+    const r = button.getBoundingClientRect();
+    return r.bottom <= innerHeight && button.contains(document.elementFromPoint(r.x + r.width/2, r.y + r.height/2));
+  }), 'Start match fits on the first screen');
+  await shot('lobby-small');
+  await page.setViewportSize({width:1440,height:910});
   assert.equal(await page.locator('#std-count').innerText(),'22 precons');
   const covers = await page.locator('.std-banner>img').evaluateAll(prints=>prints.map(img=>img.getAttribute('src')));
   assert.equal(new Set(covers).size,22);
@@ -86,6 +94,7 @@ try {
   await click('use-list:1');
   assert.deepEqual(await page.evaluate(()=>MTG.standardViewState().seats),['standard-dinosaur-ramp','standard-white-angels']);
   await click('seat:0');
+  await page.locator('.std-deck-tools summary').click();
   await click('images');
   const [csv] = await Promise.all([page.waitForEvent('download'),page.locator('.std-image-list').click()]);
   await csv.saveAs(out+'/standard-trk.csv');
@@ -126,6 +135,7 @@ try {
   await keep();
   await concede();
   await page.locator('.recapactions').getByText('Standard decks',{exact:true}).click();
+  await page.locator('.std-deck-tools summary').click();
   await click('import');
   await page.locator('#std-text').fill('Deck\n58 Island\n2 Lightning Bolt');
   await click('parse');

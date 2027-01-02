@@ -1,29 +1,3 @@
-/* The observatory is visible on the lobby invitation and in the picker.
-   Keep only a small text control on the playing surface. */
-#setup .mainmenu .tt-invite {
-  display:flex; position:relative; isolation:isolate; overflow:hidden;
-  width:var(--menu-width); min-height:144px; margin:18px auto 0; padding:24px clamp(24px,3vw,56px);
-  gap:20px; align-items:center; justify-content:space-between;
-  color:#fff7e9; border:1px solid #e9c58963; border-radius:14px;
-  text-align:left; background:#061b28; text-decoration:none;
-}
-.tt-invite > img {
-  position:absolute; inset:0; width:100%; height:100%; object-fit:cover;
-  object-position:60% 39%; z-index:-2;
-}
-.tt-invite::before {
-  content:""; position:absolute; inset:0; z-index:-1;
-  background:linear-gradient(90deg,#07101ef5,#07101ea3 32%,transparent 60%,transparent 72%,#050b18cf 95%);
-}
-.tt-invite b {font:600 34px/1.2 Spectral,Georgia,serif; letter-spacing:-.04em}
-.tt-invite small {display:block; margin-top:5px; color:#e0e8f6; font-size:14px; line-height:1.45}
-.tt-invite strong {
-  display:inline-flex; align-items:center; gap:12px; padding:13px 18px;
-  background:#131b27c9; color:#ffe4b4; border:1px solid #f7daa187;
-  border-radius:9px; font-size:14px;
-}
-#setup .mainmenu .tt-invite:is(:hover,:focus-visible) {border-color:var(--ds-accent)}
-.tt-invite:is(:hover,:focus-visible) strong {background:#ffdb9e; color:#201302}
 #setup .tt-invite-status {width:var(--menu-width);margin:8px auto;color:var(--ds-danger)}
 .tt-picker,.tt-result,.tt-picker *,.tt-result * {box-sizing:border-box}
 .tt-picker,.tt-result {
@@ -147,15 +121,6 @@
   .tt-seats .tt-rival > span {display:none}
 }
 @media(max-width:760px) {
-  #setup .mainmenu .tt-invite {
-    min-height:164px; flex-direction:column; gap:14px; align-items:flex-start;
-    padding:18px 20px; margin-top:12px;
-  }
-  .tt-invite > img {object-position:15% 40%}
-  .tt-invite::before {background:linear-gradient(90deg,#030b16fa,#030b1696 56%,#040b1600 86%)}
-  .tt-invite b {font-size:26px}
-  .tt-invite small {max-width:62%;font-size:12px}
-  .tt-invite strong {padding:6px 13px; font-size:13px; gap:6px; min-height:40px}
   .tt-picker,.tt-result {--tt-pad:16px; width:min(580px,100% - 18px);max-height:calc(100dvh - 18px);border-radius:14px}
   .tt-picker .tt-content {display:flex;min-height:0;height:min(648px,100dvh - 90px)}
   .tt-picker article,.tt-picker aside {flex:1}

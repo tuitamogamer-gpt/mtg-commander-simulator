@@ -290,14 +290,14 @@ function openGuide(continueMode = null, deck = null) {
   dialog.setAttribute('tabindex', '-1');
   dialog.innerHTML = `
     <button type="button" class="mainmenu-onboarding-close" aria-label="Close first-game guide">×</button>
-    <header><span>FIRST GAME GUIDE</span><h2 id="public-guide-title">Your first game</h2><p>Choose a deck, keep an opening hand and play your first turn.</p></header>
+    <header><h2 id="public-guide-title">Your first game</h2><p>Pick a deck, set up your table and draw seven cards.</p></header>
     <div class="mainmenu-onboarding-grid">
-      <section><i aria-hidden="true">01</i><div><b>Your deck is complete</b><p>Each deck has 100 cards. Open Decklist to try a sample hand before you play.</p></div></section>
-      <section><i aria-hidden="true">02</i><div><b>You control one seat</b><p>Solo Coach can check your hand. Select the plays button to see which cards and abilities you can use.</p></div></section>
-      <section><i aria-hidden="true">03</i><div><b>HOLD opens priority</b><p>Use Hold to respond to a spell or ability. Choose your automatic stops in the table settings.</p></div></section>
-      <section><i aria-hidden="true">04</i><div><b>Review before you proceed</b><p>Read a spell or check the result of combat. Select Proceed when you are ready to continue.</p></div></section>
+      <section><i aria-hidden="true">01</i><div><b>Your deck is complete</b><p>Try a sample hand from Decklist before you play.</p></div></section>
+      <section><i aria-hidden="true">02</i><div><b>You control one seat</b><p>Solo Coach can check your hand. Open Plays to see your options.</p></div></section>
+      <section><i aria-hidden="true">03</i><div><b>HOLD opens priority</b><p>Use Hold to respond to a spell or ability.</p></div></section>
+      <section><i aria-hidden="true">04</i><div><b>Review before you proceed</b><p>Check the spell or combat result, then select Proceed.</p></div></section>
     </div>
-    <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : 'Choose my first deck'}</button></footer>`;
+    <footer><button type="button" class="mainmenu-onboarding-later">Close guide</button><button type="button" class="mainmenu-onboarding-start">${continueMode === 'online' ? 'Build a Live table' : deck ? 'View selected deck' : 'Choose my first deck'}</button></footer>`;
   overlay.appendChild(dialog);
   page.appendChild(overlay);
 
@@ -378,7 +378,7 @@ window.render_game_to_text = () => JSON.stringify({
   training: MTG.combatTrainingState(),
   studio: MTG.tableStudioState?.() || null,
   deckCount: MTG.landingCounts().decks,
-  actions: [...page.querySelectorAll('#primary-actions [data-menu-action] b, .solo-formats b')].map(label => label.textContent.trim()).concat('Guide'),
+  actions: [...page.querySelectorAll('#primary-actions [data-menu-action] b, .mainmenu-shortcuts button > span:first-of-type, .solo-formats b')].map(label => label.innerText.trim()).concat('Guide'),
   onboardingOpen: !!page.querySelector('.mainmenu-onboarding'),
   account: globalThis.MTGAccount?.user ? {
     signedIn: true,

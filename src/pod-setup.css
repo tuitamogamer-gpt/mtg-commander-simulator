@@ -247,10 +247,24 @@
 #setup[data-setup-stage="pod"] .podsectionhead p { font-size: 14px; }
 #setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary { margin-bottom: 14px !important; }
 #setup[data-setup-stage="pod"] .podseatintro .selecteddecksummary > span { gap: 7px; }
-#setup[data-setup-stage="pod"] .podseatintro .cmdbox > .pbtn { margin-top: 14px; min-height: 44px; border-radius: 10px; }
-#setup[data-setup-stage="pod"] .podseatintro .matchtypechoices { margin-top: 10px; }
-#setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn,
+#setup[data-setup-stage="pod"] .podseatintro .cmdbox {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 10px;
+}
+#setup[data-setup-stage="pod"] .podseatintro .cmdbox .selecteddecksummary { grid-column: 1 / -1; }
+#setup[data-setup-stage="pod"] .podseatintro .cmdbox .cmdchosen { display: grid; grid-template-columns: minmax(0, 1fr); }
+#setup[data-setup-stage="pod"] .podseatintro .cmdchipinfo { min-width: 0; overflow-wrap: anywhere; }
+#setup[data-setup-stage="pod"] .podseatintro .cmdbox > .pbtn {
+  grid-column: 2; grid-row: 2; margin: 0; padding-inline: 12px; min-height: 44px; border-radius: 10px;
+}
+#setup[data-setup-stage="pod"] .podseatintro .matchtypechoices {
+  margin: 0; gap: 4px; padding: 3px; border-radius: 12px; border: 1px solid var(--ds-line-soft); background: var(--ds-table);
+}
 #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn {
+  min-height: 44px; padding: 8px; border: 1px solid transparent; background: transparent;
+  border-radius: 9px; text-align: center; align-items: center; justify-content: center;
+}
+#setup[data-setup-stage="pod"] .podseatintro .matchtypebtn strong { font-size: 15px; }
+#setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn {
   min-height: 62px;
   justify-content: center;
   border-radius: 12px;
@@ -293,13 +307,9 @@
 #setup[data-setup-stage="pod"] .botdeckcopy b {
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
 }
-#setup[data-setup-stage="pod"] .liveplayercount > span { display: none; }
-#setup[data-setup-stage="pod"] .livepodinfo {
-  max-width: none; padding: 20px 24px;
-  background: linear-gradient(100deg, var(--ds-panel) 20%, rgba(var(--ds-panel-rgb), .72)), url('../assets/menu/duelist.webp') right 32% / cover;
-}
 #setup[data-setup-stage="pod"] .podstage .podactions .pbtn,
 #setup[data-setup-stage="review"] .reviewactions .pbtn { border-radius: 10px; min-height: 48px; }
+#setup[data-setup-stage="review"] .reviewstage .combatanimationsetup { margin: 8px 0; min-height: 44px; padding: 8px 0; border: 0; background: transparent; }
 #setup[data-setup-stage="review"] .ct-review-seat { background: var(--setup-fill); }
 #setup[data-setup-stage="review"] .ct-review-seat.is-human .ct-review-number { background: var(--ds-accent-bright); color: var(--ds-accent-ink); }
 #setup[data-setup-stage="review"] .ct-review-copy > b { overflow-wrap: anywhere; }
@@ -349,22 +359,20 @@
   #setup[data-deck-view="gallery"] .deckcard .deckinfo { padding-inline: 10px !important; }
   #setup[data-deck-view="gallery"] .deckcard .deckexperience { font-size: 10px; }
   #setup[data-deck-view="gallery"] .deckentry .deckchoose { padding-inline: 10px; gap: 3px; font-size: 12px; }
-  #setup[data-setup-stage="pod"] .podchapter { padding-block: 26px; }
+  #setup[data-setup-stage="pod"] .podchapter { padding-block: 20px; }
   #setup[data-setup-stage="pod"] .podstage .podseatintro { gap: 18px; }
   #setup[data-setup-stage="pod"] .podseatintro .cmdchip img { width: 52px !important; height: 52px !important; }
   #setup[data-setup-stage="pod"] .podseatintro .cmdchipname { font-size: 16px; overflow-wrap: anywhere; }
   #setup[data-setup-stage="pod"] .podseatintro .cmdchiptype { font-size: 12px; }
   #setup[data-setup-stage="pod"] .podsectionhead { margin-bottom: 14px; }
   #setup[data-setup-stage="pod"] .podsectionhead p { font-size: 14px; }
-  #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn,
-  #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn {
-    min-height: 66px;
+  #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) .pbtn {
+    min-height: 60px;
     padding: 10px;
     gap: 4px;
     border-radius: 10px;
   }
   #setup[data-setup-stage="pod"] .podstage .opponentcount b,
-  #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn strong,
   #setup[data-setup-stage="pod"] .podstage :is(.difficultyrow, .liveplayerchoices) .pbtn { font-size: 16px; }
   #setup[data-setup-stage="pod"] .podstage .botstyles:has(> .botconfig:nth-child(2):last-child),
   #setup[data-setup-stage="pod"] .podstage .botstyles:has(> .botconfig) { grid-template-columns: minmax(0, 1fr); }

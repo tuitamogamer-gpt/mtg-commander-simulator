@@ -64,16 +64,6 @@ body:has(.combat-lab[open]) { overflow:hidden }
 .lab-end { padding:52px 20px; text-align:center }
 .lab-end > div { margin-top:25px; justify-content:center }
 .combat-lab .lab-restart { background:transparent; color:white; border:1px solid var(--lab-line) }
-@media(max-width:1100px) {
-  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { gap:15px }
-}
-@media(max-width:900px) {
-  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { gap:8px }
-}
-@media(max-width:740px) {
-  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks { gap:0 }
-  #setup[data-app-view="home"] .mainmenu .mainmenu-navlinks a { padding-inline:1px; font-size:clamp(11px,3.38vw,13px) }
-}
 @media(max-width:570px),(max-height:770px) {
   .combat-lab { width:min(640px,calc(100vw - 14px)); max-height:calc(100dvh - 14px); border-radius:13px; font-size:13px }
   .combat-lab section { padding:13px }

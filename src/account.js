@@ -494,6 +494,29 @@ function renderModal(view, content) {
   };
 }
 
+function returnCard(source, summary, showBoth) {
+  const device = source === 'device';
+  const turn = Number(summary?.turn) > 0 ? 'Turn ' + Number(summary.turn) : 'Opening hand';
+  let label, description;
+  if (device) {
+    label = 'Continue on this device';
+    description = summary?.deck ? `${summary.deck} · ${turn}` : 'Saved in this browser';
+  } else {
+    label = showBoth ? 'View account save' : 'Continue ' + (summary?.deck || 'saved game');
+    description = [turn, summary?.commanders?.join(' + ')].filter(Boolean).join(' · ');
+  }
+  // Keep the turn visible when two copies of a long deck name share one row.
+  if (showBoth) description = [turn, summary?.deck].filter(Boolean).join(' · ');
+  const card = document.createElement('button');
+  card.type = 'button';
+  card.className = device ? 'mainmenu-account-return mainmenu-device-return' : 'mainmenu-account-return';
+  if (showBoth) card.setAttribute('data-paired', '');
+  const icon = showBoth ? '' : '<i aria-hidden="true">↻</i>';
+  card.innerHTML = `${icon}<span><b>${esc(label)}</b><small>${esc(description)}</small></span>`;
+  card.title = description;
+  return card;
+}
+
 function renderEntry() {
   const tools = document.querySelector('#setup[data-app-view="home"] .mainmenu-navtools');
   if (tools) {
@@ -517,35 +540,33 @@ function renderEntry() {
   document.querySelector('.mainmenu-device-return')?.remove();
   document.querySelector('.mainmenu-device-recovery-error')?.remove();
   const actions = document.querySelector('#setup[data-app-view="home"] #primary-actions');
-  if (actions && state.user && state.save) {
-    const card = document.createElement('button');
-    card.type = 'button'; card.className = 'mainmenu-account-return';
-    card.innerHTML = `<i>↻</i><span><b>Continue ${esc(state.save.summary?.deck || 'saved game')}</b><small>Turn ${Number(state.save.summary?.turn) || 0} · ${esc((state.save.summary?.commanders || []).join(' + '))}</small></span>`;
+  if (!actions) return;
+  let recovery;
+  if (!state.loading) {
+    try { recovery = api.getLocalRecovery(); }
+    catch (error) { localRecoveryError = error.message; }
+  }
+  const showBoth = Boolean(recovery && state.user && state.save);
+  if (state.user && state.save) {
+    const card = returnCard('account', state.save.summary, showBoth);
     card.onclick = () => modalShell('profile');
     actions.prepend(card);
   }
-  if (actions && !state.loading) {
-    let recovery;
-    try { recovery = api.getLocalRecovery(); }
-    catch (error) { localRecoveryError = error.message; }
-    if (recovery) {
-      const card = document.createElement('button');
-      card.type = 'button'; card.className = 'mainmenu-account-return mainmenu-device-return';
-      card.innerHTML = '<i>↻</i><span><b>Continue on this device</b><small>A checkpoint kept in this browser</small></span>';
-      card.onclick = async () => {
-        card.disabled = true;
-        try { await api.resumeLocalRecovery(recovery.ownerId, { matchId: recovery.save.matchId, revision: recovery.revision }); }
-        catch (error) { localRecoveryError = error.message; renderEntry(); }
-      };
-      actions.prepend(card);
-    }
-    if (localRecoveryError) {
-      const hint = document.createElement('p');
-      hint.className = 'mainmenu-device-recovery-error';
-      hint.setAttribute('role', 'alert');
-      hint.textContent = localRecoveryError;
-      actions.prepend(hint);
-    }
+  if (recovery) {
+    const card = returnCard('device', recovery.save.summary, showBoth);
+    card.onclick = async () => {
+      card.disabled = true;
+      try { await api.resumeLocalRecovery(recovery.ownerId, { matchId: recovery.save.matchId, revision: recovery.revision }); }
+      catch (error) { localRecoveryError = error.message; renderEntry(); }
+    };
+    actions.prepend(card);
+  }
+  if (!state.loading && localRecoveryError) {
+    const hint = document.createElement('p');
+    hint.className = 'mainmenu-device-recovery-error';
+    hint.setAttribute('role', 'alert');
+    hint.textContent = localRecoveryError;
+    actions.prepend(hint);
   }
 }
 

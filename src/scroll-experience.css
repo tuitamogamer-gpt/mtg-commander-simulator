@@ -429,7 +429,7 @@ body.high-contrast #setup[data-app-view="home"] .mainmenu .mainmenu-finale::befo
 #setup[data-setup-stage="pod"] .podconfiguration { display: block; }
 #setup[data-setup-stage="pod"] .podtableoptions.podchapter { position: static; padding-inline: 0; border-left: 0; }
 #setup[data-setup-stage="pod"] .podsectionhead { margin: 0 0 34px; }
-#setup[data-setup-stage="pod"] :is(.podkicker, .selecteddecksummary small, .matchtypecopy span) {
+#setup[data-setup-stage="pod"] :is(.podkicker, .selecteddecksummary small) {
   display: block; color: var(--ds-accent-bright); font: 500 11px/1.5 var(--ds-font-mono); letter-spacing: .2em; text-transform: uppercase;
 }
 #setup[data-setup-stage="pod"] .podsectionhead > .podkicker::before { content: counter(podchapter, decimal-leading-zero) ' / '; color: var(--ds-muted); }
@@ -450,11 +450,9 @@ body.high-contrast #setup[data-app-view="home"] .mainmenu .mainmenu-finale::befo
 #setup[data-setup-stage="pod"] .podseatintro .cmdchipname { color: var(--ds-text); font: 650 19px/1.2 var(--ds-font-display); letter-spacing: -.02em; }
 #setup[data-setup-stage="pod"] .podseatintro .cmdchiptype { display: block; margin-top: 4px; color: var(--ds-muted); font-size: 13px; }
 #setup[data-setup-stage="pod"] .podseatintro .cmdbox > .pbtn { grid-column: 1; grid-row: auto; justify-self: start; align-self: auto; min-height: 48px; margin-top: 24px; padding-inline: 22px; border-radius: 999px; font-size: 13px; }
-#setup[data-setup-stage="pod"] .podseatintro .matchtypecopy { display: block; }
 #setup[data-setup-stage="pod"] .podseatintro .matchtypechoices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
 #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn { min-height: 88px; padding: 16px 18px; border-radius: 16px; text-align: left; transition: border-color 220ms var(--ds-ease), background-color 220ms var(--ds-ease), translate 320ms var(--ds-ease-out); }
 #setup[data-setup-stage="pod"] .podseatintro .matchtypebtn strong { font: 650 18px/1.2 var(--ds-font-display); letter-spacing: -.02em; }
-#setup[data-setup-stage="pod"] .podseatintro .matchtypebtn small { display: block; margin-top: 6px; color: var(--ds-muted); font-size: 12px; line-height: 1.4; }
 
 /* 02 · Opponents: a count, then a card for every seat across the table. */
 #setup[data-setup-stage="pod"] .podstage :is(.opponentcount, .difficultyrow, .liveplayerchoices) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 28px; padding: 0; }
@@ -473,9 +471,6 @@ body.high-contrast #setup[data-app-view="home"] .mainmenu .mainmenu-finale::befo
 #setup[data-setup-stage="pod"] .liveplayercount > span small { color: var(--ds-muted); font-size: 14px; line-height: 1.5; }
 #setup[data-setup-stage="pod"] .podstage .liveplayerchoices { margin-bottom: 0; }
 #setup[data-setup-stage="pod"] .podstage .liveplayerchoices .pbtn { min-height: 84px; }
-#setup[data-setup-stage="pod"] .livepodinfo { max-width: 760px; margin: 0; padding: 26px 28px; border: 1px solid var(--ds-line-soft); border-radius: 20px; background: var(--ds-panel); }
-#setup[data-setup-stage="pod"] .livepodinfo h3 { margin: 12px 0 10px; color: var(--ds-text); font: 650 clamp(24px, calc(2.4 * var(--vwu)), 32px)/1.1 var(--ds-font-display); letter-spacing: -.035em; }
-#setup[data-setup-stage="pod"] .livepodinfo p { margin: 0; color: var(--ds-copy); font-size: 15px; line-height: 1.65; }
 #setup[data-setup-stage="pod"] .botstyles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 18px; align-items: start; }
 /* One or two opponents keep a card's width instead of stretching across the row. */
 #setup[data-setup-stage="pod"] .botstyles:has(> .botconfig:only-child) { grid-template-columns: minmax(0, 420px); }

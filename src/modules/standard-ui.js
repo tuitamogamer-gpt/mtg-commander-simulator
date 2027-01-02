@@ -207,8 +207,10 @@ var MTG = globalThis.MTG || (globalThis.MTG = {});
     state.editor = null;
     const saved = store.read(state.owner).run;
     const ongoing = saved?.phase === 'active';
-    view('play', `<section class="std-title"><div><small>SOLO &nbsp; / &nbsp; 1 VS 1</small><h1>Standard</h1></div>
-        <div class="std-tools">${btn('images','Card images') + btn('import','Import list') + btn('build','+ New deck')}</div></section>
+    view('play', `<section class="std-title std-play-title"><div><small>SOLO &nbsp; / &nbsp; 1 VS 1</small><h1>Standard</h1></div>
+        <details class="std-deck-tools"><summary>Deck tools</summary>
+          <div class="std-tools">${btn('images','Card images') + btn('import','Import list') + btn('build','+ New deck')}</div>
+        </details></section>
       <div class="std-duel" id="std-duel"></div>
       <section class="std-settings"><div><small>Match</small>${preference('bestOf',modes)}</div>
         <div><small>AI difficulty</small>${preference('difficulty',difficulty)}</div>

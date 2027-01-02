@@ -1,15 +1,4 @@
 /* Standard uses the same materials as the existing table. */
-#setup[data-app-view="home"] .mainmenu .std-entry {
-  width: min(100%, 436px); display: flex; align-items: center; gap: 12px;
-  padding: 12px 17px; margin-top: 12px; background: rgba(var(--ds-panel-rgb),.82);
-  border: 1px solid var(--ds-line); border-radius: 13px;
-  cursor: pointer; color: var(--ds-text); font: 600 14px var(--ds-font-body);
-}
-#setup[data-app-view="home"] .mainmenu .std-entry:hover { border-color: var(--ds-accent); }
-.std-entry b { font: 740 18px var(--ds-font-display); }
-.std-entry svg,.std-entry strong { color: var(--ds-accent); font-size: 22px; }
-.std-entry strong { margin-left: auto; }
-.std-entry span { color: var(--ds-muted); }
 body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; overflow: auto; }
 #setup[data-app-view="standard"] {
   max-width: none; width: 100%; min-height: 100dvh; height: auto; padding: 0; margin: 0;
@@ -48,6 +37,13 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
 .std-title { margin: 30px 0 20px; align-items: end; }
 .std-title small,.std-settings small,.std-seat-choice>span { font: 730 12px/1.4 var(--ds-font-display); letter-spacing: .1em; text-transform: uppercase; }
 .std-title small { color: var(--ds-accent); }
+.std-play-title { display: block; position: relative; }
+.std-play-title > div { padding-right: 105px; }
+.std-deck-tools summary {
+  position: absolute; top: 6px; right: 0; color: var(--ds-accent-bright);
+  cursor: pointer; font-size: 14px; font-weight: 700; line-height: 44px;
+}
+.std-deck-tools .std-tools { margin-top: 12px; justify-content: flex-end; }
 .std-duel,.std-grid,.std-edit,.std-piles { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .std-duel { position: relative; }
 .std-seat { border: 1px solid var(--ds-line); background: linear-gradient(80deg,rgba(var(--ds-table-rgb),.96),rgba(var(--ds-table-rgb),.66) 50%,transparent), var(--art) center / cover; border-radius: 18px; overflow: hidden; }
@@ -173,6 +169,8 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
   .std-settings .std-primary { width: 100%; }
   .std-title,.std-list-head,.std-tools { flex-wrap: wrap; }
   .std-title { margin: 17px 0; }
+  .std-deck-tools summary { font-size: 13px; }
+  .std-deck-tools .std-tools button { flex: 1; padding-inline: 4px; min-height: 44px; }
   .std-list-head { margin: 16px 0; }
   .std-tools { gap: 5px; }
   .std-tools input { width: 54%; flex: 1; }
@@ -219,9 +217,6 @@ body:has(#setup[data-app-view="standard"]):not(.game-active) { height: auto; ove
   .std-options button { font-size: 12px; }
   .std-shell .std-nav .std-back { display: none; }
   .std-nav .std-brand::after { content:'Home'; font-size: 12px; margin-left: 5px; }
-  #setup[data-app-view="home"] .mainmenu .std-entry { gap: 8px; padding: 11px; }
-  .std-entry b { font-size: 16px; }
-  .std-entry span { font-size: 12px; }
 }
 @media (max-width: 360px) {
   .std-grid { grid-template-columns: 1fr; }

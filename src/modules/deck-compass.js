@@ -441,7 +441,7 @@
           <button type="button" class="dc-details" aria-haspopup="dialog"><span class="dc-identity"></span><span>Deck guide</span></button>
           <button type="button" class="dc-deal" aria-haspopup="dialog">${ui('flash')} Try deck</button>
         </div>`;
-      page.querySelector('.mainmenu-hero').append(scope);
+      page.querySelector('.mainmenu-deck-browser').prepend(scope);
       const recent = U.recentDecks()[0];
       const picker = selection(scope, {name:recent}, ({row}) => {
         scope.querySelector('.dc-details').disabled = scope.querySelector('.dc-deal').disabled = !row;

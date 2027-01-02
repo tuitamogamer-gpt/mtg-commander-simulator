@@ -32,6 +32,7 @@ try {
   const setup = async () => {
     await page.goto(origin + '/?catalog=visitor');
     await click('[data-menu-action=solo]');
+    await click('.deckworkshop > summary');
   };
   const resumeDraft = async () => {
     await click('.sd-close');

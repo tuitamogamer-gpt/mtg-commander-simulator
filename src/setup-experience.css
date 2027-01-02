@@ -94,7 +94,6 @@
 #setup .deckexplorerhead p { margin: 7px 0 0; color: var(--ds-muted); font-size: 13px; line-height: 1.5; }
 #setup .deckdiscovery { border: 1px solid var(--ds-line-soft); border-radius: 10px; padding-inline: 14px; margin-block: 20px 8px; }
 #setup .deckdiscovery > summary { min-height: 48px; }
-#setup .deckdiscovery > summary span { font-size: 12px; }
 #setup .decktoolbar { padding: 14px 0 10px; background: var(--ds-table); }
 #setup .decktoolbar .decktools { grid-template-columns: minmax(220px, 1fr) auto; gap: 12px; }
 #setup .decktoolbar .decksearch { min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 9px; padding: 0 6px 0 13px; border: 1px solid var(--ds-line); border-radius: 10px; background: var(--ds-panel-raised); }
@@ -204,6 +203,7 @@
 #setup .reviewrules dt { font-size: 10px; letter-spacing: .12em; color: var(--ds-muted); }
 #setup .reviewrules dd { margin-top: 8px; color: var(--ds-text); font-size: 13px; line-height: 1.5; }
 #setup .reviewactions { gap: 12px; }
+#setup .reviewlaunchstatus:empty { margin: 0; }
 #setup .reviewlaunchstatus { margin: 12px 0 0; color: var(--ds-muted); font-size: 12px; text-align: center; line-height: 1.6; }
 #setup .reviewstage[aria-busy="true"] .reviewlaunchstatus { color: var(--ds-accent-bright); }
 #setup .savepodform { margin-top: 26px; }
@@ -433,14 +433,30 @@ body.reduced-motion #setup .mainmenu .mainmenu-featured-deck .mainmenu-deck-art 
 #setup[data-app-view="setup"][data-setup-stage] .menuhead { max-width: 1376px; margin: 0 auto !important; padding: 18px 32px 20px !important; }
 #setup[data-app-view="setup"] .setuphero { padding-top: 14px !important; }
 #setup[data-app-view="setup"] .setuphero .title { font-size: clamp(30px, calc(3 * var(--vwu)), 42px) !important; }
-#setup[data-setup-stage="deck"] .deckexplorerhead { align-items: flex-start; gap: 14px; margin: 0; }
-#setup .deckexplorerhead .deckdiscovery { flex: 1; margin: 0; padding: 0; border: 0; background: transparent; }
-#setup .deckdiscovery > summary { min-height: 44px; }
-#setup .deckdiscovery > summary span { margin-left: 12px; }
-#setup .deckexploreractions { flex: none; }
-#setup .deckexplorerhead:has(.deckdiscovery[open]) { position: relative; display: block; }
-#setup .deckexplorerhead:has(.deckdiscovery[open]) .deckexploreractions { position: absolute; right: 0; top: 0; }
-#setup .deckdiscovery[open] > summary { padding-right: 145px; }
+/* Both disclosures share a single row above the deck search. Their contents use the full width. */
+#setup[data-setup-stage="deck"] .deckexplorerhead {
+  position: relative; display: block; min-height: 44px; margin: 0 0 8px;
+}
+#setup .deckexplorerhead > details { margin: 0; padding: 0; border: 0; background: transparent; }
+#setup .deckexplorerhead > details[open] { padding-top: 52px; }
+#setup .deckexplorerhead > details > summary {
+  position: absolute; top: 0; left: 0; min-height: 44px; margin: 0; padding: 0 6px;
+  font: 600 14px/44px var(--ds-font-body); color: var(--ds-text); cursor: pointer;
+}
+#setup .deckexplorerhead > .deckworkshop > summary { left: min(32%, 8em); }
+#setup .deckexplorerhead > details[open] > summary,
+#setup .deckexplorerhead > details > summary:hover { color: var(--ds-accent-bright); }
+#setup .deckexplorerhead > details > summary:focus-visible { outline: 2px solid var(--ds-accent); }
+#setup .deckexplorerhead .deckexploreractions { justify-content: flex-start; margin-bottom: 12px; }
+#setup .deckworkshop .wk-actions { margin: 0; }
+#setup .deckexplorerhead .surprisedeck { position: absolute; top: 0; right: 0; }
+@media (max-width: 600px) {
+  #setup .deckexplorerhead > details > summary { padding: 0; font-size: 12px; }
+  #setup .deckexplorerhead .surprisedeck .gameicon { display: none; }
+  #setup .deckworkshop .wk-actions, #setup .deckexplorerhead .deckexploreractions {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px;
+  }
+}
 #setup .surprisedeck { min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; background: transparent; border-color: var(--ds-line-soft); }
 #setup .surprisedeck .gameicon { width: 17px; height: 17px; }
 #setup .decktoolbar { padding-top: 8px; }
@@ -487,8 +503,6 @@ body.reduced-motion #setup .mainmenu .mainmenu-featured-deck .mainmenu-deck-art 
 #setup .podseatintro .cmdbadge { margin-top: 4px; }
 #setup .podseatintro .cmdbox > .pbtn { grid-column: 2; grid-row: 1 / 3; align-self: center; min-height: 44px; width: auto; margin: 0; padding-inline: 10px; }
 #setup .podseatintro .matchtype { margin: 0; padding: 0 !important; border: 0 !important; background: transparent !important; }
-#setup .podseatintro .matchtypecopy b, #setup .podseatintro .matchtypebtn small { display: none; }
-#setup .podseatintro .matchtypecopy span { font-size: 11px; }
 #setup .podseatintro .matchtypechoices { gap: 8px; margin-top: 10px; }
 #setup .podseatintro .matchtypebtn { min-height: 44px; padding: 11px 8px; border-radius: 8px; }
 #setup .podseatintro .matchtypebtn strong { font-size: 13px; }
@@ -531,7 +545,6 @@ body.reduced-motion #setup .mainmenu .mainmenu-featured-deck .mainmenu-deck-art 
 @media (max-width: 900px) {
   #setup .podseatintro { grid-template-columns: minmax(0, 1fr); gap: 18px; }
   #setup .podseatintro .matchtype { grid-row: 1; }
-  #setup .podseatintro .matchtypecopy { display: none; }
   #setup .podseatintro .matchtypechoices { margin-top: 0; }
   #setup .reviewrules > div { padding: 10px 14px; border-right: 0; border-bottom: 1px solid var(--ds-line-soft); }
   #setup .reviewrules > div:nth-child(odd) { padding-left: 0; }
@@ -544,7 +557,6 @@ body.reduced-motion #setup .mainmenu .mainmenu-featured-deck .mainmenu-deck-art 
   #setup[data-app-view="setup"][data-setup-stage] .menuhead { padding: 12px 14px 16px !important; }
   #setup[data-app-view="setup"] .setuphero { padding-top: 10px !important; }
   #setup .deckdiscovery > summary { display: list-item; font-size: 12px; }
-  #setup .deckdiscovery > summary span { margin-left: 0; width: 100%; font-size: 10px; }
   #setup .deckexploreractions { align-self: flex-start; }
   #setup .surprisedeck { padding-inline: 10px; }
   #setup[data-deck-view="gallery"] .decklist { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
@@ -676,9 +688,6 @@ body.reduced-motion #setup .mainmenu .mainmenu-featured-deck .mainmenu-deck-art 
 #setup .podstage .advancedrules summary, #setup .podstage .supportdiagnostics summary { padding: 16px; }
 #setup .podstage .supportdiagnostics { margin-top: 12px; background: transparent; }
 #setup .podstage .customskillsbutton { width: auto; justify-self: start; margin-top: 8px; }
-#setup .livepodinfo { margin: 22px 0; padding: 28px; border: 1px dashed var(--ds-line); border-radius: 14px; background: var(--ds-panel); }
-#setup .livepodinfo h3 { margin: 10px 0; font: 650 27px/1.2 var(--ds-font-display); }
-#setup .livepodinfo p { max-width: 65ch; margin: 0; color: var(--ds-copy); font-size: 14px; line-height: 1.7; }
 #setup .podstage .podactions { grid-template-columns: minmax(0, 1fr) 110px 190px; align-items: center; margin-top: 24px; padding: 14px 0 max(14px, env(safe-area-inset-bottom)); background: var(--ds-table); }
 #setup .podsummary { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 #setup .podsummary b { color: var(--ds-text); font: 650 18px/1.3 var(--ds-font-display); }
@@ -711,7 +720,6 @@ body.reduced-motion #setup .mainmenu .mainmenu-featured-deck .mainmenu-deck-art 
   #setup .podsummary { grid-column: 1 / -1; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; }
   #setup .podsummary b { font-size: 15px; }
   #setup .podsummary span { font-size: 11px; text-align: right; }
-  #setup .livepodinfo { padding: 20px; }
 }
 
 /* Deck gallery: newest releases first, five or six decks a row on desktop.

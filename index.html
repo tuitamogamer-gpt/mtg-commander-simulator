@@ -148,7 +148,7 @@
       </a>
       <nav class="mainmenu-navlinks" aria-label="Explore Commander Simulator">
         <a href="#landing-top" data-spy=".mainmenu-hero">Play</a>
-        <a href="#featured-decks" data-spy="#featured-decks">Browse decks</a>
+        <a href="#featured-decks" data-spy="#featured-decks">Decks</a>
         <a href="#how-it-works" data-spy="#how-it-works">How to play</a>
         <a href="#the-table" data-spy="#the-table" aria-label="Table preview">Table<span class="nav-detail">&nbsp;preview</span></a>
         <a href="./guides/">Guides</a>
@@ -160,19 +160,17 @@
     <section class="mainmenu-hero" aria-labelledby="mainmenu-title">
       <div class="lobby-scene" data-scene="harbor" aria-hidden="true"><picture><source media="(max-width: 780px)" srcset="./assets/menu/harbor-1280.webp"><img src="./assets/menu/harbor.webp" alt="" fetchpriority="high"></picture></div>
       <div class="mainmenu-hero-copy">
-        <span class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i> 2–4 players</span>
+        <div class="mainmenu-kicker"><span data-catalog-decks>180</span> decks <i aria-hidden="true"></i><div class="mainmenu-trust"><span>No account required</span></div></div>
         <h1 id="mainmenu-title">Commander<br><em>Simulator</em></h1>
-        <p>Play Commander for free against up to three AI opponents or invite friends. Pick a deck or import yours.</p>
+        <p>Play for free against AI or invite up to three friends to a private table.</p>
         <div id="primary-actions" class="mainmenu-actions" tabindex="-1">
           <button type="button" class="mainmenu-primary" data-menu-action="solo"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-player"></use></svg><span><b>Play solo</b><small>Practice against AI</small></span></button>
           <button type="button" class="mainmenu-secondary" data-menu-action="live"><svg class="gameicon" aria-hidden="true" focusable="false"><use href="./assets/icons/game-ui.svg#icon-pod"></use></svg><span><b>Play multiplayer</b><small>Private tables for 2–4 players</small></span></button>
         </div>
-        <div class="solo-formats">
-          <button class="adventure-entry" type="button" data-menu-action="adventure" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-crown"></use></svg><b>Solo adventure</b><span>Campaigns &amp; quests</span></button>
-          <button class="std-entry" type="button" data-menu-action="standard"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-cards"></use></svg><b>Play Standard</b><span>AI duel or Gauntlet</span><strong aria-hidden="true">→</strong></button>
+        <div class="mainmenu-shortcuts">
+          <button type="button" class="lobby-mode qm-open" data-menu-action="quick" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-flash"></use></svg><span>Quick match</span><span class="sr-only"> Pick a lineup and play</span></button>
+          <button type="button" class="player-positions" data-menu-action="positions" aria-haspopup="dialog"><svg class="gameicon" aria-hidden="true"><use href="./assets/icons/game-ui.svg#icon-clock"></use></svg><span>Saved games &amp; stats</span></button>
         </div>
-        <div class="mainmenu-trust"><span>No account required</span></div>
-        <nav class="player-shortcuts" aria-label="Practice and saved games"><button type="button" class="player-positions" aria-haspopup="dialog">Saved games &amp; stats</button><a href="./decks/">Deck guides</a><a href="./tools/">Deck Doctor</a><a href="./challenges/">Challenges</a></nav>
       </div>
     </section>
   </main>

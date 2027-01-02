@@ -132,7 +132,7 @@ U.prepareSoloReview = section => {
     button.disabled = !!account.loading;
     button.textContent = current ? 'Replace save & play' : 'Start game';
     note.hidden = !current;
-    note.textContent = current ? 'Starting a new saved game replaces your autosave. Play without saving keeps it.' : '';
+    note.textContent = current ? 'A new saved match replaces your autosave.' : '';
     if (current) U.addBackupLink(note);
   };
   read();

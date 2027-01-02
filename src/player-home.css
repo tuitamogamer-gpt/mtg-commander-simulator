@@ -1,11 +1,9 @@
 /* Positions, private playtests and the in-browser play record. */
-#setup .mainmenu .player-shortcuts .player-positions,
 #setup .mainmenu .player-shortcuts a {
   font: 650 13px/1.35 var(--ds-font-body, system-ui);
-  color: #f9d190; border: 0; background: transparent; padding: 6px 0; cursor: pointer;
-  text-decoration: underline; text-decoration-color: #f1ba644f; text-underline-offset: 4px;
+  color: #e6edeb; border: 0; background: transparent; padding: 6px 0; cursor: pointer;
+  text-decoration: underline; text-decoration-color: #f1eed45e; text-underline-offset: 4px;
 }
-#setup .mainmenu .player-shortcuts .player-positions:hover,
 #setup .mainmenu .player-shortcuts a:hover { color: #fff5d6; text-decoration-color: currentColor }
 #setup .mainmenu .player-shortcuts {
   display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px;
@@ -15,8 +13,6 @@
 @container (max-width:420px) {
   #setup .mainmenu .player-shortcuts > * {flex:1 0 calc(50% - 10px); min-height:36px}
 }
-#setup .mainmenu .player-shortcuts a {color: #e6edeb; text-decoration-color: #f1eed45e}
-#setup[data-app-view="home"] .mainmenu .mainmenu-actions {grid-template-columns:1fr 1.2fr}
 #setup .mainmenu[data-live-status="offline"] #primary-actions [data-menu-action="live"] b { color: #ffcf9a; }
 .pod-panel { width: min(620px, 95vw); max-height: 89dvh; overflow:auto; margin:auto;
   background: #0c191c; color:#f5eee0; border-radius:20px; border:1px solid #876f4e; padding:clamp(16px,3.4vw,30px);
@@ -30,7 +26,7 @@
 .pod-panel small {display:block; font:750 11px/1.4 var(--ds-font-body,system-ui); letter-spacing:.13em; color:#efc98f; text-transform:uppercase}
 .pod-panel .pp-notice {color:#ffdc9d; font-weight:650}
 .pod-panel .pp-notice:empty {display:none}
-.pod-panel :is(input,button,select), .quickmatch .qm-temporary, .pod-challenge .pod-temporary {border:1px solid #577174; color:#e9f4f2; background:#142a2d; border-radius:10px; min-height:42px; padding:9px 12px; font:650 14px/1.35 var(--ds-font-body,system-ui); cursor:pointer}
+.pod-panel :is(input,button,select) {border:1px solid #577174; color:#e9f4f2; background:#142a2d; border-radius:10px; min-height:42px; padding:9px 12px; font:650 14px/1.35 var(--ds-font-body,system-ui); cursor:pointer}
 .pod-panel input {flex:1 1 138px; width:100%; min-width:0; cursor:text}
 .pod-panel select {display:block; width:100%; margin:4px 0 16px}
 .pod-panel .pp-close {font-size:24px; line-height:1; min-width:44px}
@@ -49,12 +45,10 @@
 .pod-panel .pp-records li {display:flex; justify-content:space-between; gap:12px; padding:9px 0; border-bottom:1px solid #304345}
 .pod-panel .pp-records span {overflow-wrap:anywhere}
 .pod-panel .pp-records b {flex:none; color:#9ce1cf}
-.quickmatch footer div, .pod-challenge footer, .reviewactions {flex-wrap:wrap}
-.quickmatch footer .qm-temporary, .pod-challenge footer .pod-temporary {font-size:13px; white-space:normal}
+.reviewactions {flex-wrap:wrap}
 @media (max-width:640px) {
   #setup .mainmenu .player-shortcuts {gap:1px 14px}
-  #setup .mainmenu .player-shortcuts a, #setup .mainmenu .player-shortcuts .player-positions {font-size:12px}
-  .quickmatch footer .qm-temporary, .pod-challenge footer .pod-temporary {min-width:100%; order:2; min-height:38px}
+  #setup .mainmenu .player-shortcuts a {font-size:12px}
   .pod-panel .pp-slot .pp-actions {gap:6px}
   .pod-panel button {padding-inline:10px;font-size:13px}
 }
@@ -79,8 +73,7 @@
 .pod-result section{border-top:1px solid #304345;margin-top:16px}
 .pod-result button[hidden]{display:none}
 .recap-result{cursor:pointer;width:min(320px,90%);border:0;background:none;padding:0;display:block;margin:14px auto}
-.pod-challenge button.pod-invite,.tt-result button.tt-friend{display:block;color:#ffd994;font-size:13px;padding:8px 12px;margin:10px auto;border-radius:9px;border:1px solid #edca8866;background:#192534;cursor:pointer}
-.pod-challenge button.pod-invite[hidden]{display:none}
+.tt-result button.tt-friend{display:block;color:#ffd994;font-size:13px;padding:8px 12px;margin:10px auto;border-radius:9px;border:1px solid #edca8866;background:#192534;cursor:pointer}
 
 #setup p.review-backup {border-left:3px solid #efc98f;background:#b57c2317;padding:10px 14px;color:#f4ead6;font:600 14px/1.6 system-ui}
 #setup .review-backup[hidden] {display:none}
